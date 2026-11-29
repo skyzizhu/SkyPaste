@@ -112,7 +112,7 @@ public partial class StatisticsWindow : Window
         SubtitleLabel.Text = L10n.T("stats.subtitle");
         TrendHeader.Text = L10n.T("stats.trend");
         BreakdownHeader.Text = L10n.T("stats.breakdown");
-        BreakdownEmpty.Text = L10n.T("stats.no_data");
+        DonutTotalCaption.Text = L10n.T("stats.total");
         AppsHeader.Text = L10n.T("stats.apps.title");
         NoteText.Text = L10n.T("stats.note");
         TotalHeader.Text = L10n.T("stats.total");
@@ -382,13 +382,7 @@ public partial class StatisticsWindow : Window
     {
         DonutCanvas.Children.Clear();
         BreakdownLegend.Children.Clear();
-        var hasData = snapshot.Total > 0;
-        BreakdownChart.Visibility = hasData ? Visibility.Visible : Visibility.Collapsed;
-        BreakdownEmpty.Visibility = hasData ? Visibility.Collapsed : Visibility.Visible;
-        if (!hasData)
-        {
-            return;
-        }
+        DonutTotal.Text = snapshot.Total.ToString("N0", L10n.Culture);
 
         const double size = 130;
         const double thickness = 20;
@@ -401,7 +395,7 @@ public partial class StatisticsWindow : Window
         foreach (var category in ordered)
         {
             var count = snapshot.Categories.GetValueOrDefault(category);
-            var fraction = count / (double)snapshot.Total;
+            var fraction = snapshot.Total > 0 ? count / (double)snapshot.Total : 0;
             var label = L10n.T(category.LabelKey());
             var percentage = fraction.ToString("P1", L10n.Culture);
             var brush = new SolidColorBrush(CategoryColors[category]);

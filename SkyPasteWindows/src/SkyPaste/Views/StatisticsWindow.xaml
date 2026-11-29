@@ -77,17 +77,24 @@
             <TextBlock x:Name="BreakdownHeader" Text="By type" FontSize="13" FontWeight="SemiBold"
                        Foreground="{DynamicResource Text.Primary}" Margin="0,0,0,6" />
             <Border Background="{DynamicResource SectionCard.Background}" CornerRadius="14" Padding="12">
-                <Grid>
-                    <Grid x:Name="BreakdownChart" MaxWidth="370" Visibility="Collapsed">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="130" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Canvas x:Name="DonutCanvas" Height="130" VerticalAlignment="Center" />
-                        <StackPanel x:Name="BreakdownLegend" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center" />
+                <Grid MaxWidth="370">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid Height="130" VerticalAlignment="Center">
+                        <Ellipse Stroke="{DynamicResource Divider}" StrokeThickness="20" />
+                        <Canvas x:Name="DonutCanvas" />
+                        <StackPanel Width="88" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Viewbox StretchDirection="DownOnly" Stretch="Uniform">
+                                <TextBlock x:Name="DonutTotal" Text="0" FontSize="21" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Text.Primary}" />
+                            </Viewbox>
+                            <TextBlock x:Name="DonutTotalCaption" Margin="0,2,0,0" FontSize="10"
+                                       Foreground="{DynamicResource Text.Secondary}" TextWrapping="Wrap" TextAlignment="Center" />
+                        </StackPanel>
                     </Grid>
-                    <TextBlock x:Name="BreakdownEmpty" FontSize="12" Margin="0,5"
-                               Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
+                    <StackPanel x:Name="BreakdownLegend" Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center" />
                 </Grid>
             </Border>
             <UniformGrid x:Name="CategoryTiles" Columns="2" Margin="-4,6,-4,0" />
