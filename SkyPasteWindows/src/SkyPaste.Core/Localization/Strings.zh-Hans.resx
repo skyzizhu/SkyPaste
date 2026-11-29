@@ -269,7 +269,6 @@
   <data name="menu.delete_failed" xml:space="preserve"><value>删除失败，请重试。</value></data>
   <data name="menu.favorite_failed" xml:space="preserve"><value>更新收藏失败，请重试。</value></data>
   <data name="menu.copy_missing_file" xml:space="preserve"><value>复制已取消，以下路径已不存在：%@</value></data>
-  <data name="stats.trend_values" xml:space="preserve"><value>查看趋势数据</value></data>
   <data name="preview.annotation_color_red" xml:space="preserve"><value>红色</value></data>
   <data name="preview.annotation_color_yellow" xml:space="preserve"><value>黄色</value></data>
   <data name="preview.annotation_color_blue" xml:space="preserve"><value>蓝色</value></data>

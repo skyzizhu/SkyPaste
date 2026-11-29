@@ -269,7 +269,6 @@
   <data name="menu.delete_failed" xml:space="preserve"><value>削除できませんでした。もう一度お試しください。</value></data>
   <data name="menu.favorite_failed" xml:space="preserve"><value>お気に入りを更新できませんでした。もう一度お試しください。</value></data>
   <data name="menu.copy_missing_file" xml:space="preserve"><value>コピーを中止しました。次のパスは存在しません：%@</value></data>
-  <data name="stats.trend_values" xml:space="preserve"><value>推移データを表示</value></data>
   <data name="preview.annotation_color_red" xml:space="preserve"><value>赤</value></data>
   <data name="preview.annotation_color_yellow" xml:space="preserve"><value>黄</value></data>
   <data name="preview.annotation_color_blue" xml:space="preserve"><value>青</value></data>

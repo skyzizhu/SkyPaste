@@ -70,13 +70,7 @@
                    Foreground="{DynamicResource Text.Primary}" Margin="0,14,0,6" />
         <Border Grid.Row="4" Background="{DynamicResource SectionCard.Background}" CornerRadius="14"
                 Padding="12" Margin="0,0,0,0">
-            <StackPanel>
-                <Canvas x:Name="TrendCanvas" Height="150" />
-                <Expander x:Name="TrendDetails" Margin="0,5,0,0" Visibility="Collapsed">
-                    <ListBox x:Name="TrendValues" MaxHeight="165" Background="Transparent" BorderThickness="0"
-                             AutomationProperties.LabeledBy="{Binding ElementName=TrendDetails}" />
-                </Expander>
-            </StackPanel>
+            <Canvas x:Name="TrendCanvas" Height="148" />
         </Border>
 
         <StackPanel Grid.Row="5" Margin="0,14,0,0">

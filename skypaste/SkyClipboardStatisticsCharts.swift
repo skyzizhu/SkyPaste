@@ -23,6 +23,7 @@ struct ClipboardTrendChart: View {
     @State private var hoveredDate: Date?
 
     private let plotHeight: CGFloat = 136
+    private var barSpacing: CGFloat { points.count > 35 ? 3 : 6 }
 
     private var hoveredPoint: StatisticsTrendPoint? {
         points.first { $0.date == hoveredDate }
@@ -77,52 +78,67 @@ struct ClipboardTrendChart: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 34, height: plotHeight)
 
-                ZStack(alignment: .bottom) {
-                    VStack(spacing: 0) {
-                        gridLine
-                        Spacer(minLength: 0)
-                        if axisMaximum > 1 {
+                VStack(spacing: 8) {
+                    ZStack(alignment: .bottom) {
+                        VStack(spacing: 0) {
                             gridLine
                             Spacer(minLength: 0)
-                        }
-                        gridLine
-                    }
-
-                    HStack(alignment: .bottom, spacing: points.count > 35 ? 3 : 6) {
-                        ForEach(points) { point in
-                            VStack(spacing: 0) {
+                            if axisMaximum > 1 {
+                                gridLine
                                 Spacer(minLength: 0)
-                                RoundedRectangle(cornerRadius: points.count > 35 ? 2 : 4)
-                                    .fill(point.count == 0 ? accent.opacity(0.12) : accent.opacity(hoveredDate == point.date ? 1 : 0.78))
-                                    .frame(height: max(3, plotHeight * CGFloat(point.count) / CGFloat(axisMaximum)))
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .contentShape(Rectangle())
-                            .onHover { isHovering in
-                                if isHovering {
-                                    hoveredDate = point.date
-                                } else if hoveredDate == point.date {
-                                    hoveredDate = nil
-                                }
-                            }
-                            .help("\(dateLabel(for: point.date)) · \(point.count.formatted())")
+                            gridLine
                         }
-                    }
-                    .padding(.horizontal, 2)
-                }
-                .frame(height: plotHeight)
-            }
 
-            HStack {
-                Text(points.first.map { dateLabel(for: $0.date) } ?? "")
-                Spacer()
-                Text(points.last.map { dateLabel(for: $0.date) } ?? "")
+                        HStack(alignment: .bottom, spacing: barSpacing) {
+                            ForEach(points) { point in
+                                VStack(spacing: 0) {
+                                    Spacer(minLength: 0)
+                                    RoundedRectangle(cornerRadius: points.count > 35 ? 2 : 4)
+                                        .fill(point.count == 0 ? accent.opacity(0.12) : accent.opacity(hoveredDate == point.date ? 1 : 0.78))
+                                        .frame(height: max(3, plotHeight * CGFloat(point.count) / CGFloat(axisMaximum)))
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .contentShape(Rectangle())
+                                .onHover { isHovering in
+                                    if isHovering {
+                                        hoveredDate = point.date
+                                    } else if hoveredDate == point.date {
+                                        hoveredDate = nil
+                                    }
+                                }
+                                .help("\(dateLabel(for: point.date)) · \(point.count.formatted())")
+                            }
+                        }
+                        .padding(.horizontal, 2)
+                    }
+                    .frame(height: plotHeight)
+
+                    axisLabels
+                }
             }
-            .font(.system(size: 10))
-            .foregroundStyle(.secondary)
-            .padding(.leading, 44)
         }
         .onChange(of: periodTitle) { _, _ in hoveredDate = nil }
+    }
+
+    private var axisLabels: some View {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate(isHourly ? "HHmm" : "Md")
+        return HStack(spacing: barSpacing) {
+            ForEach(points.indices, id: \.self) { index in
+                Color.clear
+                    .frame(height: 13)
+                    .overlay {
+                        if index.isMultiple(of: 2) {
+                            Text(formatter.string(from: points[index].date))
+                                .fixedSize()
+                        }
+                    }
+            }
+        }
+        .font(.system(size: 10))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 2)
     }
 
     private var gridLine: some View {

@@ -111,7 +111,6 @@ public partial class StatisticsWindow : Window
         TitleLabel.Text = L10n.T("stats.title");
         SubtitleLabel.Text = L10n.T("stats.subtitle");
         TrendHeader.Text = L10n.T("stats.trend");
-        TrendDetails.Header = L10n.T("stats.trend_values");
         BreakdownHeader.Text = L10n.T("stats.breakdown");
         BreakdownEmpty.Text = L10n.T("stats.no_data");
         AppsHeader.Text = L10n.T("stats.apps.title");
@@ -179,10 +178,6 @@ public partial class StatisticsWindow : Window
             return;
         }
         DrawTrend(snapshot);
-        TrendDetails.Visibility = snapshot.Total > 0 ? Visibility.Visible : Visibility.Collapsed;
-        TrendValues.ItemsSource = snapshot.Trend.Select(entry =>
-            string.Create(L10n.Culture, $"{entry.Item1.ToString(snapshot.Period == StatisticsPeriod.Today ? "HH:mm" : "d", L10n.Culture)} · {entry.Item2:N0}"))
-            .ToArray();
         DrawDonut(snapshot);
         DrawCategoryTiles(snapshot);
         DrawApps(snapshot);
@@ -306,36 +301,48 @@ public partial class StatisticsWindow : Window
             });
         }
         var barSlot = plotWidth / snapshot.Trend.Count;
-        var barWidth = Math.Clamp(barSlot * (snapshot.Trend.Count > 35 ? 0.5 : 0.68), 2, 26);
+        var barWidth = Math.Min(26, barSlot * 0.68);
+        var labelFormat = snapshot.Period == StatisticsPeriod.Today ? "HH:mm" : "MM-dd";
 
         for (var i = 0; i < snapshot.Trend.Count; i++)
         {
             var (bucket, count) = snapshot.Trend[i];
             var barHeight = Math.Max(3, plotHeightWithPadding * count / (double)axisMaximum);
-            var x = plotLeft + i * barSlot + (barSlot - barWidth) / 2;
-            var bar = new Rectangle
+            var x = plotLeft + i * barSlot;
+            var period = snapshot.Period switch
             {
-                Width = barWidth,
-                Height = barHeight,
-                RadiusX = Math.Min(3, barWidth / 2),
-                RadiusY = Math.Min(3, barWidth / 2),
-                Fill = new SolidColorBrush(count == 0
-                    ? Color.FromArgb(31, 0x14, 0x6B, 0xF0)
-                    : Color.FromRgb(0x14, 0x6B, 0xF0)),
-                ToolTip = string.Create(L10n.Culture, $"{bucket:yyyy-MM-dd HH:mm} · {count:N0}"),
+                StatisticsPeriod.Today => bucket.ToString("g", L10n.Culture),
+                StatisticsPeriod.HalfYear => string.Create(L10n.Culture, $"{bucket:d} – {bucket.AddDays(6):d}"),
+                StatisticsPeriod.Year => bucket.ToString("Y", L10n.Culture),
+                _ => bucket.ToString("d", L10n.Culture),
             };
-            Canvas.SetLeft(bar, x);
-            Canvas.SetTop(bar, plotHeight - barHeight);
-            TrendCanvas.Children.Add(bar);
+            var slot = new Border
+            {
+                Width = barSlot,
+                Height = plotHeight,
+                Background = Brushes.Transparent,
+                ToolTip = string.Create(L10n.Culture, $"{period}\n{L10n.T("stats.total")} · {count:N0}"),
+                Child = new Rectangle
+                {
+                    Width = barWidth,
+                    Height = barHeight,
+                    RadiusX = Math.Min(3, barWidth / 2),
+                    RadiusY = Math.Min(3, barWidth / 2),
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    Fill = new SolidColorBrush(count == 0
+                        ? Color.FromArgb(31, 0x14, 0x6B, 0xF0)
+                        : Color.FromRgb(0x14, 0x6B, 0xF0)),
+                },
+            };
+            Canvas.SetLeft(slot, x);
+            TrendCanvas.Children.Add(slot);
+            ToolTipService.SetInitialShowDelay(slot, 180);
+            if (i % 2 == 0)
+            {
+                AddAxisLabel(bucket, x + barSlot / 2);
+            }
         }
-
-        var labelFormat = snapshot.Period == StatisticsPeriod.Today ? "HH:mm" : "MM-dd";
-        AddAxisLabel(snapshot.Trend[0].Item1, plotLeft + barSlot / 2);
-        if (snapshot.Trend.Count > 1)
-        {
-            AddAxisLabel(snapshot.Trend[^1].Item1, width - barSlot / 2);
-        }
-        TrendCanvas.Height = plotHeight + 18;
 
         void AddAxisLabel(DateTime time, double center)
         {

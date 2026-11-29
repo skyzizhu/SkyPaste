@@ -269,7 +269,6 @@
   <data name="menu.delete_failed" xml:space="preserve"><value>Impossible de supprimer l’élément. Réessayez.</value></data>
   <data name="menu.favorite_failed" xml:space="preserve"><value>Impossible de modifier les favoris. Réessayez.</value></data>
   <data name="menu.copy_missing_file" xml:space="preserve"><value>Copie annulée. Ce chemin n’existe plus : %@</value></data>
-  <data name="stats.trend_values" xml:space="preserve"><value>Voir les valeurs de la courbe</value></data>
   <data name="preview.annotation_color_red" xml:space="preserve"><value>Rouge</value></data>
   <data name="preview.annotation_color_yellow" xml:space="preserve"><value>Jaune</value></data>
   <data name="preview.annotation_color_blue" xml:space="preserve"><value>Bleu</value></data>
