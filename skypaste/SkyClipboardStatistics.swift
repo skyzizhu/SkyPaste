@@ -53,6 +53,18 @@ struct ClipboardStatisticsAppEntry: Sendable {
     let bundleID: String
     let name: String
     let count: Int
+
+    var displayName: String {
+        guard let platform = ClipboardDesktopPlatform(sourceID: bundleID) else { return name }
+        return platform.displayName(for: name)
+    }
+
+    var desktopIconSystemName: String? {
+        if let platform = ClipboardDesktopPlatform(sourceID: bundleID) {
+            return platform.iconSystemName
+        }
+        return bundleID.hasPrefix("desktop:") || bundleID.hasPrefix("desktop-platform:") ? "desktopcomputer" : nil
+    }
 }
 
 final class ClipboardStatisticsStore {

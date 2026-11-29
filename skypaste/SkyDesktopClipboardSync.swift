@@ -489,10 +489,9 @@ extension DesktopClipboardSync {
         let channel = DesktopFileChannel(connection, identity: identity, remote: remote)
         expire(connection, after: 30 * 60)
         servingFiles += 1
+        let allowed = fileTransferAuthorization(with: key, on: connection)
         Task.detached { [weak self] in
-            await DesktopFileTransfer.serve(channel, request: request.id, roots: roots) {
-                await self?.mayTransferFiles(with: key, on: connection) == true
-            }
+            await DesktopFileTransfer.serve(channel, request: request.id, roots: roots, allowed: allowed)
             await self?.endFileService(connection)
         }
         return true
@@ -507,6 +506,12 @@ extension DesktopClipboardSync {
         filesEnabled && trusted[key] != nil && connections[ObjectIdentifier(connection)] != nil
     }
 
+    private func fileTransferAuthorization(with key: String, on connection: NWConnection) -> @Sendable () async -> Bool {
+        { [weak self] in
+            await self?.mayTransferFiles(with: key, on: connection) == true
+        }
+    }
+
     func receiveFiles(id: UUID, offer: DesktopFileOffer,
                       progress: @escaping @MainActor (Double) -> Void) async throws -> [URL] {
         guard filesEnabled, let identity, trusted[offer.peerKey] != nil,
@@ -519,10 +524,9 @@ extension DesktopClipboardSync {
         connection.start(queue: .global(qos: .userInitiated))
         defer { finish(connection) }
         let channel = DesktopFileChannel(connection, identity: identity, remote: remote)
-        let worker = Task.detached { [weak self] in
-            try await DesktopFileTransfer.download(channel, offerID: id, offer: offer, progress: progress) {
-                await self?.mayTransferFiles(with: offer.peerKey, on: connection) == true
-            }
+        let allowed = fileTransferAuthorization(with: offer.peerKey, on: connection)
+        let worker = Task.detached {
+            try await DesktopFileTransfer.download(channel, offerID: id, offer: offer, progress: progress, allowed: allowed)
         }
         return try await withTaskCancellationHandler {
             try await worker.value

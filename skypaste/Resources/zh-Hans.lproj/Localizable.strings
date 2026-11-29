@@ -84,6 +84,8 @@
 "menu.copy_link" = "复制链接";
 "menu.share" = "分享";
 "menu.translate" = "翻译";
+"menu.open_in_editor" = "在编辑器中打开";
+"open.code_editor_error" = "无法在编辑器中打开这段代码。";
 "menu.save_as" = "另存为...";
 "menu.open_in_browser" = "浏览器打开";
 "menu.open_email" = "发送邮件";
@@ -259,7 +261,7 @@
 "stats.note" = "删除剪贴板历史不会清除已记录的统计。连续重复内容可能合并；图片文件计入文件。更早已删除的记录无法补算。";
 "stats.apps.title" = "来源应用统计";
 "stats.apps.empty" = "暂无来源应用数据";
-"stats.apps.note" = "仅统计可识别的 Mac 应用；占比以有来源应用的记录为基数。之前已删除的历史无法补算。";
+"stats.apps.note" = "统计可识别的 Mac 应用和同步来源电脑。占比以有明确来源的复制记录为基数。之前已删除的历史无法补算。";
 
 "settings.desktop_sync" = "电脑间同步";
 "settings.desktop_sync_hint" = "两台电脑连接同一局域网后，在两端开启同步并信任对方。信任前可核对设备标识。";

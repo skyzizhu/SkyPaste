@@ -52,12 +52,12 @@ struct ImageAnnotationToolbarView: View {
                 Spacer()
 
                 Button(action: onUndo) {
-                    Label(L10n.tr("preview.annotation_undo"), systemImage: "arrow.uturn.backward")
+                    PreviewActionLabel(L10n.tr("preview.annotation_undo"), systemImage: "arrow.uturn.backward")
                 }
                 .disabled(!canUndo)
 
                 Button(action: onClear) {
-                    Label(L10n.tr("preview.annotation_clear"), systemImage: "trash")
+                    PreviewActionLabel(L10n.tr("preview.annotation_clear"), systemImage: "trash")
                 }
                 .disabled(!canUndo)
             }

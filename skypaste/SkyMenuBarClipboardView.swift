@@ -1203,6 +1203,14 @@ struct MenuBarClipboardView: View {
                     Label(L10n.tr("preview.text_open"), systemImage: "text.viewfinder")
                 }
             }
+            if item.isCode {
+                Button {
+                    selectedID = item.id
+                    CodeEditorService.open(item)
+                } label: {
+                    Label(L10n.tr("menu.open_in_editor"), systemImage: "curlybraces.square")
+                }
+            }
             if item.supportsTranslation {
                 Button {
                     selectedID = item.id

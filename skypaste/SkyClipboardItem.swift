@@ -103,6 +103,39 @@ struct ClipboardSourceApp: Equatable {
     let name: String
 }
 
+enum ClipboardDesktopPlatform: Sendable {
+    case mac
+    case windows
+
+    init?(sourceID: String) {
+        if sourceID.hasPrefix("desktop-platform:mac:") {
+            self = .mac
+        } else if sourceID.hasPrefix("desktop-platform:windows:") {
+            self = .windows
+        } else {
+            return nil
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .mac: "Mac"
+        case .windows: "Windows"
+        }
+    }
+
+    var iconSystemName: String {
+        switch self {
+        case .mac: "macbook"
+        case .windows: "pc"
+        }
+    }
+
+    func displayName(for deviceName: String) -> String {
+        "\(label) · \(deviceName)"
+    }
+}
+
 struct ClipboardItem: Identifiable, Equatable {
     struct Classification: Equatable {
         let isPlainText: Bool
@@ -120,11 +153,15 @@ struct ClipboardItem: Identifiable, Equatable {
     let searchIndex: String
     let source: ClipboardSource
     let sourceApp: ClipboardSourceApp?
-    var desktopPlatformLabel: String? {
+    var desktopPlatform: ClipboardDesktopPlatform? {
         guard source == .desktopDevice, let bundleID = sourceApp?.bundleID else { return nil }
-        if bundleID.hasPrefix("desktop-platform:mac:") { return "Mac" }
-        if bundleID.hasPrefix("desktop-platform:windows:") { return "Windows" }
-        return nil
+        return ClipboardDesktopPlatform(sourceID: bundleID)
+    }
+    var desktopPlatformLabel: String? { desktopPlatform?.label }
+
+    var desktopSourceDisplayName: String? {
+        guard source == .desktopDevice, let name = sourceApp?.name else { return nil }
+        return desktopPlatform?.displayName(for: name) ?? name
     }
     var isFavorite: Bool
     var isSnippet: Bool

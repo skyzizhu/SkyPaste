@@ -84,6 +84,8 @@
 "menu.copy_link" = "複製連結";
 "menu.share" = "分享";
 "menu.translate" = "翻譯";
+"menu.open_in_editor" = "在編輯器中開啟";
+"open.code_editor_error" = "無法喺編輯器開啟呢段程式碼。";
 "menu.save_as" = "另存為...";
 "menu.open_in_browser" = "以瀏覽器開啟";
 "menu.open_email" = "傳送郵件";
@@ -259,7 +261,7 @@
 "stats.note" = "刪除剪貼簿歷史不會清除已記錄的統計。連續重複內容可能合併；圖片檔案計入檔案。更早已刪除的記錄無法補算。";
 "stats.apps.title" = "來源應用統計";
 "stats.apps.empty" = "尚無來源應用資料";
-"stats.apps.note" = "僅統計可辨識的 Mac 應用；百分比以有來源應用的記錄為基數。之前已刪除的歷史無法補算。";
+"stats.apps.note" = "統計可辨識的 Mac 應用程式和同步來源電腦。百分比以有明確來源嘅複製記錄為基數。之前已刪除嘅記錄無法補算。";
 
 "settings.desktop_sync" = "電腦間同步";
 "settings.desktop_sync_hint" = "兩台電腦連線至同一區域網路後，在兩端開啟同步並信任對方。信任前可核對裝置識別碼。";

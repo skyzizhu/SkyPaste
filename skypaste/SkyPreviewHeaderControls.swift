@@ -9,6 +9,30 @@ struct PreviewHeaderAction: Identifiable {
     var id: String { "\(systemImage)|\(title)" }
 }
 
+struct PreviewActionLabel: View {
+    let title: String
+    let systemImage: String
+
+    init(_ title: String, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .labelStyle(CompactPreviewActionLabelStyle())
+    }
+}
+
+private struct CompactPreviewActionLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            configuration.title
+        }
+    }
+}
+
 @MainActor
 final class GlobalToastModel: ObservableObject {
     @Published var message: String = ""
@@ -64,7 +88,7 @@ struct PreviewHeaderActionBar: View {
         HStack(spacing: 8) {
             ForEach(actions) { action in
                 Button(action: action.action) {
-                    Label(action.title, systemImage: action.systemImage)
+                    PreviewActionLabel(action.title, systemImage: action.systemImage)
                         .lineLimit(1)
                         .padding(.horizontal, 3)
                 }
@@ -110,7 +134,7 @@ struct PreviewHeaderView<ActionContent: View>: View {
 
                         if let titleAction {
                             Button(action: titleAction.action) {
-                                Label(titleAction.title, systemImage: titleAction.systemImage)
+                                PreviewActionLabel(titleAction.title, systemImage: titleAction.systemImage)
                                     .font(.system(size: 11.5, weight: .semibold, design: .rounded))
                                     .foregroundStyle(Color.accentColor)
                                     .lineLimit(1)
@@ -208,7 +232,7 @@ struct PreviewHeaderShareButton: View {
         Button {
             ClipboardSharingService.presentPicker(for: item)
         } label: {
-            Label(L10n.tr("menu.share"), systemImage: "square.and.arrow.up")
+            PreviewActionLabel(L10n.tr("menu.share"), systemImage: "square.and.arrow.up")
                 .lineLimit(1)
                 .padding(.horizontal, 3)
         }
@@ -223,7 +247,7 @@ struct PreviewHeaderSaveAsButton: View {
     var body: some View {
         if item.supportsSaveAs {
             Button(action: onSaveAs) {
-                Label(L10n.tr("menu.save_as"), systemImage: "square.and.arrow.down")
+                PreviewActionLabel(L10n.tr("menu.save_as"), systemImage: "square.and.arrow.down")
                     .lineLimit(1)
                     .padding(.horizontal, 3)
             }
@@ -238,7 +262,7 @@ struct PreviewHeaderFavoriteButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label(
+            PreviewActionLabel(
                 isFavorite ? L10n.tr("menu.unfavorite") : L10n.tr("menu.favorite"),
                 systemImage: isFavorite ? "star.slash" : "star"
             )
@@ -280,7 +304,7 @@ struct PreviewSourceInfoView: View {
 
     @ViewBuilder
     private var sourceIcon: some View {
-        if let sourceAppIcon {
+        if item.source != .desktopDevice, let sourceAppIcon {
             Image(nsImage: sourceAppIcon)
                 .resizable()
                 .scaledToFit()
@@ -294,6 +318,10 @@ struct PreviewSourceInfoView: View {
     }
 
     private var sourceName: String {
+        if let name = item.desktopSourceDisplayName {
+            return L10n.format("preview.source_device", name)
+        }
+
         if let sourceApp = item.sourceApp {
             return L10n.format("preview.source_app", sourceApp.name)
         }
@@ -310,6 +338,9 @@ struct PreviewSourceInfoView: View {
     }
 
     private var sourceSystemImage: String {
+        if let platform = item.desktopPlatform {
+            return platform.iconSystemName
+        }
         if let systemName = item.source.deviceIconSystemName {
             return systemName
         }
@@ -317,7 +348,7 @@ struct PreviewSourceInfoView: View {
     }
 
     private func loadSourceAppIconIfNeeded() {
-        guard sourceAppIcon == nil, let sourceApp = item.sourceApp else { return }
+        guard item.source != .desktopDevice, sourceAppIcon == nil, let sourceApp = item.sourceApp else { return }
         let requestKey = sourceApp.bundleID
         sourceAppIconRequestKey = requestKey
         ClipboardSourceAppIconProvider.shared.loadIcon(for: sourceApp) { icon in

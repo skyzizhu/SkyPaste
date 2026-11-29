@@ -85,6 +85,8 @@
 "menu.copy_link" = "Copy Link";
 "menu.share" = "Share";
 "menu.translate" = "Translate";
+"menu.open_in_editor" = "Open in Editor";
+"open.code_editor_error" = "Could not open the code in an editor.";
 "menu.save_as" = "Save As...";
 "menu.open_in_browser" = "Open in Browser";
 "menu.open_email" = "Send Email";
@@ -259,7 +261,7 @@
 "stats.note" = "Deleting clipboard history does not erase recorded statistics. Consecutive duplicates may merge; image files count as files. Earlier deleted entries cannot be backfilled.";
 "stats.apps.title" = "By source app";
 "stats.apps.empty" = "No source app data yet";
-"stats.apps.note" = "Only identifiable Mac apps are included. Percentages use app-attributed copies; previously deleted history cannot be recovered.";
+"stats.apps.note" = "Includes identifiable Mac apps and synced computers. Percentages are based on copies with a known source. Deleted history cannot be counted retroactively.";
 
 "settings.desktop_sync" = "Computer sync";
 "settings.desktop_sync_hint" = "On the same network, turn on sync and trust the other computer on both devices. Match the device IDs before trusting.";

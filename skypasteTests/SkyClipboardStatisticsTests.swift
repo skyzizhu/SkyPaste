@@ -152,4 +152,34 @@ struct ClipboardStatisticsTests {
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
         #expect(try statistics.appEntries(from: yesterday, to: tomorrow).first?.count == 2)
     }
+
+    @Test func syncedDevicesWithTheSameNameHaveDistinctStatisticsSources() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("SkyPasteStats-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let statistics = try ClipboardStatisticsStore(fileURL: directory.appendingPathComponent("statistics.sqlite"))
+        let today = Calendar.current.startOfDay(for: Date())
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: today)!
+        let cases: [(String, ClipboardSource, String, String, String?)] = [
+            ("desktop-platform:windows:LIQIANG", .desktopDevice, "LIQIANG", "Windows · LIQIANG", "pc"),
+            ("desktop-platform:mac:LIQIANG", .desktopDevice, "LIQIANG", "Mac · LIQIANG", "macbook"),
+            ("desktop:LIQIANG", .desktopDevice, "LIQIANG", "LIQIANG", "desktopcomputer"),
+            ("com.apple.finder", .local, "Finder", "Finder", nil)
+        ]
+
+        for (id, source, name, _, _) in cases {
+            try statistics.record(ClipboardItem(id: UUID(), createdAt: today, content: .text(id), fingerprint: id,
+                                                source: source, sourceApp: ClipboardSourceApp(bundleID: id, name: name)))
+        }
+
+        let entries = try statistics.appEntries(from: today, to: tomorrow)
+        #expect(entries.count == cases.count)
+        for (id, _, _, displayName, icon) in cases {
+            let entry = try #require(entries.first { $0.bundleID == id })
+            #expect(entry.displayName == displayName)
+            #expect(entry.desktopIconSystemName == icon)
+            #expect(entry.count == 1)
+        }
+    }
 }

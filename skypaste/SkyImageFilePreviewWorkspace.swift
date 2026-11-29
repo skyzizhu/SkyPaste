@@ -81,7 +81,7 @@ struct ImageFilePreviewWorkspace: View {
             Button {
                 isAnnotating.toggle()
             } label: {
-                Label(
+                PreviewActionLabel(
                     L10n.tr(isAnnotating ? "preview.annotation_done" : "preview.annotate"),
                     systemImage: "pencil.tip"
                 )
@@ -134,7 +134,7 @@ struct ImageFilePreviewWorkspace: View {
         Button {
             isAnnotating = false
         } label: {
-            Label(L10n.tr("preview.annotation_done"), systemImage: "checkmark")
+            PreviewActionLabel(L10n.tr("preview.annotation_done"), systemImage: "checkmark")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)

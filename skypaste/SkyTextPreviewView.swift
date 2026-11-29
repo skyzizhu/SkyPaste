@@ -46,6 +46,16 @@ struct TextPreviewView: View {
             )
         }
 
+        if currentItem.isCode {
+            actions.append(
+                PreviewHeaderAction(
+                    title: L10n.tr("menu.open_in_editor"),
+                    systemImage: "curlybraces.square",
+                    action: { CodeEditorService.open(currentItem) }
+                )
+            )
+        }
+
         if currentItem.supportsTranslation {
             actions.append(
                 PreviewHeaderAction(
@@ -87,10 +97,11 @@ struct TextPreviewView: View {
                         store.toggleFavorite(for: item.id)
                     }
 
+                    PreviewHeaderActionBar(actions: headerActions)
+
                     if currentItem.supportsSharing {
                         PreviewHeaderShareButton(item: currentItem)
                     }
-                    PreviewHeaderActionBar(actions: headerActions)
                 }
             }
 

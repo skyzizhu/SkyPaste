@@ -84,6 +84,8 @@
 "menu.copy_link" = "링크 복사";
 "menu.share" = "공유";
 "menu.translate" = "번역";
+"menu.open_in_editor" = "편집기에서 열기";
+"open.code_editor_error" = "편집기에서 코드를 열 수 없습니다.";
 "menu.save_as" = "다른 이름으로 저장...";
 "menu.open_in_browser" = "브라우저에서 열기";
 "menu.open_email" = "이메일 보내기";
@@ -259,7 +261,7 @@
 "stats.note" = "클립보드 기록을 삭제해도 저장된 통계는 지워지지 않습니다. 연속 중복은 합쳐질 수 있고 이미지 파일은 파일로 집계됩니다. 이전에 삭제된 기록은 복원할 수 없습니다.";
 "stats.apps.title" = "복사한 앱별";
 "stats.apps.empty" = "앱별 데이터가 아직 없습니다";
-"stats.apps.note" = "식별 가능한 Mac 앱만 집계합니다. 비율은 앱을 식별할 수 있는 건수를 기준으로 하며 이전에 삭제된 기록은 복원할 수 없습니다.";
+"stats.apps.note" = "식별 가능한 Mac 앱과 동기화된 컴퓨터를 집계합니다. 비율은 출처를 확인할 수 있는 복사 기록을 기준으로 합니다. 이미 삭제된 기록은 소급 집계할 수 없습니다.";
 
 "settings.desktop_sync" = "컴퓨터 간 동기화";
 "settings.desktop_sync_hint" = "같은 네트워크에서 두 컴퓨터의 동기화를 켜고 서로 신뢰하세요. 신뢰하기 전에 기기 ID를 확인하세요.";

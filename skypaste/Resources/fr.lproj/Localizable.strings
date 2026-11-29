@@ -84,6 +84,8 @@
 "menu.copy_link" = "Copier le lien";
 "menu.share" = "Partager";
 "menu.translate" = "Traduire";
+"menu.open_in_editor" = "Ouvrir dans l’éditeur";
+"open.code_editor_error" = "Impossible d’ouvrir le code dans un éditeur.";
 "menu.save_as" = "Enregistrer sous...";
 "menu.open_in_browser" = "Ouvrir dans le navigateur";
 "menu.open_email" = "Envoyer un e-mail";
@@ -259,7 +261,7 @@
 "stats.note" = "Supprimer l'historique n'efface pas les statistiques. Les doublons consécutifs peuvent fusionner et les images copiées comme fichiers comptent comme fichiers. Les anciennes entrées supprimées ne peuvent pas être récupérées.";
 "stats.apps.title" = "Par application source";
 "stats.apps.empty" = "Aucune donnée d'application source";
-"stats.apps.note" = "Seules les apps Mac identifiables sont incluses. Les pourcentages portent sur les copies attribuées à une app ; l'historique déjà supprimé est irrécupérable.";
+"stats.apps.note" = "Inclut les apps Mac identifiables et les ordinateurs synchronisés. Les pourcentages sont calculés sur les copies de source connue. L'historique supprimé ne peut pas être comptabilisé rétroactivement.";
 
 "settings.desktop_sync" = "Synchronisation entre ordinateurs";
 "settings.desktop_sync_hint" = "Sur le même réseau, activez la synchronisation sur les deux ordinateurs et vérifiez leurs identifiants avant de leur faire confiance.";

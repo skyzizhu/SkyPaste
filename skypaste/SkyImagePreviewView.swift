@@ -55,33 +55,23 @@ struct ImagePreviewView: View {
                     Button {
                         performImageAction(onCopy)
                     } label: {
-                        Label(L10n.tr("menu.copy"), systemImage: "doc.on.doc")
+                        PreviewActionLabel(L10n.tr("menu.copy"), systemImage: "doc.on.doc")
                     }
 
                     Button {
                         performImageAction(onOpen)
                     } label: {
-                        Label(L10n.tr("preview.open_image"), systemImage: "arrow.up.forward.app")
+                        PreviewActionLabel(L10n.tr("preview.open_image"), systemImage: "arrow.up.forward.app")
                     }
 
                     PreviewHeaderSaveAsButton(item: currentItem) {
                         performImageAction(onSaveAs)
                     }
 
-                    if currentItem.supportsSharing {
-                        Button {
-                            performImageAction { actionItem in
-                                ClipboardSharingService.presentPicker(for: actionItem)
-                            }
-                        } label: {
-                            Label(L10n.tr("menu.share"), systemImage: "square.and.arrow.up")
-                        }
-                    }
-
                     Button {
                         isAnnotating.toggle()
                     } label: {
-                        Label(
+                        PreviewActionLabel(
                             L10n.tr(isAnnotating ? "preview.annotation_done" : "preview.annotate"),
                             systemImage: "pencil.tip"
                         )
@@ -105,6 +95,16 @@ struct ImagePreviewView: View {
                         updateZoomScale(clampedScale(zoomScale + 0.2), animated: true)
                     } label: {
                         Image(systemName: "plus.magnifyingglass")
+                    }
+
+                    if currentItem.supportsSharing {
+                        Button {
+                            performImageAction { actionItem in
+                                ClipboardSharingService.presentPicker(for: actionItem)
+                            }
+                        } label: {
+                            PreviewActionLabel(L10n.tr("menu.share"), systemImage: "square.and.arrow.up")
+                        }
                     }
                 }
                 .buttonStyle(.bordered)
@@ -293,7 +293,7 @@ struct ImagePreviewView: View {
         Button {
             isAnnotating = false
         } label: {
-            Label(L10n.tr("preview.annotation_done"), systemImage: "checkmark")
+            PreviewActionLabel(L10n.tr("preview.annotation_done"), systemImage: "checkmark")
                 .font(.system(size: 11, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)

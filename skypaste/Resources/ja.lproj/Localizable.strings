@@ -84,6 +84,8 @@
 "menu.copy_link" = "リンクをコピー";
 "menu.share" = "共有";
 "menu.translate" = "翻訳";
+"menu.open_in_editor" = "エディタで開く";
+"open.code_editor_error" = "コードをエディタで開けませんでした。";
 "menu.save_as" = "別名で保存...";
 "menu.open_in_browser" = "ブラウザで開く";
 "menu.open_email" = "メールを送信";
@@ -259,7 +261,7 @@
 "stats.note" = "履歴を削除しても記録済みの統計は消えません。連続する同一内容はまとめられる場合があり、画像ファイルはファイルとして集計します。過去の削除済み記録は復元できません。";
 "stats.apps.title" = "コピー元アプリ別";
 "stats.apps.empty" = "コピー元アプリのデータはまだありません";
-"stats.apps.note" = "識別可能な Mac アプリのみ対象です。割合はアプリを特定できた件数を基準にし、過去に削除された履歴は復元できません。";
+"stats.apps.note" = "識別できる Mac アプリと同期元のパソコンを集計します。割合はコピー元を特定できた件数に基づきます。削除済みの履歴はさかのぼって集計できません。";
 
 "settings.desktop_sync" = "パソコン間の同期";
 "settings.desktop_sync_hint" = "同じネットワークで両方のパソコンの同期をオンにし、端末 ID を確認して互いを信頼します。";

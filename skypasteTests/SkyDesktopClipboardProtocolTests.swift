@@ -75,5 +75,12 @@ struct SkyDesktopClipboardProtocolTests {
         let newItem = oldItem.withSourceApp(ClipboardSourceApp(bundleID: "desktop-platform:windows:Test", name: "Test"))
         #expect(oldItem.desktopPlatformLabel == nil)
         #expect(newItem.desktopPlatformLabel == "Windows")
+        #expect(oldItem.desktopSourceDisplayName == "Windows")
+        #expect(newItem.desktopSourceDisplayName == "Windows · Test")
+        #expect(newItem.desktopPlatform?.iconSystemName == "pc")
+
+        let macItem = oldItem.withSourceApp(ClipboardSourceApp(bundleID: "desktop-platform:mac:Test", name: "Test"))
+        #expect(macItem.desktopSourceDisplayName == "Mac · Test")
+        #expect(macItem.desktopPlatform?.iconSystemName == "macbook")
     }
 }

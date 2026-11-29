@@ -207,6 +207,7 @@ struct ClipboardStatisticsView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(period == option ? .isSelected : [])
             }
         }
         .padding(5)
@@ -236,18 +237,25 @@ struct ClipboardStatisticsView: View {
                 in: RoundedRectangle(cornerRadius: 20)
             )
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(L10n.tr("stats.top_category"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                 if let category = snapshot.leadingCategory {
-                    Image(systemName: category.filter.symbolSystemName ?? "doc")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundStyle(accent)
-                    Text(category.filter.title)
-                        .font(.system(size: 21, weight: .semibold, design: .rounded))
-                    Text((snapshot.categoryCounts[category] ?? 0).formatted())
-                        .font(.system(size: 12))
+                    let count = snapshot.categoryCounts[category] ?? 0
+                    HStack(spacing: 10) {
+                        Image(systemName: category.filter.symbolSystemName ?? "doc")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(category.statisticsColor)
+                            .frame(width: 36, height: 36)
+                            .background(category.statisticsColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                            .accessibilityHidden(true)
+                        Text(category.filter.title)
+                            .font(.system(size: 24, weight: .semibold, design: .rounded))
+                    }
+                    Text("\(count.formatted()) · \((Double(count) / Double(snapshot.total)).formatted(.percent.precision(.fractionLength(0...1))))")
+                        .font(.system(size: 12, weight: .medium))
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 } else {
                     Text(L10n.tr("stats.no_data"))
@@ -274,42 +282,9 @@ struct ClipboardStatisticsView: View {
                 .font(.system(size: 16, weight: .semibold))
 
             ClipboardCategoryDonut(counts: snapshot.categoryCounts, total: snapshot.total)
-
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(ClipboardStatisticsCategory.allCases) { category in
-                    let count = snapshot.categoryCounts[category] ?? 0
-                    HStack(spacing: 12) {
-                        Image(systemName: category.filter.symbolSystemName ?? "doc")
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(category.statisticsColor)
-                            .frame(width: 36, height: 36)
-                            .background(category.statisticsColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 10))
-
-                        VStack(alignment: .leading, spacing: 7) {
-                            HStack {
-                                Text(category.filter.title)
-                                    .font(.system(size: 12, weight: .medium))
-                                Spacer()
-                                Text(count.formatted())
-                                    .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                    .monospacedDigit()
-                            }
-                            GeometryReader { geometry in
-                                Capsule()
-                                    .fill(category.statisticsColor.opacity(0.12))
-                                    .overlay(alignment: .leading) {
-                                        Capsule()
-                                            .fill(category.statisticsColor)
-                                            .frame(width: snapshot.total == 0 ? 0 : geometry.size.width * CGFloat(count) / CGFloat(snapshot.total))
-                                    }
-                            }
-                            .frame(height: 4)
-                        }
-                    }
-                    .padding(14)
-                    .background(cardFill, in: RoundedRectangle(cornerRadius: 16))
-                }
-            }
+                .padding(22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(cardFill, in: RoundedRectangle(cornerRadius: 20))
         }
     }
 
@@ -321,6 +296,7 @@ struct ClipboardStatisticsView: View {
                 Text(L10n.tr("stats.apps.note"))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if snapshot.appCounts.isEmpty {
@@ -335,24 +311,27 @@ struct ClipboardStatisticsView: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(snapshot.appCounts, id: \.bundleID) { app in
                         HStack(spacing: 12) {
-                            StatisticsAppIcon(bundleID: app.bundleID, name: app.name)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(app.name)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .lineLimit(1)
-                                    .truncationMode(.tail)
-                                Text("\(Int((Double(app.count) / Double(appTotal) * 100).rounded()))%")
+                            StatisticsAppIcon(entry: app)
+                            Text(app.displayName)
+                                .font(.system(size: 13, weight: .medium))
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                                .help(app.displayName)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .trailing, spacing: 3) {
+                                Text(app.count.formatted())
+                                    .font(.system(size: 17, weight: .semibold, design: .rounded))
+                                Text((Double(app.count) / Double(appTotal)).formatted(.percent.precision(.fractionLength(0))))
                                     .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            Text(app.count.formatted())
-                                .font(.system(size: 13, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
+                            .monospacedDigit()
+                            .fixedSize(horizontal: true, vertical: false)
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(cardFill, in: RoundedRectangle(cornerRadius: 16))
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -415,13 +394,16 @@ struct ClipboardStatisticsView: View {
 }
 
 private struct StatisticsAppIcon: View {
-    let bundleID: String
-    let name: String
+    let entry: ClipboardStatisticsAppEntry
     @State private var icon: NSImage?
 
     var body: some View {
         Group {
-            if let icon {
+            if let systemName = entry.desktopIconSystemName {
+                Image(systemName: systemName)
+                    .font(.system(size: 20))
+                    .foregroundStyle(.secondary)
+            } else if let icon {
                 Image(nsImage: icon).resizable().scaledToFit()
             } else {
                 Image(systemName: "app.fill")
@@ -430,9 +412,11 @@ private struct StatisticsAppIcon: View {
             }
         }
         .frame(width: 28, height: 28)
-        .task(id: bundleID) {
+        .accessibilityHidden(true)
+        .task(id: entry.bundleID) {
             icon = nil
-            ClipboardSourceAppIconProvider.shared.loadIcon(for: ClipboardSourceApp(bundleID: bundleID, name: name)) { loaded in
+            guard entry.desktopIconSystemName == nil else { return }
+            ClipboardSourceAppIconProvider.shared.loadIcon(for: ClipboardSourceApp(bundleID: entry.bundleID, name: entry.name)) { loaded in
                 icon = loaded
             }
         }

@@ -397,7 +397,7 @@ struct FileSystemPreviewView: View {
     let onSaveAs: () -> Void
     @StateObject private var model: FileSystemPreviewModel
     @StateObject private var imagePreviewModel = ImageFilePreviewModel()
-    @State private var showsImagePreview = false
+    @State private var showsImagePreview: Bool
 
     private var currentItem: ClipboardItem {
         store.items.first(where: { $0.id == item.id }) ?? item
@@ -460,6 +460,7 @@ struct FileSystemPreviewView: View {
         self.onRevealInFinder = onRevealInFinder
         self.onSaveAs = onSaveAs
         _model = StateObject(wrappedValue: FileSystemPreviewModel(item: item))
+        _showsImagePreview = State(initialValue: item.isSingleImageFile)
     }
 
     var body: some View {
@@ -504,6 +505,10 @@ struct FileSystemPreviewView: View {
         }
         .frame(minWidth: 760, minHeight: 560)
         .background(Color(nsColor: .windowBackgroundColor))
+        .task(id: showsImagePreview) {
+            guard showsImagePreview, let url = item.singleFileURL else { return }
+            imagePreviewModel.loadIfNeeded(from: url)
+        }
     }
 
     private var header: some View {
@@ -515,12 +520,7 @@ struct FileSystemPreviewView: View {
                 ? PreviewHeaderAction(
                     title: L10n.tr(showsImagePreview ? "preview.file_system_show_info" : "preview.file_system_show_image"),
                     systemImage: "arrow.left.arrow.right",
-                    action: {
-                        showsImagePreview.toggle()
-                        if showsImagePreview, let url = item.singleFileURL {
-                            imagePreviewModel.loadIfNeeded(from: url)
-                        }
-                    }
+                    action: { showsImagePreview.toggle() }
                 )
                 : nil
         ) {
@@ -529,10 +529,11 @@ struct FileSystemPreviewView: View {
                     store.toggleFavorite(for: item.id)
                 }
 
+                PreviewHeaderActionBar(actions: headerActions)
+
                 if currentItem.supportsSharing {
                     PreviewHeaderShareButton(item: currentItem)
                 }
-                PreviewHeaderActionBar(actions: headerActions)
             }
         }
     }

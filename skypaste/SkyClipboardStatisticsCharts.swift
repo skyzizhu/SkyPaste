@@ -49,12 +49,17 @@ struct ClipboardTrendChart: View {
                     .font(.system(size: 16, weight: .semibold))
                 Spacer()
                 if let hoveredPoint {
-                    Text(dateLabel(for: hoveredPoint.date))
-                        .foregroundStyle(.secondary)
-                    Text(hoveredPoint.count.formatted())
-                        .fontWeight(.semibold)
-                        .monospacedDigit()
-                        .foregroundStyle(accent)
+                    HStack(spacing: 6) {
+                        Text(dateLabel(for: hoveredPoint.date))
+                            .foregroundStyle(.secondary)
+                        Text(hoveredPoint.count.formatted())
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(accent.opacity(0.10), in: Capsule())
                 } else {
                     Text(periodTitle)
                         .foregroundStyle(.secondary)
@@ -108,6 +113,9 @@ struct ClipboardTrendChart: View {
                                     }
                                 }
                                 .help("\(dateLabel(for: point.date)) · \(point.count.formatted())")
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel(dateLabel(for: point.date))
+                                .accessibilityValue(point.count.formatted())
                             }
                         }
                         .padding(.horizontal, 2)
@@ -124,18 +132,23 @@ struct ClipboardTrendChart: View {
     private var axisLabels: some View {
         let formatter = DateFormatter()
         formatter.setLocalizedDateFormatFromTemplate(isHourly ? "HHmm" : "Md")
-        return HStack(spacing: barSpacing) {
-            ForEach(points.indices, id: \.self) { index in
-                Color.clear
-                    .frame(height: 13)
-                    .overlay {
-                        if index.isMultiple(of: 2) {
-                            Text(formatter.string(from: points[index].date))
-                                .fixedSize()
+        return GeometryReader { geometry in
+            let labelCapacity = max(1, Int(geometry.size.width / 56))
+            let labelStride = max(1, (points.count + labelCapacity - 1) / labelCapacity)
+            let firstLabel = min(points.count / 2, labelStride / 2)
+            HStack(spacing: barSpacing) {
+                ForEach(points.indices, id: \.self) { index in
+                    Color.clear
+                        .overlay {
+                            if index >= firstLabel, (index - firstLabel).isMultiple(of: labelStride) {
+                                Text(formatter.string(from: points[index].date))
+                                    .fixedSize()
+                            }
                         }
-                    }
+                }
             }
         }
+        .frame(height: 13)
         .font(.system(size: 10))
         .foregroundStyle(.secondary)
         .padding(.horizontal, 2)
@@ -162,19 +175,23 @@ private struct StatisticsDonutSegment: Identifiable {
 }
 
 struct ClipboardCategoryDonut: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     let counts: [ClipboardStatisticsCategory: Int]
     let total: Int
 
+    private var orderedCategories: [ClipboardStatisticsCategory] {
+        ClipboardStatisticsCategory.allCases.sorted {
+            let left = counts[$0] ?? 0
+            let right = counts[$1] ?? 0
+            return left == right ? $0.rawValue < $1.rawValue : left > right
+        }
+    }
+
     private var segments: [StatisticsDonutSegment] {
         guard total > 0 else { return [] }
-        let categories = ClipboardStatisticsCategory.allCases
-            .filter { (counts[$0] ?? 0) > 0 }
-            .sorted { (counts[$0] ?? 0) == (counts[$1] ?? 0) ? $0.rawValue < $1.rawValue : (counts[$0] ?? 0) > (counts[$1] ?? 0) }
         var start = 0.0
-        return categories.map { category in
+        return orderedCategories.compactMap { category in
             let count = counts[category] ?? 0
+            guard count > 0 else { return nil }
             let end = start + Double(count) / Double(total)
             defer { start = end }
             return StatisticsDonutSegment(category: category, count: count, start: start, end: end)
@@ -207,29 +224,30 @@ struct ClipboardCategoryDonut: View {
             .accessibilityValue(total.formatted())
 
             VStack(alignment: .leading, spacing: 8) {
-                if segments.isEmpty {
-                    Text(L10n.tr("stats.no_data"))
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(segments) { segment in
-                        HStack(spacing: 8) {
-                            Circle()
-                                .fill(segment.category.statisticsColor)
-                                .frame(width: 9, height: 9)
-                            Text(segment.category.filter.title)
-                            Spacer(minLength: 10)
-                            Text((Double(segment.count) / Double(total)).formatted(.percent.precision(.fractionLength(1))))
-                                .fontWeight(.semibold)
-                                .monospacedDigit()
-                        }
-                        .font(.system(size: 12))
+                ForEach(orderedCategories) { category in
+                    let count = counts[category] ?? 0
+                    let share = total > 0 ? Double(count) / Double(total) : 0
+                    HStack(spacing: 10) {
+                        Image(systemName: category.filter.symbolSystemName ?? "doc")
+                            .foregroundStyle(category.statisticsColor)
+                            .frame(width: 20)
+                            .accessibilityHidden(true)
+                        Text(category.filter.title)
+                            .foregroundStyle(count > 0 ? .primary : .secondary)
+                        Spacer(minLength: 8)
+                        Text(count.formatted())
+                            .fontWeight(.semibold)
+                            .monospacedDigit()
+                        Text(share.formatted(.percent.precision(.fractionLength(0...1))))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(minWidth: 64, alignment: .trailing)
                     }
+                    .font(.system(size: 12))
+                    .accessibilityElement(children: .combine)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colorScheme == .dark ? Color(nsColor: .controlBackgroundColor) : .white, in: RoundedRectangle(cornerRadius: 20))
     }
 }
