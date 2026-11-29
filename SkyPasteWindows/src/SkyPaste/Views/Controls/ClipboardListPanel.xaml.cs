@@ -532,6 +532,7 @@ public partial class ClipboardListPanel : UserControl
         {
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = _popoverMode ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
             Margin = new Thickness(8, 0, 0, 0),
         };
         if (!_batchMode)
@@ -542,10 +543,19 @@ public partial class ClipboardListPanel : UserControl
                 FontSize = 8.5,
                 Foreground = (Brush)FindResource("Text.Secondary"),
                 VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 6, 0),
+                Margin = _popoverMode ? new Thickness(8, 0, 0, 0) : new Thickness(0, 0, 6, 0),
                 Visibility = Visibility.Collapsed,
             };
-            tailStack.Children.Add(row.CopyHint);
+            if (_popoverMode)
+            {
+                row.CopyHint.HorizontalAlignment = HorizontalAlignment.Right;
+                Grid.SetColumn(row.CopyHint, 2);
+                grid.Children.Add(row.CopyHint);
+            }
+            else
+            {
+                tailStack.Children.Add(row.CopyHint);
+            }
         }
         if (_batchMode)
         {

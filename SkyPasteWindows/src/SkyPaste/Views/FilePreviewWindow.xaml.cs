@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -12,7 +13,7 @@ namespace SkyPaste;
 
 /// <summary>
 /// File/folder preview (mac FileSystemPreviewView): details, directory contents,
-/// missing-path banner, and an image-file dual view with preview toggle.
+/// missing-path banner, and a preview/details switch for image files.
 /// </summary>
 public partial class FilePreviewWindow : Window
 {
@@ -23,6 +24,7 @@ public partial class FilePreviewWindow : Window
     private string _transferStatus = "file_sync.pending";
     private ProgressBar? _transferProgress;
     private FilePreviewSnapshot? _snapshot;
+    private bool _loadingDetails;
     private bool _loadingImage;
     private bool _closed;
 
@@ -39,7 +41,7 @@ public partial class FilePreviewWindow : Window
         ShowInTaskbar = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
 
-        ToggleImageMode.Visibility = item.IsSingleImageFile ? Visibility.Visible : Visibility.Collapsed;
+        SelectDefaultPreviewMode();
         ApplyLocalization();
         L10n.LanguageChanged += ApplyLocalization;
 
@@ -52,10 +54,7 @@ public partial class FilePreviewWindow : Window
             }
         };
 
-        Loaded += async (_, _) =>
-        {
-            if (_item.Content.FileOffer is null) await LoadDetailsAsync();
-        };
+        Loaded += async (_, _) => await LoadPreviewModeAsync();
         Activated += (_, _) => UpdateFavoriteLabel();
         _app.Theme.ThemeChanged += BuildDetails;
         Closed += (_, _) =>
@@ -82,8 +81,7 @@ public partial class FilePreviewWindow : Window
         OpenLabel.Text = _item.OpenActionTitle;
         UpdateFavoriteLabel();
         LoadingDetails.Text = L10n.T("preview.file_system_loading");
-        ToggleImageModeLabel.Text = L10n.T(ImageModeHost.Visibility == Visibility.Visible
-            ? "preview.file_system_show_info" : "preview.file_system_show_image");
+        UpdatePreviewModeLabel();
         if (ImageModeHost.Content is TextBlock unavailable)
         {
             unavailable.Text = L10n.T("preview.unavailable");
@@ -93,6 +91,8 @@ public partial class FilePreviewWindow : Window
 
     private async Task LoadDetailsAsync()
     {
+        if (_loadingDetails || _snapshot is not null) return;
+        _loadingDetails = true;
         var paths = _item.FilePaths ?? Array.Empty<string>();
         var token = _detailsCancellation.Token;
         try
@@ -109,6 +109,10 @@ public partial class FilePreviewWindow : Window
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+        }
+        finally
+        {
+            _loadingDetails = false;
         }
     }
 
@@ -233,9 +237,9 @@ public partial class FilePreviewWindow : Window
             _item = item;
             if (!_closed)
             {
-                ToggleImageMode.Visibility = item.IsSingleImageFile ? Visibility.Visible : Visibility.Collapsed;
+                SelectDefaultPreviewMode();
                 ApplyLocalization();
-                await LoadDetailsAsync();
+                await LoadPreviewModeAsync();
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException
@@ -350,24 +354,41 @@ public partial class FilePreviewWindow : Window
 
     // ---- dual image-file view ----------------------------------------------------------
 
-    private async void OnToggleImageMode(object sender, RoutedEventArgs e)
+    private bool ShowsImage => ImageModeHost.Visibility == Visibility.Visible;
+
+    private void SelectDefaultPreviewMode()
     {
-        var showingImage = ImageModeHost.Visibility == Visibility.Visible;
-        if (!showingImage)
-        {
-            ImageModeHost.Visibility = Visibility.Visible;
-            InfoScroll.Visibility = Visibility.Collapsed;
-            ToggleImageModeLabel.Text = L10n.T("preview.file_system_show_info");
-            await LoadImagePreviewAsync();
-        }
-        else
-        {
-            ImageModeHost.Visibility = Visibility.Collapsed;
-            InfoScroll.Visibility = Visibility.Visible;
-            UpdateFavoriteLabel();
-            ToggleImageModeLabel.Text = L10n.T("preview.file_system_show_image");
-        }
+        var isImage = _item.IsSingleImageFile;
+        TogglePreviewMode.Visibility = isImage ? Visibility.Visible : Visibility.Collapsed;
+        ShowPreviewMode(isImage);
     }
+
+    private async void OnTogglePreviewMode(object sender, RoutedEventArgs e)
+    {
+        ShowPreviewMode(!ShowsImage);
+        UpdateFavoriteLabel();
+        await LoadPreviewModeAsync();
+    }
+
+    private void ShowPreviewMode(bool showImage)
+    {
+        ImageModeHost.Visibility = showImage ? Visibility.Visible : Visibility.Collapsed;
+        InfoScroll.Visibility = showImage ? Visibility.Collapsed : Visibility.Visible;
+        UpdatePreviewModeLabel();
+    }
+
+    private void UpdatePreviewModeLabel()
+    {
+        PreviewModeLabel.Text = L10n.T(ShowsImage ? "preview.title" : "preview.file_system_show_info");
+        var targetLabel = L10n.T(ShowsImage ? "preview.file_system_show_info" : "preview.file_system_show_image");
+        TogglePreviewMode.ToolTip = targetLabel;
+        AutomationProperties.SetName(TogglePreviewMode, PreviewModeLabel.Text);
+        AutomationProperties.SetHelpText(TogglePreviewMode, targetLabel);
+    }
+
+    private Task LoadPreviewModeAsync() => ShowsImage
+        ? LoadImagePreviewAsync()
+        : _item.Content.FileOffer is null ? LoadDetailsAsync() : Task.CompletedTask;
 
     private async Task LoadImagePreviewAsync()
     {

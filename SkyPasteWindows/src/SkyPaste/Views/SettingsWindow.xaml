@@ -129,7 +129,8 @@
                            Foreground="{DynamicResource Text.Secondary}" />
                 <StackPanel Margin="14,22,14,16">
                     <StackPanel Orientation="Horizontal" Margin="4,0,0,22">
-                        <Image Width="34" Height="34" Source="{StaticResource SkyPasteIcon}" />
+                        <Image Width="34" Height="34" RenderOptions.BitmapScalingMode="HighQuality"
+                               Source="{StaticResource SkyPasteIcon}" />
                         <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="SkyPaste" FontSize="17" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Text.Primary}" />

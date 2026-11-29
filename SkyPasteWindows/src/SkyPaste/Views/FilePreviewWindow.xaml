@@ -30,16 +30,16 @@
             <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="PreviewTitle" Text="Item Details" FontSize="16" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
-                <Button x:Name="ToggleImageMode" Style="{DynamicResource CapsuleButton}" Margin="12,0,0,0"
-                        Click="OnToggleImageMode" Visibility="Collapsed">
-                    <TextBlock x:Name="ToggleImageModeLabel" Text="Preview Image" />
+                <Button x:Name="TogglePreviewMode" Style="{DynamicResource CapsuleButton}"
+                        Margin="8,0,0,0" Visibility="Collapsed" Click="OnTogglePreviewMode">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#x21C4;" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="PreviewModeLabel" VerticalAlignment="Center" />
+                    </StackPanel>
                 </Button>
             </StackPanel>
             <ContentControl x:Name="PreviewSource" Margin="0,4,0,0" HorizontalContentAlignment="Stretch" />
             <WrapPanel x:Name="FileActions" Margin="0,8,0,0">
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnShare" Margin="0,0,8,4">
-                    <TextBlock x:Name="ShareLabel" />
-                </Button>
                 <Button Style="{DynamicResource CapsuleButton}" Click="OnFavorite">
                     <TextBlock x:Name="FavoriteLabel" Text="Favorite" />
                 </Button>
@@ -58,6 +58,9 @@
                 <Button Style="{DynamicResource CapsuleButton}" Click="OnOpen" Margin="8,0,0,0">
                     <TextBlock x:Name="OpenLabel" Text="Open" />
                 </Button>
+                <Button Style="{DynamicResource CapsuleButton}" Click="OnShare" Margin="8,0,0,0">
+                    <TextBlock x:Name="ShareLabel" />
+                </Button>
             </WrapPanel>
         </StackPanel>
 
@@ -66,7 +69,7 @@
                 <TextBlock x:Name="LoadingDetails" Margin="16" Foreground="{DynamicResource Text.Secondary}" />
             </StackPanel>
         </ScrollViewer>
-
-        <ContentControl x:Name="ImageModeHost" Grid.Row="1" Visibility="Collapsed" />
+        <ContentControl x:Name="ImageModeHost" Grid.Row="1" Visibility="Collapsed"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </Window>

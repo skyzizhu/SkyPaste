@@ -2,6 +2,7 @@ using SkyPaste.Core.Core;
 using SkyPaste.Core.Data;
 using SkyPaste.Core.Models;
 using Xunit;
+using Microsoft.Data.Sqlite;
 
 namespace SkyPaste.Tests;
 
@@ -301,6 +302,39 @@ public class StatisticsDatabaseTests : IDisposable
         Assert.Equal("notepad.exe", apps[0].ProcessId);
         Assert.Equal(app.ExecutablePath, apps[0].ExecutablePath);
         Assert.Null(apps[1].ExecutablePath);
+    }
+
+    [Fact]
+    public void DesktopSourcesBackfillRetainedCopiesWithoutChangingTotalsAndRecordNewCopies()
+    {
+        var db = new StatisticsDatabase(_fixture.StatisticsPath);
+        var when = DateTime.Now.Date.AddHours(12).ToUniversalTime();
+        var day = StatisticsDatabase.DayBucket(when.ToLocalTime());
+        db.Record(TestItems.Text("historical Mac copy", when));
+        db.Record(TestItems.Text("historical PC copy", when));
+        db.Record(TestItems.Text("local copy", when, app: new ClipboardSourceApp("notepad.exe", "Notepad")));
+        using (var connection = new SqliteConnection($"Data Source={_fixture.StatisticsPath};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO metadata (key, value) VALUES ('history_seed_v1', '1')";
+            command.ExecuteNonQuery();
+        }
+
+        var copies = new[] { DesktopCopy("historical Mac copy", "mac"), DesktopCopy("historical PC copy", "windows") };
+        db.SeedRetainedHistoryIfNeeded(copies);
+        db.SeedRetainedHistoryIfNeeded(copies);
+        Assert.Equal(3, db.DailyEntries(day, day + 86_400).Sum(entry => entry.Count));
+        Assert.Equal(3, db.AppEntries(day, day + 86_400).Count);
+        db.Record(DesktopCopy("new Mac copy", "mac"));
+
+        var sources = db.AppEntries(day, day + 86_400);
+        Assert.Equal(2, Assert.Single(sources, entry => entry.DesktopPlatformLabel == "Mac").Count);
+        Assert.Equal(1, Assert.Single(sources, entry => entry.DesktopPlatformLabel == "Windows").Count);
+        Assert.Equal(1, Assert.Single(sources, entry => !entry.IsDesktopDevice).Count);
+
+        ClipboardItem DesktopCopy(string text, string platform) => new(Guid.NewGuid(), when, ClipboardContent.FromText(text),
+            Fingerprint.ForText(text), ClipboardSource.DesktopDevice, new ClipboardSourceApp("desktop", "Work"), desktopPlatform: platform);
     }
 
     [Fact]

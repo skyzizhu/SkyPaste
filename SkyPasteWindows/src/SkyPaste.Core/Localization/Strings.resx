@@ -293,7 +293,8 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Remove trust</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>Computer clipboard</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>Sync file and folder names</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>Trusted computers can see copied names. File contents are downloaded only when you click Receive. Turn this on on both computers.</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>Trusted computers can see copied names when this is on for both devices. Contents are downloaded when you click Receive.</value></data>
+  <data name="file_sync.trust_hint" xml:space="preserve"><value>Trusting a computer will turn on syncing file and folder names.</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>Ready to receive</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>Receive</value></data>
   <data name="file_sync.cancel" xml:space="preserve"><value>Cancel</value></data>

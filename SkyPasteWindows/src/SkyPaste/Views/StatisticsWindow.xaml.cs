@@ -565,19 +565,23 @@ public partial class StatisticsWindow : Window
                 || app.ProcessId.StartsWith("device:", StringComparison.OrdinalIgnoreCase);
             var source = new ClipboardSourceAppOption(app.ProcessId, app.Name,
                 app.ExecutablePath ?? retainedPaths.GetValueOrDefault(app.ProcessId));
-            var icon = SourceIcon.Create(isDevice ? null : source, 18, isDevice ? SourceIcon.DeviceGlyph : "\uE7F4");
+            var icon = SourceIcon.Create(isDevice || app.IsDesktopDevice ? null : source, 18,
+                isDevice ? SourceIcon.DeviceGlyph : SourceIcon.DesktopGlyph);
             icon.Margin = new Thickness(0, 0, 8, 0);
             grid.Children.Add(icon);
 
+            var displayName = app.IsDesktopDevice
+                ? app.DesktopPlatformLabel is { } platform ? $"{app.Name} · {platform}" : app.Name
+                : source.DisplayName;
             var name = new TextBlock
             {
-                Text = source.DisplayName,
+                Text = displayName,
                 FontSize = 12,
                 Foreground = (Brush)FindResource("Text.Primary"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Left,
-                ToolTip = source.DisplayName,
+                ToolTip = displayName,
             };
             Grid.SetColumn(name, 1);
             grid.Children.Add(name);

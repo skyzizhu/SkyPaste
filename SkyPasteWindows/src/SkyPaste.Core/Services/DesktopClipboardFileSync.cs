@@ -10,13 +10,21 @@ public sealed partial class DesktopClipboardSync
     private sealed record OfferedFiles(DesktopFileTransfer.Source[] Roots, HashSet<string> Recipients, DateTimeOffset Expires);
     private volatile bool _filesEnabled;
     public bool FilesEnabled => _filesEnabled;
+    public bool EnablesFilesOnTrust => !_config.FileSyncPreferenceSet;
     public event Action<Guid, DesktopFileOffer, string, string?>? FileOffered;
 
     public void SetFilesEnabled(bool enabled)
     {
+        var changed = FilesEnabled != enabled;
         _filesEnabled = _config.FilesEnabled = enabled;
+        _config.FileSyncPreferenceSet = true;
         if (!enabled) _session?.OfferedFiles.Clear();
         SaveConfig();
+        if (changed && _session is { } session)
+        {
+            _ = Task.Run(() => BroadcastAnnouncementAsync(session));
+        }
+        DevicesChanged?.Invoke();
     }
 
     public void DiscardReceivedFiles(IReadOnlyList<string> paths)

@@ -52,6 +52,8 @@ public sealed partial class DesktopClipboardSync : IDisposable
                 _trusted[key] = name;
             }
         }
+        // Keep the settings of devices that were already paired before this preference existed.
+        _config.FileSyncPreferenceSet |= FilesEnabled || !_trusted.IsEmpty;
     }
 
     public bool Enabled => _config.Enabled;
@@ -111,9 +113,17 @@ public sealed partial class DesktopClipboardSync : IDisposable
 
     public void SetTrusted(string key, bool trusted)
     {
-        if (trusted && _session?.Nearby.TryGetValue(key, out var peer) == true)
+        var session = _session;
+        var enableFiles = false;
+        if (trusted && session?.Nearby.TryGetValue(key, out var peer) == true)
         {
+            enableFiles = EnablesFilesOnTrust && !_trusted.ContainsKey(key);
             _trusted[key] = peer.Name;
+            if (enableFiles)
+            {
+                _filesEnabled = _config.FilesEnabled = true;
+                _config.FileSyncPreferenceSet = true;
+            }
         }
         else if (!trusted)
         {
@@ -121,6 +131,10 @@ public sealed partial class DesktopClipboardSync : IDisposable
         }
         _config.Trusted = _trusted.ToDictionary();
         SaveConfig();
+        if (enableFiles && session is not null)
+        {
+            _ = Task.Run(() => BroadcastAnnouncementAsync(session));
+        }
         DevicesChanged?.Invoke();
     }
 
@@ -277,28 +291,12 @@ public sealed partial class DesktopClipboardSync : IDisposable
 
     private async Task AdvertiseAsync(Session session)
     {
-        var host = Environment.MachineName;
-        var advertise = new DesktopClipboardProtocol.Announcement(1, session.Key, host[..Math.Min(host.Length, 80)],
-            ((IPEndPoint)session.Listener.LocalEndpoint).Port, SupportsImages: true);
-        var discoveryPort = ((IPEndPoint)session.Discovery.Client.LocalEndPoint!).Port;
         try
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
             do
             {
-                var bytes = JsonSerializer.SerializeToUtf8Bytes(advertise with { SupportsFiles = FilesEnabled }, DesktopClipboardProtocol.Json);
-                foreach (var address in _bindAddress.Equals(IPAddress.Any) ? BroadcastAddresses() : [_bindAddress])
-                {
-                    try
-                    {
-                        await session.Discovery.SendAsync(bytes,
-                            new IPEndPoint(address, discoveryPort), session.Token).ConfigureAwait(false);
-                    }
-                    catch (SocketException)
-                    {
-                        // One interface can be temporarily unavailable.
-                    }
-                }
+                await BroadcastAnnouncementAsync(session).ConfigureAwait(false);
                 var changed = false;
                 var now = DateTimeOffset.UtcNow;
                 foreach (var entry in session.Nearby)
@@ -316,6 +314,39 @@ public sealed partial class DesktopClipboardSync : IDisposable
         }
         catch (Exception error) when (error is ObjectDisposedException or OperationCanceledException)
         {
+        }
+    }
+
+    private async Task BroadcastAnnouncementAsync(Session session)
+    {
+        try
+        {
+            if (session.Token.IsCancellationRequested
+                || session.Listener.LocalEndpoint is not IPEndPoint listener
+                || session.Discovery.Client.LocalEndPoint is not IPEndPoint discovery)
+            {
+                return;
+            }
+            var host = Environment.MachineName;
+            var announcement = new DesktopClipboardProtocol.Announcement(1, session.Key,
+                host[..Math.Min(host.Length, 80)], listener.Port, SupportsImages: true, SupportsFiles: FilesEnabled);
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(announcement, DesktopClipboardProtocol.Json);
+            foreach (var address in _bindAddress.Equals(IPAddress.Any) ? BroadcastAddresses() : [_bindAddress])
+            {
+                try
+                {
+                    await session.Discovery.SendAsync(bytes,
+                        new IPEndPoint(address, discovery.Port), session.Token).ConfigureAwait(false);
+                }
+                catch (SocketException)
+                {
+                    // One interface can be temporarily unavailable.
+                }
+            }
+        }
+        catch (Exception error) when (error is ObjectDisposedException or OperationCanceledException)
+        {
+            // Discovery may stop while the setting is being applied.
         }
     }
 
@@ -558,6 +589,7 @@ public sealed partial class DesktopClipboardSync : IDisposable
     {
         public bool Enabled { get; set; }
         public bool FilesEnabled { get; set; }
+        public bool FileSyncPreferenceSet { get; set; }
         public byte[]? PrivateKey { get; set; }
         public Dictionary<string, string>? Trusted { get; set; }
     }

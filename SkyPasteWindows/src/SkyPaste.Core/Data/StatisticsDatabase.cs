@@ -73,7 +73,15 @@ public static class StatisticsCategoryExtensions
 }
 
 public sealed record StatisticsCategoryEntry(long Bucket, int Category, long Count);
-public sealed record StatisticsAppEntry(string ProcessId, string Name, long Count, string? ExecutablePath = null);
+public sealed record StatisticsAppEntry(string ProcessId, string Name, long Count, string? ExecutablePath = null)
+{
+    internal const string DesktopPrefix = "desktop:";
+
+    public bool IsDesktopDevice => ProcessId.StartsWith(DesktopPrefix, StringComparison.Ordinal);
+
+    public string? DesktopPlatformLabel => ProcessId.StartsWith(DesktopPrefix + "mac:", StringComparison.Ordinal) ? "Mac"
+        : ProcessId.StartsWith(DesktopPrefix + "windows:", StringComparison.Ordinal) ? "Windows" : null;
+}
 
 /// <summary>
 /// Port of macOS ClipboardStatisticsStore: a separate SQLite file with three
@@ -84,6 +92,7 @@ public sealed class StatisticsDatabase
 {
     public const string SeedDailyKey = "history_seed_v1";
     public const string SeedAppKey = "history_app_seed_v1";
+    private const string SeedDesktopSourcesKey = "history_desktop_source_seed_v1";
     private static readonly long HourlyRetentionSeconds = 72 * 3600;
 
     private readonly string _path;
@@ -197,29 +206,37 @@ public sealed class StatisticsDatabase
             prune.ExecuteNonQuery();
         }
 
-        if (item.SourceApp is { } app)
+        if ((item.SourceApp ?? DesktopStatisticsSource(item)) is { } app)
         {
             UpsertApp(connection, transaction, dayBucket, app);
         }
         transaction.Commit();
     }
 
-    private static void UpsertApp(SqliteConnection connection, SqliteTransaction transaction, long bucket, ClipboardSourceApp app)
+    private static ClipboardSourceApp? DesktopStatisticsSource(ClipboardItem item) =>
+        item.Source == ClipboardSource.DesktopDevice && !string.IsNullOrWhiteSpace(item.DeviceName)
+            ? new ClipboardSourceApp($"{StatisticsAppEntry.DesktopPrefix}{item.DesktopPlatform ?? "unknown"}:{item.DeviceName}", item.DeviceName)
+            : null;
+
+    private static void UpsertApp(SqliteConnection connection, SqliteTransaction transaction, long bucket, ClipboardSourceApp app,
+        long count = 1, bool seed = false)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO daily_app_counts (bucket, bundle_id, name, executable_path, count)
-            VALUES ($bucket, $bundle_id, $name, $path, 1)
+            VALUES ($bucket, $bundle_id, $name, $path, $count)
             ON CONFLICT (bucket, bundle_id) DO UPDATE SET
                 name = excluded.name,
                 executable_path = COALESCE(excluded.executable_path, executable_path),
-                count = count + 1
+                count = CASE WHEN $seed THEN MAX(count, excluded.count) ELSE count + excluded.count END
             """;
         command.Parameters.AddWithValue("$bucket", bucket);
         command.Parameters.AddWithValue("$bundle_id", app.ProcessId);
         command.Parameters.AddWithValue("$name", app.Name);
         command.Parameters.AddWithValue("$path", string.IsNullOrWhiteSpace(app.ExecutablePath) ? DBNull.Value : app.ExecutablePath);
+        command.Parameters.AddWithValue("$count", count);
+        command.Parameters.AddWithValue("$seed", seed);
         command.ExecuteNonQuery();
     }
 
@@ -247,6 +264,7 @@ public sealed class StatisticsDatabase
         using var connection = Open();
         if (GetMetadata(connection, SeedDailyKey) is not null)
         {
+            SeedDesktopSourcesIfNeeded(connection, items);
             return;
         }
 
@@ -299,6 +317,24 @@ public sealed class StatisticsDatabase
             }
             SetMetadata(connection, SeedAppKey, "1");
         }
+        SeedDesktopSourcesIfNeeded(connection, items);
+    }
+
+    private static void SeedDesktopSourcesIfNeeded(SqliteConnection connection, IReadOnlyList<ClipboardItem> items)
+    {
+        using var transaction = connection.BeginTransaction();
+        if (GetMetadata(connection, SeedDesktopSourcesKey, transaction) is null)
+        {
+            var groups = items.Select(item => (Day: DayBucket(item.CreatedAt.ToLocalTime()), Source: DesktopStatisticsSource(item)))
+                .Where(entry => entry.Source is not null)
+                .GroupBy(entry => (entry.Day, entry.Source!.ProcessId));
+            foreach (var group in groups)
+            {
+                UpsertApp(connection, transaction, group.Key.Day, group.First().Source!, group.LongCount(), seed: true);
+            }
+            SetMetadata(connection, SeedDesktopSourcesKey, "1", transaction);
+        }
+        transaction.Commit();
     }
 
     private static long? MinBucket(SqliteConnection connection, string table)
@@ -309,17 +345,19 @@ public sealed class StatisticsDatabase
         return result is long value ? value : null;
     }
 
-    private static string? GetMetadata(SqliteConnection connection, string key)
+    private static string? GetMetadata(SqliteConnection connection, string key, SqliteTransaction? transaction = null)
     {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = "SELECT value FROM metadata WHERE key = $key";
         command.Parameters.AddWithValue("$key", key);
         return command.ExecuteScalar() as string;
     }
 
-    private static void SetMetadata(SqliteConnection connection, string key, string value)
+    private static void SetMetadata(SqliteConnection connection, string key, string value, SqliteTransaction? transaction = null)
     {
         using var command = connection.CreateCommand();
+        command.Transaction = transaction;
         command.CommandText = """
             INSERT INTO metadata (key, value) VALUES ($key, $value)
             ON CONFLICT (key) DO UPDATE SET value = $value

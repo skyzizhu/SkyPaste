@@ -274,7 +274,8 @@
 
 "clipboard.source.lan" = "LAN 동기화";
 "file_sync.setting" = "파일 및 폴더 이름 동기화";
-"file_sync.hint" = "신뢰한 컴퓨터에서 복사한 이름을 볼 수 있습니다. ‘받기’를 눌러야 내용이 다운로드됩니다. 두 컴퓨터에서 모두 켜세요.";
+"file_sync.hint" = "두 컴퓨터에서 모두 켜면 신뢰한 컴퓨터에서 복사한 이름을 볼 수 있습니다. ‘받기’를 눌러야 내용이 다운로드됩니다.";
+"file_sync.trust_hint" = "컴퓨터를 신뢰하면 파일 및 폴더 이름 동기화가 켜집니다.";
 "file_sync.pending" = "받기 대기 중";
 "file_sync.receive" = "받기";
 "file_sync.cancel" = "취소";

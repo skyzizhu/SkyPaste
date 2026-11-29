@@ -150,7 +150,8 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Image Grid.Column="0" Width="38" Height="38" Source="{StaticResource SkyPasteIcon}" />
+            <Image Grid.Column="0" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality"
+                   Source="{StaticResource SkyPasteIcon}" />
             <StackPanel x:Name="BrandText" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                 <TextBlock x:Name="HeaderTitle" Text="SkyPaste" FontSize="19" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" />

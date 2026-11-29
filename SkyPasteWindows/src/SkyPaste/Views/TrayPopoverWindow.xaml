@@ -50,7 +50,8 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Image Width="16" Height="16" Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" />
+                <Image Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality"
+                       Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" />
                 <TextBlock x:Name="CaptionTitle" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                            Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"
                            Foreground="{DynamicResource Text.Primary}" />

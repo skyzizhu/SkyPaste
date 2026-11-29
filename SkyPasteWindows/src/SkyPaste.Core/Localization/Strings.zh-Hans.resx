@@ -293,7 +293,8 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>取消信任</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>电脑端内容</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>同步文件和文件夹条目</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>已互信的电脑可以看到复制的名称。点击「接收」后才下载内容。请在两台电脑上开启。</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>两台电脑都开启后，已互信的设备会看到复制的名称。点击「接收」后才会下载内容。</value></data>
+  <data name="file_sync.trust_hint" xml:space="preserve"><value>信任设备后，将自动开启文件和文件夹名称同步。</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>待接收</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>接收</value></data>
   <data name="file_sync.cancel" xml:space="preserve"><value>取消</value></data>

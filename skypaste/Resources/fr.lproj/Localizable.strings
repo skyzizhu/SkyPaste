@@ -274,7 +274,8 @@
 
 "clipboard.source.lan" = "Synchronisation LAN";
 "file_sync.setting" = "Synchroniser les noms de fichiers et de dossiers";
-"file_sync.hint" = "Les ordinateurs approuvés voient les noms copiés. Le contenu est téléchargé quand vous cliquez sur Recevoir. Activez cette option sur les deux ordinateurs.";
+"file_sync.hint" = "Les ordinateurs approuvés ayant activé cette option voient les noms copiés. Le contenu est téléchargé quand vous cliquez sur Recevoir.";
+"file_sync.trust_hint" = "Autoriser un ordinateur active la synchronisation des noms de fichiers et de dossiers.";
 "file_sync.pending" = "Prêt à recevoir";
 "file_sync.receive" = "Recevoir";
 "file_sync.cancel" = "Annuler";

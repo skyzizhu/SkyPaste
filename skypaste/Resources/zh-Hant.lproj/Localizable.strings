@@ -274,7 +274,8 @@
 
 "clipboard.source.lan" = "區域網路同步";
 "file_sync.setting" = "同步檔案和資料夾項目";
-"file_sync.hint" = "已互信的電腦可以看到複製的名稱。點擊「接收」後才下載內容。請在兩台電腦上開啟。";
+"file_sync.hint" = "兩台電腦都開啟後，已互信的裝置會看到複製的名稱。點擊「接收」後才會下載內容。";
+"file_sync.trust_hint" = "信任裝置後，將自動開啟檔案和資料夾名稱同步。";
 "file_sync.pending" = "待接收";
 "file_sync.receive" = "接收";
 "file_sync.cancel" = "取消";

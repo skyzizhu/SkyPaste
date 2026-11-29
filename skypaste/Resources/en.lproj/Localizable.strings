@@ -274,7 +274,8 @@
 
 "clipboard.source.lan" = "LAN Sync";
 "file_sync.setting" = "Sync file and folder names";
-"file_sync.hint" = "Trusted computers can see copied names. File contents are downloaded only when you click Receive. Turn this on on both computers.";
+"file_sync.hint" = "Trusted computers can see copied names when this is on for both devices. Contents are downloaded when you click Receive.";
+"file_sync.trust_hint" = "Trusting a computer will turn on syncing file and folder names.";
 "file_sync.pending" = "Ready to receive";
 "file_sync.receive" = "Receive";
 "file_sync.cancel" = "Cancel";

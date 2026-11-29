@@ -293,7 +293,8 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Retirer la confiance</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>Presse-papiers de l’ordinateur</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>Synchroniser les noms de fichiers et de dossiers</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>Les ordinateurs approuvés voient les noms copiés. Le contenu est téléchargé quand vous cliquez sur Recevoir. Activez cette option sur les deux ordinateurs.</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>Les ordinateurs approuvés ayant activé cette option voient les noms copiés. Le contenu est téléchargé quand vous cliquez sur Recevoir.</value></data>
+  <data name="file_sync.trust_hint" xml:space="preserve"><value>Autoriser un ordinateur active la synchronisation des noms de fichiers et de dossiers.</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>Prêt à recevoir</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>Recevoir</value></data>
   <data name="file_sync.cancel" xml:space="preserve"><value>Annuler</value></data>

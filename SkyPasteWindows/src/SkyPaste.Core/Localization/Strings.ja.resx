@@ -293,7 +293,8 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>信頼を解除</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>パソコンのクリップボード</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>ファイルとフォルダの名前を同期</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>信頼済みのコンピュータにコピーした名前が表示されます。「受信」をクリックすると内容をダウンロードします。両方のコンピュータで有効にしてください。</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>両方のコンピュータで有効にすると、信頼済みの相手にコピーした名前が表示されます。「受信」をクリックすると内容をダウンロードします。</value></data>
+  <data name="file_sync.trust_hint" xml:space="preserve"><value>コンピュータを信頼すると、ファイルとフォルダの名前の同期が有効になります。</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>受信待ち</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>受信</value></data>
   <data name="file_sync.cancel" xml:space="preserve"><value>キャンセル</value></data>

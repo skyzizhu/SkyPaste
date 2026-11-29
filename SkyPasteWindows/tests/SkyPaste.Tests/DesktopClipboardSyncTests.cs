@@ -44,6 +44,8 @@ public sealed class DesktopClipboardSyncTests
         using var sync = new DesktopClipboardSync(profile.Directory, new SerialContext(), discoveryPort: 0,
             bindAddress: IPAddress.Loopback);
         Assert.False(sync.Enabled);
+        Assert.False(sync.FilesEnabled);
+        Assert.True(sync.EnablesFilesOnTrust);
         sync.SetEnabled(true);
         Assert.True(sync.Running);
         using var remote = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
@@ -81,6 +83,9 @@ public sealed class DesktopClipboardSyncTests
 
         sync.SetTrusted(remoteId, true);
         Assert.True(Assert.Single(sync.Devices).IsTrusted);
+        Assert.True(sync.FilesEnabled);
+        Assert.False(sync.EnablesFilesOnTrust);
+        sync.SetFilesEnabled(false);
         var receiveId = Guid.NewGuid();
         await Upload("来自另一台电脑", receiveId);
         await Upload("来自另一台电脑", receiveId);
@@ -105,9 +110,15 @@ public sealed class DesktopClipboardSyncTests
         await Upload(null, image: png);
         Assert.Single(imported);
         Assert.Single(importedImages);
+        sync.SetTrusted(remoteId, true);
+        Assert.False(sync.FilesEnabled);
         sync.SetEnabled(false);
         Assert.False(sync.Running);
         Assert.Null(sync.ListeningPort);
+        using var reopened = new DesktopClipboardSync(profile.Directory, new SerialContext(), discoveryPort: 0,
+            bindAddress: IPAddress.Loopback);
+        Assert.False(reopened.FilesEnabled);
+        Assert.False(reopened.EnablesFilesOnTrust);
 
         async Task<DesktopClipboardProtocol.Copy> ReceiveFromWindows(Action send)
         {

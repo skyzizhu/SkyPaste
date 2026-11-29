@@ -31,6 +31,7 @@ final class DesktopClipboardSync: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var devices: [Device] = []
     @Published private(set) var filesEnabled: Bool
+    var enablesFilesOnTrust: Bool { defaults.object(forKey: "desktopSync.files") == nil }
     var onText: ((UUID, String, String, String?) -> Void)?
     var onImage: ((UUID, Data, String, String?) -> Void)?
     var onFileOffer: ((UUID, DesktopFileOffer, String, String?) -> Void)?
@@ -61,6 +62,11 @@ final class DesktopClipboardSync: ObservableObject {
     private var fileRequests: [UUID: Int64] = [:]
     private var servingFiles = 0
     private var preparingOffers = 0
+    private lazy var announcementName: String = {
+        let host = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
+        let name = String(host.prefix(40))
+        return name.isEmpty ? "Mac" : name
+    }()
 
     private init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -68,6 +74,9 @@ final class DesktopClipboardSync: ObservableObject {
         filesEnabled = defaults.bool(forKey: "desktopSync.files")
         trusted = (defaults.dictionary(forKey: "desktopSync.trusted") as? [String: String] ?? [:])
             .filter { DesktopClipboardProtocol.readPublicKey($0.key) != nil }
+        if !trusted.isEmpty, enablesFilesOnTrust {
+            defaults.set(filesEnabled, forKey: "desktopSync.files")
+        }
         // Retire the previous web pairing preferences while keeping the clipboard database.
         for key in ["Id", "Token", "Port", "DeviceName", "Peers", "Enabled", "HintShown"] {
             defaults.removeObject(forKey: "settings.lanSync" + key)
@@ -81,9 +90,11 @@ final class DesktopClipboardSync: ObservableObject {
     }
 
     func setFilesEnabled(_ enabled: Bool) {
-        if filesEnabled != enabled, !enabled { offeredFiles.removeAll() }
-        filesEnabled = enabled
+        let changed = filesEnabled != enabled
         defaults.set(enabled, forKey: "desktopSync.files")
+        if !enabled { offeredFiles.removeAll() }
+        filesEnabled = enabled
+        if changed { broadcastAnnouncement() }
     }
 
     func applySetting() {
@@ -96,12 +107,15 @@ final class DesktopClipboardSync: ObservableObject {
     }
 
     func setTrusted(_ key: String, _ allowed: Bool) {
+        var enableFiles = false
         if allowed, let peer = nearby[key] {
+            enableFiles = enablesFilesOnTrust && trusted[key] == nil
             trusted[key] = peer.name
         } else if !allowed {
             trusted.removeValue(forKey: key)
         }
         defaults.set(trusted, forKey: "desktopSync.trusted")
+        if enableFiles { setFilesEnabled(true) }
         refreshDevices()
     }
 
@@ -165,10 +179,7 @@ final class DesktopClipboardSync: ObservableObject {
     }
 
     private func startAnnouncements() {
-        guard timer == nil, let port = listener?.port?.rawValue,
-              let key = identity?.publicKey.x963Representation.base64EncodedString() else { return }
-        let host = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
-        let name = String(host.prefix(40))
+        guard timer == nil else { return }
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now(), repeating: .seconds(4))
         timer.setEventHandler { [weak self] in
@@ -180,13 +191,19 @@ final class DesktopClipboardSync: ObservableObject {
                     self.nearby = online
                     self.refreshDevices()
                 }
-                let packet = DesktopClipboardProtocol.Announcement(version: 1, key: key, name: name.isEmpty ? "Mac" : name,
-                    port: port, supportsImages: true, supportsFiles: self.filesEnabled)
-                if let data = try? JSONEncoder().encode(packet) { self.discovery?.advertise(data) }
+                self.broadcastAnnouncement()
             }
         }
         self.timer = timer
         timer.resume()
+    }
+
+    private func broadcastAnnouncement() {
+        guard let discovery, let port = listener?.port?.rawValue,
+              let key = identity?.publicKey.x963Representation.base64EncodedString() else { return }
+        let packet = DesktopClipboardProtocol.Announcement(version: 1, key: key, name: announcementName,
+            port: port, supportsImages: true, supportsFiles: filesEnabled)
+        if let data = try? JSONEncoder().encode(packet) { discovery.advertise(data) }
     }
 
     private func readAnnouncement(_ data: Data, from address: String) {

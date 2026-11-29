@@ -371,6 +371,13 @@ public partial class SettingsWindow : Window
     {
         DesktopDevicesHost.Children.Clear();
         var sync = _app.DesktopSync;
+        if (FileSyncToggle.IsChecked != sync.FilesEnabled)
+        {
+            var wasLoading = _loading;
+            _loading = true;
+            FileSyncToggle.IsChecked = sync.FilesEnabled;
+            _loading = wasLoading;
+        }
         if (!sync.Enabled)
         {
             DesktopDevicesHost.Visibility = Visibility.Collapsed;
@@ -385,6 +392,10 @@ public partial class SettingsWindow : Window
         if (!sync.Running || devices.Count == 0)
         {
             AddStatus(L10n.T(sync.Running ? "settings.desktop_sync_searching" : "settings.desktop_sync_unavailable"));
+        }
+        if (sync.EnablesFilesOnTrust && devices.Any(device => !device.IsTrusted && device.IsOnline))
+        {
+            AddStatus(L10n.T("file_sync.trust_hint"));
         }
         foreach (var device in devices)
         {

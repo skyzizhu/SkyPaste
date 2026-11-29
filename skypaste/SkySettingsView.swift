@@ -290,6 +290,9 @@ struct SettingsView: View {
                 if !desktopSync.running || desktopSync.devices.isEmpty {
                     hint(L10n.tr(desktopSync.running ? "settings.desktop_sync_searching" : "settings.desktop_sync_unavailable"))
                 }
+                if desktopSync.enablesFilesOnTrust && desktopSync.devices.contains(where: { !$0.isTrusted && $0.isOnline }) {
+                    hint(L10n.tr("file_sync.trust_hint"))
+                }
                 ForEach(desktopSync.devices) { device in
                     SettingsRow(title: device.name) {
                         HStack(spacing: 10) {

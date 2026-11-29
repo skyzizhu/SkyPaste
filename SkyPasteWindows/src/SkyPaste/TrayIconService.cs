@@ -16,6 +16,7 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly App _app;
     private Forms.NotifyIcon? _notifyIcon;
+    private Icon? _icon;
 
     public TrayIconService(App app)
     {
@@ -24,12 +25,13 @@ public sealed class TrayIconService : IDisposable
 
     public void Initialize()
     {
+        _icon = ExtractAppIcon();
         _notifyIcon = new Forms.NotifyIcon
         {
             Text = "SkyPaste",
+            Icon = _icon,
             Visible = true,
         };
-        _notifyIcon.Icon = ExtractAppIcon();
         _notifyIcon.Click += (_, args) =>
         {
             if (args is Forms.MouseEventArgs mouse && mouse.Button == Forms.MouseButtons.Left)
@@ -152,16 +154,17 @@ public sealed class TrayIconService : IDisposable
         try
         {
             var uri = new Uri("pack://application:,,,/SkyPaste;component/Assets/icon.ico", UriKind.Absolute);
-            var stream = System.Windows.Application.GetResourceStream(uri)?.Stream;
+            using var stream = System.Windows.Application.GetResourceStream(uri)?.Stream;
             if (stream is not null)
             {
-                return new Icon(stream);
+                var size = Forms.SystemInformation.SmallIconSize;
+                return new Icon(stream, size.Width, size.Height);
             }
         }
         catch (Exception)
         {
         }
-        return Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? "app.exe") ?? SystemIcons.Application;
+            return Icon.ExtractAssociatedIcon(Environment.ProcessPath ?? "app.exe") ?? (Icon)SystemIcons.Application.Clone();
     }
 
     public void Dispose()
@@ -176,5 +179,7 @@ public sealed class TrayIconService : IDisposable
             _notifyIcon = null;
             menu?.Dispose();
         }
+        _icon?.Dispose();
+        _icon = null;
     }
 }
