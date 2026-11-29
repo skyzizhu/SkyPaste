@@ -1,10 +1,50 @@
 import CryptoKit
 import Foundation
+import AppKit
 import Testing
 @testable import SkyPaste
 
 @Suite("Desktop clipboard protocol")
 struct SkyDesktopClipboardProtocolTests {
+    @Test func fileControlFramesAndManifestUseRelativePaths() throws {
+        let sender = P256.KeyAgreement.PrivateKey()
+        let receiver = P256.KeyAgreement.PrivateKey()
+        let roots = [DesktopFileEntry(path: "Photos", directory: true, size: 0)]
+        let entries = roots + [DesktopFileEntry(path: "Photos/空", directory: true, size: 0)]
+        try DesktopFileTransfer.validate(entries, roots: roots)
+        #expect(throws: DesktopFileError.self) {
+            try DesktopFileTransfer.validate(roots + [.init(path: "Photos/../escape", directory: false, size: 1)],
+                                             roots: roots)
+        }
+        let copy = DesktopClipboardProtocol.Copy(id: UUID(), sentAt: 100, text: nil, platform: "mac",
+                                                 file: .init(kind: "manifest", sequence: 0, entries: entries))
+        let encrypted = try DesktopClipboardProtocol.encrypt(copy, identity: sender, recipient: receiver.publicKey.x963Representation)
+        let decoded = try DesktopClipboardProtocol.decrypt(try #require(encrypted), identity: receiver)
+        #expect(decoded?.file?.entries == entries)
+        #expect(decoded?.file?.sequence == 0)
+    }
+
+    @MainActor @Test func decodesSharedImageFrameAndNormalizesTIFFWithoutResizing() throws {
+        let rawKey = try #require(Data(base64Encoded: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI="))
+        let identity = try P256.KeyAgreement.PrivateKey(rawRepresentation: rawKey)
+        let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP4z8DwHwhB4D8INAAAP1MIeVB6J+0AAAAASUVORK5CYII="))
+        let frame = try #require(Data(base64Encoded: "BGsX0fLhLEJH+Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT+NC4v4af5uO5+tKfA+eFivOM1drMV7Oy7ZAaDe/UfUAAQIDBAUGBwgJCgs6KeUX5ftX7QafW64q5a340GxH6po/PjkOFx1S112RenI2012NB93iTRMsSz5dehysy3rv9/6VrrGKjjvUyJNGpeOAQfs0TLb8LLRn5bfkP8MdthH6Wgaf6Y4ooHRbHaKDwyxwM0SAfNZUzY0LvESe/bYG3+VtlkfsfrnZMrLC9znDxMJN+TE+j18ZCVGY+3atL98fghNmWj35x+q5Eb5oHmBM9Gu97OuywucYKVB09g7MuWuP"))
+        let decoded = try DesktopClipboardProtocol.decrypt(frame, identity: identity)
+        let copy = try #require(decoded)
+        #expect(copy.text == nil)
+        #expect(copy.platform == "windows")
+        #expect(copy.image == png)
+        #expect(DesktopClipboardProtocol.canDecodePNG(png))
+
+        let bitmap = try #require(NSBitmapImageRep(data: png))
+        let tiff = try #require(bitmap.representation(using: .tiff, properties: [:]))
+        let normalized = try #require(DesktopClipboardProtocol.pngForTransfer(tiff))
+        let result = try #require(NSBitmapImageRep(data: normalized))
+        #expect(result.pixelsWide == bitmap.pixelsWide)
+        #expect(result.pixelsHigh == bitmap.pixelsHigh)
+        #expect(result.colorAt(x: 1, y: 0)?.alphaComponent == bitmap.colorAt(x: 1, y: 0)?.alphaComponent)
+    }
+
     @Test func opensSharedFixtureAndRejectsTampering() throws {
         let rawKey = try #require(Data(base64Encoded: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI="))
         let identity = try P256.KeyAgreement.PrivateKey(rawRepresentation: rawKey)
@@ -13,10 +53,27 @@ struct SkyDesktopClipboardProtocolTests {
         let decoded = try DesktopClipboardProtocol.decrypt(frame, identity: identity)
         let copy = try #require(decoded)
         #expect(copy.text == "双向测试 🌤\nMac ↔ Windows")
+        #expect(copy.platform == nil)
         #expect(DesktopClipboardProtocol.identifier(identity.publicKey.x963Representation.base64EncodedString()) == "A9F300EB5960")
         frame[frame.index(before: frame.endIndex)] ^= 1
         #expect(throws: CryptoKitError.self) {
             _ = try DesktopClipboardProtocol.decrypt(frame, identity: identity)
         }
+    }
+
+    @Test func carriesPlatformAndKeepsHistoricalSourcesUnlabeled() throws {
+        let sender = P256.KeyAgreement.PrivateKey()
+        let recipient = P256.KeyAgreement.PrivateKey()
+        let copy = DesktopClipboardProtocol.Copy(id: UUID(), sentAt: 100, text: "Test", platform: "windows")
+        let encrypted = try DesktopClipboardProtocol.encrypt(copy, identity: sender, recipient: recipient.publicKey.x963Representation)
+        let frame = try #require(encrypted)
+        let decoded = try DesktopClipboardProtocol.decrypt(frame, identity: recipient)
+        #expect(decoded?.platform == "windows")
+
+        let oldItem = ClipboardItem(content: .text("Test"), fingerprint: "test", source: .desktopDevice)
+            .withSourceApp(ClipboardSourceApp(bundleID: "desktop:Windows", name: "Windows"))
+        let newItem = oldItem.withSourceApp(ClipboardSourceApp(bundleID: "desktop-platform:windows:Test", name: "Test"))
+        #expect(oldItem.desktopPlatformLabel == nil)
+        #expect(newItem.desktopPlatformLabel == "Windows")
     }
 }

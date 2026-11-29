@@ -63,6 +63,8 @@ extension AppDelegate {
         monitor?.start()
         coordinator.cloudSync.applyCurrentSetting()
         coordinator.desktopSync.applySetting()
+        let retainedFileURLs = coordinator.store.items.flatMap { $0.fileURLs ?? [] }
+        Task.detached { DesktopFileTransfer.cleanReceivedFiles(retaining: retainedFileURLs) }
 
         applyHotKeyRegistration()
         observeSettingsChanges()

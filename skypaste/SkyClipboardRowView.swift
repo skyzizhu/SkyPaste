@@ -287,10 +287,18 @@ struct ClipboardRowView: View {
     @ViewBuilder
     private var sourceBadgeView: some View {
         if item.source == .desktopDevice {
-            Image(systemName: "desktopcomputer")
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(Color.accentColor.opacity(0.9))
-                .help(item.sourceApp?.name ?? L10n.tr("clipboard.source.desktop"))
+            HStack(spacing: 4) {
+                Image(systemName: "desktopcomputer")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(Color.accentColor.opacity(0.9))
+                if let platform = item.desktopPlatformLabel {
+                    Text(platform)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .help(item.sourceApp?.name ?? L10n.tr("clipboard.source.desktop"))
         } else if let sourceApp = item.sourceApp {
             Group {
                 if let sourceBadgeIcon {
@@ -315,6 +323,7 @@ struct ClipboardRowView: View {
     }
 
     private var iconSystemName: String {
+        if item.desktopFileOffer != nil { return "arrow.down.document" }
         if item.isEmail {
             return "envelope.fill"
         }
@@ -377,6 +386,7 @@ struct ClipboardRowView: View {
     }
 
     private var iconPalette: TypeIconPalette {
+        if item.desktopFileOffer != nil { return item.containsFolders ? .folder : .file }
         if item.isEmail {
             return .email
         }

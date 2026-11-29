@@ -354,7 +354,7 @@ public partial class ClipboardListPanel : UserControl
 
         var header = new Grid
         {
-            Margin = _popoverMode ? new Thickness(9, 2, 8, 3) : new Thickness(9, 4, 8, 6),
+            Margin = _popoverMode ? new Thickness(9, 1, 8, 2) : new Thickness(9, 4, 8, 6),
             MinHeight = _popoverMode ? 26 : 30,
         };
         header.Children.Add(new TextBlock
@@ -512,6 +512,17 @@ public partial class ClipboardListPanel : UserControl
             icon.SetResourceReference(TextElement.ForegroundProperty, "Text.Secondary");
             AutomationProperties.SetName(icon, item.SourceApp?.DisplayName ?? item.DeviceName ?? item.Source.BadgeText());
             metaStack.Children.Add(icon);
+            if (item.DesktopPlatformLabel is { } platform)
+            {
+                metaStack.Children.Add(new TextBlock
+                {
+                    Text = platform,
+                    Margin = new Thickness(4, 0, 0, 0),
+                    FontSize = 11,
+                    Foreground = (Brush)FindResource("Text.Secondary"),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
         }
         textStack.Children.Add(metaStack);
         Grid.SetColumn(textStack, 1);
@@ -712,7 +723,7 @@ public partial class ClipboardListPanel : UserControl
     {
         // Mac semantics: single click (autoPaste=on) copies ONLY after the
         // double-click window - the panel stays open. Popover copies too.
-        if (!_app.Settings.AutoPasteEnabled)
+        if (!_app.Settings.AutoPasteEnabled || item.Content.FileOffer is not null)
         {
             return; // autoPaste=off: click only selects
         }
@@ -1060,10 +1071,12 @@ public partial class ClipboardListPanel : UserControl
 
     private Border BuildChip(ClipboardFilter filter)
     {
+        const double chipHeight = 30;
         var isSelected = _selectedFilter == filter;
         var chip = new Border
         {
-            CornerRadius = new CornerRadius(13),
+            Height = chipHeight,
+            CornerRadius = new CornerRadius(chipHeight / 2),
             Padding = new Thickness(11, 5, 11, 5),
             Margin = new Thickness(0, 0, 6, 0),
             Cursor = Cursors.Hand,
@@ -1071,6 +1084,7 @@ public partial class ClipboardListPanel : UserControl
             Child = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
                 Children =
                 {
                     new TextBlock
@@ -1605,6 +1619,12 @@ public partial class ClipboardListPanel : UserControl
         {
             menu.Style = (Style)FindResource("ListMenu");
         }
+        if (item.Content.FileOffer is not null)
+        {
+            AddMenuItem(menu, "\uE896", L10n.T("file_sync.receive"), () => _app.Coordinator.OpenPreview(item));
+            AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () => _app.Store.DeleteItem(item));
+            return menu;
+        }
         AddMenuItem(menu, "\uE8C8", L10n.T("menu.copy"), () => _app.Coordinator.CopyOnly(item));
         AddMenuItem(menu, "\uE72D", L10n.T("menu.share"), () =>
         {
@@ -1751,7 +1771,8 @@ public partial class ClipboardListPanel : UserControl
             _ when item.IsEmail => "\uE715",
             _ when item.IsUrl => "\uE71B",
             _ when item.IsCode => "\uE943",
-            _ when item.IsFileCollection && item.ContainsFolders => "\uE8B7",
+            _ when item.ContainsFolders => "\uE8B7",
+            _ when item.Content.FileOffer is not null => "\uE896",
             _ when item.IsFileCollection => "\uE8A5",
             _ => "\uE8D2",
         };

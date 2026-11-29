@@ -10,9 +10,10 @@ enum ClipboardContent: Equatable {
 
 struct ClipboardFilePasteboardPayload: Codable, Equatable {
     let items: [ClipboardPasteboardItemPayload]
+    var desktopOffer: DesktopFileOffer? = nil
 
     var hasEntries: Bool {
-        items.contains { !$0.entries.isEmpty }
+        desktopOffer != nil || items.contains { !$0.entries.isEmpty }
     }
 }
 
@@ -119,6 +120,12 @@ struct ClipboardItem: Identifiable, Equatable {
     let searchIndex: String
     let source: ClipboardSource
     let sourceApp: ClipboardSourceApp?
+    var desktopPlatformLabel: String? {
+        guard source == .desktopDevice, let bundleID = sourceApp?.bundleID else { return nil }
+        if bundleID.hasPrefix("desktop-platform:mac:") { return "Mac" }
+        if bundleID.hasPrefix("desktop-platform:windows:") { return "Windows" }
+        return nil
+    }
     var isFavorite: Bool
     var isSnippet: Bool
 
@@ -217,11 +224,15 @@ struct ClipboardItem: Identifiable, Equatable {
         fileURLs?.isEmpty == false
     }
 
+    var desktopFileOffer: DesktopFileOffer? { filePasteboardPayload?.desktopOffer }
+
     var fileSystemKinds: [ClipboardFileSystemItemKind] {
-        fileURLs?.map(Self.fileSystemItemKind(for:)) ?? []
+        if let offer = desktopFileOffer { return offer.entries.map { $0.directory ? .folder : .file } }
+        return fileURLs?.map(Self.fileSystemItemKind(for:)) ?? []
     }
 
     var containsFiles: Bool {
+        if let offer = desktopFileOffer { return offer.entries.contains { !$0.directory } }
         guard let fileURLs else { return false }
         return fileURLs.contains { url in
             Self.fileSystemItemKind(for: url) == .file
@@ -360,7 +371,10 @@ struct ClipboardItem: Identifiable, Equatable {
             let cleaned = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return cleaned.isEmpty ? L10n.tr("clipboard.image_fallback_name") : cleaned
 
-        case .fileURLs(let urls, _):
+        case .fileURLs(let urls, let payload):
+            if let offer = payload?.desktopOffer {
+                return offer.entries.count == 1 ? offer.entries[0].path : L10n.format("clipboard.file_count", offer.entries.count)
+            }
             if urls.count == 1 {
                 let url = urls[0]
                 switch fileSystemItemKind(for: url) {
@@ -397,7 +411,8 @@ struct ClipboardItem: Identifiable, Equatable {
             let kb = max(1, originalByteCount / 1024)
             return L10n.format("clipboard.subtitle.image", kb)
 
-        case .fileURLs(let urls, _):
+        case .fileURLs(let urls, let payload):
+            if payload?.desktopOffer != nil { return L10n.tr("file_sync.pending") }
             if urls.count == 1 {
                 let url = urls[0]
                 switch fileSystemItemKind(for: url) {
@@ -471,7 +486,8 @@ struct ClipboardItem: Identifiable, Equatable {
             }
             parts.append(contentsOf: ["image", "img", "图片"])
 
-        case .fileURLs(let urls, _):
+        case .fileURLs(let urls, let payload):
+            parts.append(contentsOf: payload?.desktopOffer?.entries.map(\.path) ?? [])
             parts.append(contentsOf: urls.map(displayName(for:)))
             parts.append(contentsOf: urls.map(\.path))
             parts.append(contentsOf: ["file", "files", "folder", "folders", "directory", "directories", "文件", "文件夹", "目录"])
@@ -791,11 +807,10 @@ struct ClipboardDecoder {
         }
 
         if let image = extractImagePayload(first: first, pasteboard: pasteboard) {
-            let digest = image.data.prefix(64).base64EncodedString()
             return .item(
                 ClipboardItem(
                     content: .image(data: image.data, name: image.name, originalByteCount: image.data.count, previewOnly: false),
-                    fingerprint: "img:\(digest):\(image.data.count)",
+                    fingerprint: imageFingerprint(image.data),
                     source: source
                 )
             )
@@ -816,7 +831,12 @@ struct ClipboardDecoder {
         return .none
     }
 
+    static func imageFingerprint(_ data: Data) -> String {
+        "img:\(data.prefix(64).base64EncodedString()):\(data.count)"
+    }
+
     static func write(_ item: ClipboardItem, to pasteboard: NSPasteboard) {
+        guard item.desktopFileOffer == nil else { return }
         pasteboard.clearContents()
 
         switch item.content {

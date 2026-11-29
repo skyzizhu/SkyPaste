@@ -168,6 +168,19 @@ public class ClipboardDatabaseTests : IDisposable
     }
 
     [Fact]
+    public void ReplacingAClipboardCopyKeepsItsPersistedFavorite()
+    {
+        var db = new ClipboardDatabase(_fixture.HistoryPath);
+        db.Save(TestItems.Text("favorite", favorite: true), maxItems: 1);
+        var repeated = TestItems.Text("favorite");
+
+        Assert.True(db.Save(repeated, maxItems: 0));
+        Assert.True(repeated.IsFavorite);
+        var reopened = new ClipboardDatabase(_fixture.HistoryPath);
+        Assert.Equal(repeated.Id, Assert.Single(reopened.LoadVisibleItems(0)).Id);
+    }
+
+    [Fact]
     public void DeleteItemsAndFavoriteUpdates()
     {
         var db = new ClipboardDatabase(_fixture.HistoryPath);

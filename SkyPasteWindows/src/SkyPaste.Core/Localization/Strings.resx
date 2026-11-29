@@ -293,4 +293,14 @@
   <data name="settings.desktop_sync_trust" xml:space="preserve"><value>Trust</value></data>
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Remove trust</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>Computer clipboard</value></data>
+  <data name="file_sync.setting" xml:space="preserve"><value>Sync file and folder names</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>Trusted computers can see copied names. File contents are downloaded only when you click Receive. Turn this on on both computers.</value></data>
+  <data name="file_sync.pending" xml:space="preserve"><value>Ready to receive</value></data>
+  <data name="file_sync.receive" xml:space="preserve"><value>Receive</value></data>
+  <data name="file_sync.cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="file_sync.receiving" xml:space="preserve"><value>Receiving…</value></data>
+  <data name="file_sync.offline" xml:space="preserve"><value>Source computer is offline or file sync is off.</value></data>
+  <data name="file_sync.missing" xml:space="preserve"><value>The source files are no longer available. Copy them again on the source computer.</value></data>
+  <data name="file_sync.unsupported" xml:space="preserve"><value>This selection includes an unsupported name or exceeds the transfer limit.</value></data>
+  <data name="file_sync.failed" xml:space="preserve"><value>Transfer failed. Try again.</value></data>
 </root>

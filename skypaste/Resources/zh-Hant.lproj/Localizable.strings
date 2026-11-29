@@ -42,7 +42,7 @@
 "settings.launch_at_login" = "登入時啟動";
 "settings.launch_at_login_hint" = "需要打包後的 App；透過 swift run 執行時可能無法使用。";
 "settings.clipboard" = "剪貼簿";
-"settings.sync" = "隱私";
+"settings.sync" = "同步與隱私";
 "settings.universal_clipboard" = "接收通用剪貼簿";
 "settings.universal_clipboard_hint" = "啟用後，在 iPhone 上複製的內容會自動同步到目前軟體中。";
 "settings.icloud_sync" = "iCloud 同步";
@@ -273,3 +273,13 @@
 "clipboard.source.desktop" = "電腦端內容";
 
 "clipboard.source.lan" = "區域網路同步";
+"file_sync.setting" = "同步檔案和資料夾項目";
+"file_sync.hint" = "已互信的電腦可以看到複製的名稱。點擊「接收」後才下載內容。請在兩台電腦上開啟。";
+"file_sync.pending" = "待接收";
+"file_sync.receive" = "接收";
+"file_sync.cancel" = "取消";
+"file_sync.receiving" = "正在接收…";
+"file_sync.offline" = "來源電腦已離線，或檔案同步未開啟。";
+"file_sync.missing" = "來源檔案已無法使用，請在來源電腦上重新複製。";
+"file_sync.unsupported" = "包含不相容的名稱，或超出傳輸上限。";
+"file_sync.failed" = "傳輸失敗，請重試。";

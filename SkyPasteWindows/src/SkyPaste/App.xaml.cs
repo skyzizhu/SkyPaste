@@ -85,7 +85,12 @@ public partial class App : Application
         DesktopSync = new DesktopClipboardSync(AppSettingsService.DefaultDirectory,
             new System.Windows.Threading.DispatcherSynchronizationContext(Dispatcher));
         DesktopSync.Received += Store.AddDesktopText;
+        DesktopSync.ImageReceived += Store.AddDesktopImage;
+        DesktopSync.FileOffered += Store.AddDesktopFileOffer;
+        DesktopSync.CanDecodeImage = png => ClipboardWriter.DecodeBitmap(png) is not null;
         Store.LocalTextCopied += DesktopSync.SendText;
+        Store.LocalImageCopied += DesktopSync.SendImage;
+        Store.LocalFilesCopied += DesktopSync.OfferFiles;
 
         Theme = new ThemeService(Settings);
         Toast = new ToastService();
@@ -109,6 +114,7 @@ public partial class App : Application
         };
         Monitor.Start();
         DesktopSync.ApplySetting();
+        DesktopSync.CleanReceivedFiles(Store.Items.SelectMany(item => item.FilePaths ?? Array.Empty<string>()).ToArray());
 
         ApplyLaunchAtLogin();
         Settings.PropertyChanged += (_, args) =>

@@ -122,6 +122,11 @@ public sealed class AppCoordinator
     /// <summary>Copy an item to the clipboard without closing anything.</summary>
     public bool CopyOnly(ClipboardItem item)
     {
+        if (item.Content.FileOffer is not null)
+        {
+            OpenPreview(item);
+            return false;
+        }
         if (!TryWriteClipboard(() => ClipboardWriter.Write(_app.Store.RestoreFullResolutionItem(item))))
         {
             return false;
@@ -168,6 +173,11 @@ public sealed class AppCoordinator
     /// <summary>Primary action: copy, close panel, restore previous app, send Ctrl+V.</summary>
     public void Paste(ClipboardItem item)
     {
+        if (item.Content.FileOffer is not null)
+        {
+            OpenPreview(item);
+            return;
+        }
         if (!TryWriteClipboard(() => ClipboardWriter.Write(_app.Store.RestoreFullResolutionItem(item)), out var clipboardSequence))
         {
             return;
@@ -191,7 +201,7 @@ public sealed class AppCoordinator
 
     // ---- tray popover ----------------------------------------------------------
 
-    public void ToggleTrayPopover()
+    internal void ToggleTrayPopover(IntPtr monitor)
     {
         if (_trayPopover is { Visibility: Visibility.Visible })
         {
@@ -200,7 +210,7 @@ public sealed class AppCoordinator
         else
         {
             CaptureForeground();
-            var popover = new TrayPopoverWindow(_app);
+            var popover = new TrayPopoverWindow(_app, monitor);
             _trayPopover = popover;
             popover.Closed += (_, _) =>
             {
@@ -278,20 +288,70 @@ public sealed class AppCoordinator
 
     public void ShowStatistics()
     {
-        if (_statisticsWindow is { Visibility: Visibility.Visible })
+        if (_statisticsWindow is not { } window)
         {
-            if (_statisticsWindow.WindowState == WindowState.Minimized)
+            window = new StatisticsWindow(_app);
+            window.Closed += (_, _) =>
             {
-                _statisticsWindow.WindowState = WindowState.Normal;
-            }
-            _statisticsWindow.Activate();
-            ForceToFront(_statisticsWindow);
+                if (ReferenceEquals(_statisticsWindow, window))
+                {
+                    _statisticsWindow = null;
+                }
+            };
+            _statisticsWindow = window;
+        }
+        var owner = ToolOwner;
+        if (window.Owner != owner)
+        {
+            window.Owner = owner;
+        }
+        if (window.WindowState == WindowState.Minimized)
+        {
+            window.WindowState = WindowState.Normal;
+        }
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+        BringStatisticsOntoScreen(window);
+        var activated = window.Activate();
+        ForceToFront(window);
+        if (!activated)
+        {
+            window.Activate();
+        }
+    }
+
+    private static void BringStatisticsOntoScreen(StatisticsWindow window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (!NativeMethods.GetWindowRect(hwnd, out var bounds))
+        {
             return;
         }
-        _statisticsWindow = new StatisticsWindow(_app) { Owner = ToolOwner };
-        _statisticsWindow.Show();
-        _statisticsWindow.Activate();
-        ForceToFront(_statisticsWindow);
+        var monitor = NativeMethods.MonitorFromRect(ref bounds, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        var info = new NativeMethods.MONITORINFO { cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>() };
+        if (!NativeMethods.GetMonitorInfo(monitor, ref info))
+        {
+            return;
+        }
+        var work = info.rcWork;
+        const int minimumVisible = 64;
+        var visibleWidth = Math.Min(bounds.Right, work.Right) - Math.Max(bounds.Left, work.Left);
+        var visibleHeight = Math.Min(bounds.Bottom, work.Bottom) - Math.Max(bounds.Top, work.Top);
+        if (visibleWidth >= minimumVisible && visibleHeight >= minimumVisible)
+        {
+            return;
+        }
+        if (NativeMethods.GetCursorPos(out var cursor)
+            && NativeMethods.GetMonitorInfo(NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST), ref info))
+        {
+            work = info.rcWork;
+        }
+        var x = work.Left + Math.Max(0, (work.Right - work.Left - (bounds.Right - bounds.Left)) / 2);
+        var y = work.Top + Math.Max(0, (work.Bottom - work.Top - (bounds.Bottom - bounds.Top)) / 2);
+        const int moveOnly = 0x0001 | 0x0004 | 0x0010;
+        NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, x, y, 0, 0, moveOnly);
     }
 
     public void ShowDebug()

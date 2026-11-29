@@ -17,7 +17,8 @@ public sealed class ClipboardItem
         string fingerprint,
         ClipboardSource source,
         ClipboardSourceApp? sourceApp,
-        bool isFavorite = false)
+        bool isFavorite = false,
+        string? desktopPlatform = null)
     {
         Id = id;
         CreatedAt = createdAtUtc;
@@ -27,6 +28,8 @@ public sealed class ClipboardItem
         // Only local items keep a source app; device-synced items carry the device name in SourceApp.Name.
         SourceApp = Source == ClipboardSource.Local ? sourceApp : null;
         DeviceName = Source == ClipboardSource.Local ? null : sourceApp?.Name;
+        DesktopPlatform = Source == ClipboardSource.DesktopDevice && desktopPlatform is "mac" or "windows"
+            ? desktopPlatform : null;
         IsFavorite = isFavorite;
         IsSnippet = false;
         Classification = MakeClassification(content);
@@ -40,6 +43,13 @@ public sealed class ClipboardItem
     public ClipboardSource Source { get; }
     public ClipboardSourceApp? SourceApp { get; }
     public string? DeviceName { get; }
+    public string? DesktopPlatform { get; }
+    public string? DesktopPlatformLabel => DesktopPlatform switch
+    {
+        "mac" => "Mac",
+        "windows" => "Windows",
+        _ => null,
+    };
     public bool IsDeviceContent => Source.IsDeviceSynced() || SourceApp?.IsPhoneClipboard == true;
     public bool IsFavorite { get; set; }
     public bool IsSnippet { get; set; }
@@ -135,8 +145,8 @@ public sealed class ClipboardItem
         }
     }
 
-    public bool ContainsFiles => FileSystemKinds.Contains(FileSystemItemKind.File);
-    public bool ContainsFolders => FileSystemKinds.Contains(FileSystemItemKind.Folder);
+    public bool ContainsFiles => Content.FileOffer?.Entries.Any(entry => !entry.Directory) ?? FileSystemKinds.Contains(FileSystemItemKind.File);
+    public bool ContainsFolders => Content.FileOffer?.Entries.Any(entry => entry.Directory) ?? FileSystemKinds.Contains(FileSystemItemKind.Folder);
 
     public bool ContainsImageFiles =>
         IsFileCollection && Content.FilePaths!.Any(IsImagePath);
@@ -174,6 +184,8 @@ public sealed class ClipboardItem
     {
         get
         {
+            if (Content.FileOffer is { } offer)
+                return offer.Entries.Length == 1 ? offer.Entries[0].Path : L10n.Format("clipboard.file_count", offer.Entries.Length);
             switch (Content.Kind)
             {
                 case ClipboardContentKind.Text:
@@ -228,6 +240,7 @@ public sealed class ClipboardItem
     {
         get
         {
+            if (Content.FileOffer is not null) return L10n.T("file_sync.pending");
             switch (Content.Kind)
             {
                 case ClipboardContentKind.Text:

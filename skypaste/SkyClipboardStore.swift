@@ -13,6 +13,8 @@ final class ClipboardStore: ObservableObject {
     @Published var startupNotice: String?
     var onLocalItemAdded: ((ClipboardItem) -> Void)?
     var onFreshLocalTextCopied: ((String) -> Void)?
+    var onFreshLocalImageCopied: ((Data) -> Void)?
+    var onFreshLocalFilesCopied: (([URL]) -> Void)?
 
     private let settings: AppSettings
     private let database: ClipboardDatabase?
@@ -88,8 +90,17 @@ final class ClipboardStore: ObservableObject {
         var item = item
         guard !shouldFilterSensitiveContent(item) else { return }
         defer {
-            if publishLocalCopy, item.source == .local, case .text(let text) = item.content {
-                onFreshLocalTextCopied?(text)
+            if publishLocalCopy, item.source == .local {
+                switch item.content {
+                case .text(let text):
+                    onFreshLocalTextCopied?(text)
+                case .image(let data, _, _, false):
+                    onFreshLocalImageCopied?(data)
+                case .fileURLs(let urls, _) where !urls.isEmpty:
+                    onFreshLocalFilesCopied?(urls)
+                default:
+                    break
+                }
             }
         }
         item.isFavorite = preservedFavoriteState(for: item)
@@ -142,12 +153,48 @@ final class ClipboardStore: ObservableObject {
         enforceHistoryLimit()
     }
 
-    func addDesktopText(id: UUID, text: String, deviceName: String) {
-        let fingerprint = "txt:\(text)"
+    func addDesktopText(id: UUID, text: String, deviceName: String, platform: String?) {
+        addDesktopCopy(id: id, content: .text(text), fingerprint: "txt:\(text)", deviceName: deviceName, platform: platform)
+    }
+
+    func addDesktopImage(id: UUID, png: Data, deviceName: String, platform: String?) {
+        let content = ClipboardContent.image(data: png, name: nil, originalByteCount: png.count, previewOnly: false)
+        addDesktopCopy(id: id, content: content, fingerprint: ClipboardDecoder.imageFingerprint(png),
+                       deviceName: deviceName, platform: platform)
+    }
+
+    func addDesktopFileOffer(id: UUID, offer: DesktopFileOffer, deviceName: String, platform: String?) {
+        let payload = ClipboardFilePasteboardPayload(items: [], desktopOffer: offer)
+        addDesktopCopy(id: id, content: .fileURLs(urls: [], pasteboardPayload: payload),
+                       fingerprint: "desktop-file:\(id.uuidString)", deviceName: deviceName, platform: platform)
+    }
+
+    func completeDesktopFileOffer(id: UUID, urls: [URL]) -> ClipboardItem? {
+        guard let index = items.firstIndex(where: { $0.id == id && $0.desktopFileOffer != nil }),
+              let database else { return nil }
+        let pending = items[index]
+        let completed = ClipboardItem(id: id, createdAt: pending.createdAt,
+            content: .fileURLs(urls: urls, pasteboardPayload: nil), fingerprint: pending.fingerprint,
+            source: pending.source, sourceApp: pending.sourceApp, isFavorite: pending.isFavorite)
+        do {
+            try database.save(completed, maxItems: settings.historyLimit)
+            items[index] = completed
+            return completed
+        } catch {
+            return nil
+        }
+    }
+
+    private func addDesktopCopy(id: UUID, content: ClipboardContent, fingerprint: String, deviceName: String, platform: String?) {
         guard !items.contains(where: { $0.id == id || $0.fingerprint == fingerprint }) else { return }
-        let item = ClipboardItem(id: id, createdAt: Date(), content: .text(text),
+        let sourceID = switch platform ?? "" {
+        case "mac": "desktop-platform:mac:\(deviceName)"
+        case "windows": "desktop-platform:windows:\(deviceName)"
+        default: "desktop:\(deviceName)"
+        }
+        let item = ClipboardItem(id: id, createdAt: Date(), content: content,
                                  fingerprint: fingerprint, source: .desktopDevice,
-                                 sourceApp: ClipboardSourceApp(bundleID: "desktop:\(deviceName)", name: deviceName))
+                                 sourceApp: ClipboardSourceApp(bundleID: sourceID, name: deviceName))
         add(item)
     }
 
@@ -598,6 +645,7 @@ final class ClipboardStore: ObservableObject {
         for filter in ClipboardFilter.allCases {
             var seen = Set<String>()
             let options = (itemsByFilter[filter] ?? [])
+                .filter { $0.source != .desktopDevice }
                 .compactMap(\.sourceApp)
                 .compactMap { app -> ClipboardSourceAppOption? in
                     guard seen.insert(app.bundleID).inserted else { return nil }

@@ -92,16 +92,80 @@ public class ClipboardStoreTests : IDisposable
             @"C:\Program Files\WindowsApps\MicrosoftWindows.CrossDevice_1.26101.77.0_x64__cw5n1h2txyewy\CrossDeviceService.exe");
         store.Add(TestItems.Text("from mobile device", app: phone), publishLocalCopy: true);
         var id = Guid.NewGuid();
-        store.AddDesktopText(id, "from another computer", "My Mac");
-        store.AddDesktopText(Guid.NewGuid(), "from another computer", "My Mac");
+        store.AddDesktopText(id, "from another computer", "My Mac", platform: "mac");
+        store.AddDesktopText(Guid.NewGuid(), "from another computer", "My Mac", platform: "mac");
 
         Assert.Equal("a new copy", Assert.Single(outgoing));
         var (reopened, _) = MakeStore();
         var incoming = Assert.Single(reopened.Items, item => item.Source == ClipboardSource.DesktopDevice);
         Assert.Equal(id, incoming.Id);
         Assert.Equal("My Mac", incoming.DeviceName);
+        Assert.Equal("Mac", incoming.DesktopPlatformLabel);
         Assert.True(ClipboardSourceSelection.Desktop.Matches(incoming));
         Assert.False(ClipboardSourceSelection.Device.Matches(incoming));
+    }
+
+    [Theory]
+    [InlineData("mac", "Mac")]
+    [InlineData("windows", "Windows")]
+    [InlineData("other", null)]
+    [InlineData(null, null)]
+    public void DesktopPlatformSurvivesReloadWithoutGuessingUnknownPlatforms(string? platform, string? label)
+    {
+        var (store, _) = MakeStore();
+        store.AddDesktopText(Guid.NewGuid(), "Copy from desktop", "Another computer", platform);
+
+        var (reopened, _) = MakeStore();
+        Assert.Equal(label, Assert.Single(reopened.Items).DesktopPlatformLabel);
+    }
+
+    [Fact]
+    public void DesktopImagesKeepOriginalBytesAndOnlyPublishFreshLocalCopies()
+    {
+        var (store, _) = MakeStore();
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGP4z8DwHwhB4D8INAAAP1MIeVB6J+0AAAAASUVORK5CYII=");
+        var localImage = ClipboardContent.FromImage(png, null, png.Length, previewOnly: false);
+        var outgoing = new List<byte[]>();
+        store.LocalImageCopied += outgoing.Add;
+
+        var desktopId = Guid.NewGuid();
+        store.AddDesktopImage(desktopId, png, "My Mac", "mac");
+        Assert.Empty(outgoing);
+
+        var (reopened, _) = MakeStore();
+        var incoming = Assert.Single(reopened.Items);
+        Assert.Equal(desktopId, incoming.Id);
+        Assert.Equal("Mac", incoming.DesktopPlatformLabel);
+        Assert.Equal(png, reopened.RestoreFullResolutionItem(incoming).Content.ImageData);
+
+        var item = new ClipboardItem(Guid.NewGuid(), DateTime.UtcNow, localImage, Fingerprint.For(localImage),
+            ClipboardSource.Local, null);
+        store.Add(item);
+        Assert.Empty(outgoing);
+        store.Add(item, publishLocalCopy: true);
+        Assert.Equal(png, Assert.Single(outgoing));
+    }
+
+    [Fact]
+    public void FileOfferSurvivesReloadAndBecomesLocalPathsAfterReceive()
+    {
+        var id = Guid.NewGuid();
+        var (store, _) = MakeStore();
+        store.AddDesktopFileOffer(id, new DesktopFileOffer("peer", [new DesktopFileEntry("example.txt", false, 5)]),
+            "My Mac", "mac");
+        var (reopened, _) = MakeStore();
+        var pending = Assert.Single(reopened.Items);
+        Assert.Equal("example.txt", pending.Title);
+        Assert.Null(pending.FilePaths);
+
+        var path = Path.Combine(_fixture.Directory, "example.txt");
+        File.WriteAllText(path, "hello");
+        Assert.NotNull(reopened.CompleteDesktopFileOffer(id, [path]));
+        var (completedStore, _) = MakeStore();
+        var completed = Assert.Single(completedStore.Items);
+        Assert.Equal(id, completed.Id);
+        Assert.Equal(path, Assert.Single(completed.FilePaths!));
+        Assert.Null(completed.Content.FileOffer);
     }
 
     [Fact]
@@ -241,21 +305,24 @@ public class ClipboardStoreTests : IDisposable
     [Fact]
     public void HistoryLimitKeepsFavorites()
     {
-        var (store, _) = MakeStore(historyLimit: 20);
-        for (var i = 0; i < 22; i++)
+        var (store, settings) = MakeStore(historyLimit: 40);
+        var favorite = TestItems.Text("pinned", DateTime.UtcNow.AddDays(-1));
+        store.Add(favorite);
+        store.SetFavorite(favorite, true);
+        for (var i = 0; i < 42; i++)
         {
             store.Add(TestItems.Text($"item {i}", DateTime.UtcNow.AddSeconds(-i)));
         }
-        Assert.Equal(20, store.Items.Count); // oldest two dropped
 
-        // Favorites survive trimming even when they are old.
-        store.Add(TestItems.Text("pinned", DateTime.UtcNow.AddDays(-1)));
-        store.SetFavorite(store.Items.First(i => i.TextValue == "pinned"), true);
-        for (var i = 0; i < 5; i++)
-        {
-            store.Add(TestItems.Text($"extra {i}"));
-        }
-        Assert.Contains(store.Items, i => i.IsFavorite && i.TextValue == "pinned");
+        Assert.Equal(41, store.Items.Count);
+        settings.HistoryLimit = 20;
+        var tooOld = TestItems.Text("already outside the history limit", DateTime.UtcNow.AddDays(-2));
+        store.Add(tooOld);
+        Assert.DoesNotContain(store.Items, item => item.Id == tooOld.Id);
+
+        var (reopened, _) = MakeStore(historyLimit: 20);
+        Assert.Equal(21, reopened.Items.Count);
+        Assert.Equal(favorite.Id, Assert.Single(reopened.FilteredItemsByFilter[ClipboardFilter.Favorites]).Id);
     }
 
     [Fact]

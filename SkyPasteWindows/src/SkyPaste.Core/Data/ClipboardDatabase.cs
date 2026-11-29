@@ -115,7 +115,7 @@ public sealed class ClipboardDatabase
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT * FROM clipboard_items
-            WHERE is_favorite = 1
+            WHERE is_favorite <> 0
                OR id IN (
                     SELECT id FROM clipboard_items
                     WHERE is_favorite = 0
@@ -212,8 +212,18 @@ public sealed class ClipboardDatabase
                 var json = reader.IsDBNull(reader.GetOrdinal("file_urls_json"))
                     ? "[]"
                     : reader.GetString(reader.GetOrdinal("file_urls_json"));
-                var paths = JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
-                content = ClipboardContent.FromFileRefs(paths);
+                var paths = JsonSerializer.Deserialize<List<string>>(json) ?? [];
+                var payload = reader.GetOrdinal("pasteboard_payload");
+                if (paths.Count == 0 && sourceKind == ClipboardSource.DesktopDevice && !reader.IsDBNull(payload))
+                {
+                    var offer = JsonSerializer.Deserialize<DesktopFileOffer>(reader.GetFieldValue<byte[]>(payload));
+                    if (offer?.Entries is not { Length: > 0 }) return null;
+                    content = ClipboardContent.FromFileOffer(offer);
+                }
+                else
+                {
+                    content = ClipboardContent.FromFileRefs(paths);
+                }
                 break;
             }
             default:
@@ -232,21 +242,24 @@ public sealed class ClipboardDatabase
             sourceApp = new ClipboardSourceApp("desktop", appName);
         }
 
-        return new ClipboardItem(guid, createdAt, content, fingerprint, sourceKind, sourceApp, favorite);
+        return new ClipboardItem(guid, createdAt, content, fingerprint, sourceKind, sourceApp, favorite,
+            sourceKind == ClipboardSource.DesktopDevice ? bundleId : null);
     }
 
     // ---- write ------------------------------------------------------------
 
-    public void Save(ClipboardItem item, int maxItems)
+    public bool Save(ClipboardItem item, int maxItems)
     {
         using var connection = Open();
-        using (var transaction = connection.BeginTransaction())
-        {
-            RemoveByFingerprint(connection, transaction, item.Fingerprint);
-            Insert(connection, transaction, item);
-            Trim(connection, transaction, maxItems);
-            transaction.Commit();
-        }
+        using var transaction = connection.BeginTransaction();
+        var favorite = item.IsFavorite || ReadFavoriteState(connection, item.Fingerprint, transaction) == true;
+        RemoveByFingerprint(connection, transaction, item.Fingerprint);
+        Insert(connection, transaction, item, favorite);
+        Trim(connection, transaction, maxItems);
+        var retained = favorite || ReadFavoriteState(connection, item.Fingerprint, transaction).HasValue;
+        transaction.Commit();
+        item.IsFavorite = favorite;
+        return retained;
     }
 
     private static void RemoveByFingerprint(SqliteConnection connection, SqliteTransaction transaction, string fingerprint)
@@ -258,7 +271,7 @@ public sealed class ClipboardDatabase
         command.ExecuteNonQuery();
     }
 
-    private static void Insert(SqliteConnection connection, SqliteTransaction transaction, ClipboardItem item)
+    private static void Insert(SqliteConnection connection, SqliteTransaction transaction, ClipboardItem item, bool favorite)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -269,7 +282,7 @@ public sealed class ClipboardDatabase
                  source_app_bundle_id, source_app_name, source_app_executable_path)
             VALUES
                 ($id, $created_at, $kind, $text_value, $blob_value, $image_name, $file_urls_json,
-                 NULL, $fingerprint, $is_favorite, $is_snippet, $source_kind,
+                 $pasteboard_payload, $fingerprint, $is_favorite, $is_snippet, $source_kind,
                  $source_app_bundle_id, $source_app_name, $source_app_executable_path)
             """;
         command.Parameters.AddWithValue("$id", item.Id.ToString());
@@ -278,10 +291,12 @@ public sealed class ClipboardDatabase
             (double)new DateTimeOffset(DateTime.SpecifyKind(item.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds() / 1000.0);
         command.Parameters.AddWithValue("$kind", (long)item.Content.Kind);
         command.Parameters.AddWithValue("$fingerprint", item.Fingerprint);
-        command.Parameters.AddWithValue("$is_favorite", item.IsFavorite ? 1L : 0L);
+        command.Parameters.AddWithValue("$is_favorite", favorite ? 1L : 0L);
         command.Parameters.AddWithValue("$is_snippet", 0L);
         command.Parameters.AddWithValue("$source_kind", (long)item.Source);
         command.Parameters.AddWithValue("$source_app_executable_path", (object?)item.SourceApp?.ExecutablePath ?? DBNull.Value);
+        command.Parameters.AddWithValue("$pasteboard_payload", item.Content.FileOffer is { } offer
+            ? JsonSerializer.SerializeToUtf8Bytes(offer) : DBNull.Value);
 
         switch (item.Content.Kind)
         {
@@ -316,7 +331,7 @@ public sealed class ClipboardDatabase
         }
         else
         {
-            command.Parameters.AddWithValue("$source_app_bundle_id", DBNull.Value);
+            command.Parameters.AddWithValue("$source_app_bundle_id", (object?)item.DesktopPlatform ?? DBNull.Value);
             command.Parameters.AddWithValue("$source_app_name", (object?)item.DeviceName ?? DBNull.Value);
         }
 
@@ -402,28 +417,29 @@ public sealed class ClipboardDatabase
     public bool? FavoriteStateForFingerprint(string fingerprint)
     {
         using var connection = Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT is_favorite FROM clipboard_items WHERE fingerprint = $fp LIMIT 1";
-        command.Parameters.AddWithValue("$fp", fingerprint);
-        using var reader = command.ExecuteReader();
-        if (!reader.Read())
-        {
-            return null;
-        }
-        return reader.GetInt64(0) != 0;
+        return ReadFavoriteState(connection, fingerprint);
     }
 
-    public void SetFavorite(Guid id, bool favorite)
+    private static bool? ReadFavoriteState(SqliteConnection connection, string fingerprint, SqliteTransaction? transaction = null)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT is_favorite FROM clipboard_items WHERE fingerprint = $fp LIMIT 1";
+        command.Parameters.AddWithValue("$fp", fingerprint);
+        return command.ExecuteScalar() is long favorite ? favorite != 0 : null;
+    }
+
+    public bool SetFavorite(Guid id, bool favorite)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = "UPDATE clipboard_items SET is_favorite = $fav WHERE id = $id";
         command.Parameters.AddWithValue("$fav", favorite ? 1L : 0L);
         command.Parameters.AddWithValue("$id", id.ToString());
-        command.ExecuteNonQuery();
+        return command.ExecuteNonQuery() != 0;
     }
 
-    public static void SetFavorites(
+    public static bool SetFavorites(
         string databasePath, IReadOnlyCollection<Guid> ids, bool favorite, int? trimLimit)
     {
         using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -445,13 +461,17 @@ public sealed class ClipboardDatabase
                 command.Parameters.AddWithValue($"$id{index}", id.ToString());
                 index += 1;
             }
-            command.ExecuteNonQuery();
+            if (command.ExecuteNonQuery() != ids.Distinct().Count())
+            {
+                return false;
+            }
         }
         if (trimLimit is { } limit)
         {
             Trim(connection, transaction, limit);
         }
         transaction.Commit();
+        return true;
     }
 
     public void ClearAllSnippets()

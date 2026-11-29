@@ -7,6 +7,27 @@ struct SettingsView: View {
     @ObservedObject var cloudSync: CloudClipboardSyncManager
     @ObservedObject var store: ClipboardStore
     @ObservedObject private var desktopSync = DesktopClipboardSync.shared
+    @State private var selectedCategory: Category = .general
+
+    private enum Category: String, CaseIterable, Identifiable {
+        case general = "settings.general"
+        case hotkey = "settings.hotkey"
+        case sync = "settings.sync"
+        case library = "settings.library"
+        case support = "settings.support"
+
+        var id: Self { self }
+
+        var icon: String {
+            switch self {
+            case .general: "gearshape"
+            case .hotkey: "keyboard"
+            case .sync: "arrow.triangle.2.circlepath"
+            case .library: "books.vertical"
+            case .support: "heart"
+            }
+        }
+    }
 
     init(settings: AppSettings, store: ClipboardStore? = nil, cloudSync: CloudClipboardSyncManager? = nil) {
         _settings = ObservedObject(wrappedValue: settings)
@@ -30,33 +51,91 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                hero
-                generalSettingsSection
-                hotKeySection
-                syncSection
-                librarySection
-                supportSection
+        HStack(spacing: 0) {
+            sidebar
+            Divider()
+            ScrollView {
+                selectedSettingsSection
+                    .frame(maxWidth: 740, alignment: .leading)
+                    .padding(22)
+                    .frame(maxWidth: .infinity, alignment: .top)
             }
-            .padding(16)
-            .frame(maxWidth: 740, alignment: .leading)
+            .id(selectedCategory)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(
-            ZStack {
-                Color(nsColor: .windowBackgroundColor)
-                LinearGradient(
-                    colors: [
-                        Color.accentColor.opacity(0.06),
-                        Color.clear,
-                        Color.primary.opacity(0.025)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(minWidth: 700, idealWidth: 820, minHeight: 620, idealHeight: 720)
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 9) {
+                Image(nsImage: Self.settingsAppIcon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 34, height: 34)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .accessibilityHidden(true)
+                Text(L10n.tr("app.title"))
+                    .font(.system(size: 17, weight: .semibold))
             }
-        )
-        .frame(minWidth: 700, idealWidth: 740, minHeight: 620, idealHeight: 700)
+            .padding(.leading, 4)
+            .padding(.bottom, 20)
+
+            ForEach(Category.allCases) { category in
+                let isSelected = selectedCategory == category
+                Button {
+                    selectedCategory = category
+                } label: {
+                    HStack(spacing: 9) {
+                        Image(systemName: category.icon)
+                            .frame(width: 18)
+                            .accessibilityHidden(true)
+                        Text(L10n.tr(category.rawValue))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                    }
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 36)
+                    .background {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .padding(.bottom, 3)
+            }
+
+            Spacer(minLength: 12)
+
+            Text(versionText)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 22)
+        .padding(.bottom, 16)
+        .frame(width: 190)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    @ViewBuilder
+    private var selectedSettingsSection: some View {
+        switch selectedCategory {
+        case .general: generalSettingsSection
+        case .hotkey: hotKeySection
+        case .sync: syncSection
+        case .library: librarySection
+        case .support: supportSection
+        }
     }
 
     private var generalSettingsSection: some View {
@@ -109,39 +188,6 @@ struct SettingsView: View {
             }
 
             hint(L10n.tr("settings.auto_paste_hint"))
-        }
-    }
-
-    private var hero: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(nsImage: Self.settingsAppIcon)
-                .resizable()
-                .interpolation(.high)
-                .frame(width: 60, height: 60)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.08), radius: 10, y: 5)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.tr("menu.preferences"))
-                    .font(.system(size: 24, weight: .semibold, design: .rounded))
-                Text(L10n.tr("app.title"))
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(.secondary)
-                Text(versionText)
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-        }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(.regularMaterial)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(Color.primary.opacity(0.06), lineWidth: 1)
         }
     }
 
@@ -259,6 +305,14 @@ struct SettingsView: View {
                     }
                 }
             }
+
+            SettingsRow(title: L10n.tr("file_sync.setting")) {
+                Toggle("", isOn: Binding(get: { desktopSync.filesEnabled }, set: desktopSync.setFilesEnabled))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .accessibilityLabel(L10n.tr("file_sync.setting"))
+            }
+            hint(L10n.tr("file_sync.hint"))
 
             Divider()
                 .padding(.vertical, 1)

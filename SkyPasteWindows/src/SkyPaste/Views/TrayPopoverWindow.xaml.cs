@@ -20,11 +20,12 @@ namespace SkyPaste;
 /// </summary>
 public partial class TrayPopoverWindow : Window
 {
-    private const double DefaultWidth = 440;
-    private const double DefaultHeight = 660;
+    private const double DefaultWidth = 450;
+    private const double DefaultHeight = 630;
     private const double MinimumWidth = 360;
     private const double MinimumHeight = 460;
     private readonly App _app;
+    private readonly IntPtr _trayMonitor;
     private readonly ClipboardListPanel _panel;
     private readonly DispatcherTimer _dismissTimer = new(DispatcherPriority.Background)
     {
@@ -34,10 +35,13 @@ public partial class TrayPopoverWindow : Window
     private bool _openingShare;
     private bool _closing;
 
-    public TrayPopoverWindow(App app)
+    internal enum TaskbarEdge { Bottom, Top, Left, Right }
+
+    public TrayPopoverWindow(App app, IntPtr trayMonitor = default)
     {
         InitializeComponent();
         _app = app;
+        _trayMonitor = trayMonitor;
         Title = "SkyPaste";
         Width = DefaultWidth;
         Height = DefaultHeight;
@@ -161,7 +165,7 @@ public partial class TrayPopoverWindow : Window
             return;
         }
         Close();
-        _app.Coordinator.ShowStatistics();
+        Dispatcher.InvokeAsync(_app.Coordinator.ShowStatistics, DispatcherPriority.Background);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -179,17 +183,18 @@ public partial class TrayPopoverWindow : Window
         NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, refreshFrame);
         WindowEffectsService.EnableRoundedCorners(this);
         UpdateCaptionTheme();
-        if (!NativeMethods.GetCursorPos(out var cursor))
-        {
-            return;
-        }
-        var monitor = NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        var monitor = _trayMonitor != IntPtr.Zero
+            ? _trayMonitor
+            : NativeMethods.MonitorFromPoint(default, NativeMethods.MONITOR_DEFAULTTONEAREST);
         var info = new NativeMethods.MONITORINFO { cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>() };
         if (!NativeMethods.GetMonitorInfo(monitor, ref info))
         {
             return;
         }
-        var work = info.rcWork;
+        NativeMethods.RECT? taskbar = NativeMethods.TryGetTaskbarBounds(out var taskbarBounds)
+            && NativeMethods.MonitorFromRect(ref taskbarBounds, NativeMethods.MONITOR_DEFAULTTONEAREST) == monitor
+            ? taskbarBounds : null;
+        var (work, edge) = GetTrayWorkArea(info.rcMonitor, info.rcWork, taskbar);
         var workWidth = work.Right - work.Left;
         var workHeight = work.Bottom - work.Top;
         if (workWidth <= 0 || workHeight <= 0 || !NativeMethods.GetWindowRect(hwnd, out var bounds))
@@ -214,17 +219,54 @@ public partial class TrayPopoverWindow : Window
 
         var width = Math.Min((int)Math.Round(size.Width * scale), workWidth);
         var height = Math.Min((int)Math.Round(size.Height * scale), workHeight);
-        var x = cursor.X - width / 2;
-        var y = cursor.Y > work.Top + (work.Bottom - work.Top) / 2 ? cursor.Y - height : cursor.Y;
-        if (cursor.X < work.Left || cursor.X >= work.Right)
-        {
-            x = cursor.X < work.Left ? work.Left : work.Right - width;
-            y = cursor.Y - height / 2;
-        }
-        NativeMethods.SetWindowPos(hwnd, IntPtr.Zero,
-            Math.Clamp(x, work.Left, work.Right - width), Math.Clamp(y, work.Top, work.Bottom - height),
-            width, height, noActivateOrReorder);
+        var origin = GetTrayOrigin(work, edge, width, height, (int)Math.Round(8 * scale));
+        NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, origin.X, origin.Y, width, height, noActivateOrReorder);
     }
+
+    internal static (NativeMethods.RECT Work, TaskbarEdge Edge) GetTrayWorkArea(
+        NativeMethods.RECT monitor, NativeMethods.RECT work, NativeMethods.RECT? taskbar)
+    {
+        if (taskbar is not { } bar || work.Right <= work.Left || work.Bottom <= work.Top)
+        {
+            var insets = new[]
+            {
+                (monitor.Bottom - work.Bottom, TaskbarEdge.Bottom),
+                (work.Top - monitor.Top, TaskbarEdge.Top),
+                (work.Left - monitor.Left, TaskbarEdge.Left),
+                (monitor.Right - work.Right, TaskbarEdge.Right),
+            };
+            return (work, insets.MaxBy(inset => inset.Item1).Item2);
+        }
+
+        // An auto-hidden taskbar can be visible over the reported work area.
+        if (bar.Right - bar.Left >= bar.Bottom - bar.Top)
+        {
+            if (bar.Top - monitor.Top < monitor.Bottom - bar.Bottom)
+            {
+                work.Top = Math.Clamp(bar.Bottom, work.Top, work.Bottom - 1);
+                return (work, TaskbarEdge.Top);
+            }
+            work.Bottom = Math.Clamp(bar.Top, work.Top + 1, work.Bottom);
+            return (work, TaskbarEdge.Bottom);
+        }
+        if (bar.Left - monitor.Left < monitor.Right - bar.Right)
+        {
+            work.Left = Math.Clamp(bar.Right, work.Left, work.Right - 1);
+            return (work, TaskbarEdge.Left);
+        }
+        work.Right = Math.Clamp(bar.Left, work.Left + 1, work.Right);
+        return (work, TaskbarEdge.Right);
+    }
+
+    internal static NativeMethods.POINT GetTrayOrigin(NativeMethods.RECT work, TaskbarEdge edge,
+        int width, int height, int gap) =>
+        new()
+        {
+            X = edge == TaskbarEdge.Left ? Math.Min(work.Left + gap, work.Right - width)
+                : Math.Max(work.Left, work.Right - width - gap),
+            Y = edge == TaskbarEdge.Top ? Math.Min(work.Top + gap, work.Bottom - height)
+                : Math.Max(work.Top, work.Bottom - height - gap),
+        };
 
     internal static Size GetDefaultSize(double workWidth, double workHeight) =>
         new(

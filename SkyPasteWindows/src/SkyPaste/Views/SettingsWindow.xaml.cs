@@ -97,6 +97,8 @@ public partial class SettingsWindow : Window
         WindowsClipboardSettingsHint.Text = L10n.T("settings.windows_clipboard_hint");
         DesktopSyncLabel.Text = L10n.T("settings.desktop_sync");
         DesktopSyncHint.Text = L10n.T("settings.desktop_sync_hint");
+        FileSyncLabel.Text = L10n.T("file_sync.setting");
+        FileSyncHint.Text = L10n.T("file_sync.hint");
         RefreshDesktopDevices();
         PhoneClipboardLabel.Text = L10n.T("settings.capture_phone_clipboard");
         PhoneClipboardHint.Text = L10n.T("settings.capture_phone_clipboard_hint");
@@ -179,6 +181,7 @@ public partial class SettingsWindow : Window
         PrivacyFilterToggle.IsChecked = settings.PrivacyFilteringEnabled;
         PhoneClipboardToggle.IsChecked = settings.CapturePhoneClipboard;
         DesktopSyncToggle.IsChecked = _app.DesktopSync.Enabled;
+        FileSyncToggle.IsChecked = _app.DesktopSync.FilesEnabled;
         HistoryLimitSlider.Value = settings.HistoryLimit;
         MaxRecordsValue.Text = L10n.Format("settings.max_records", settings.HistoryLimit);
         IgnoreAppsBox.Text = settings.IgnoredAppsInput;
@@ -345,6 +348,10 @@ public partial class SettingsWindow : Window
         else if (sender == PhoneClipboardToggle)
         {
             settings.CapturePhoneClipboard = PhoneClipboardToggle.IsChecked == true;
+        }
+        else if (sender == FileSyncToggle)
+        {
+            _app.DesktopSync.SetFilesEnabled(FileSyncToggle.IsChecked == true);
         }
         else if (sender == PrivacyFilterToggle)
         {

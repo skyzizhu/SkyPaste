@@ -31,11 +31,23 @@ final class AppCoordinator {
         self.cloudSync = cloudSync
         let desktopSync = DesktopClipboardSync.shared
         self.desktopSync = desktopSync
-        desktopSync.onText = { [weak store] id, text, name in
-            store?.addDesktopText(id: id, text: text, deviceName: name)
+        desktopSync.onText = { [weak store] id, text, name, platform in
+            store?.addDesktopText(id: id, text: text, deviceName: name, platform: platform)
         }
         store.onFreshLocalTextCopied = { [weak desktopSync] text in
             desktopSync?.sendText(text)
+        }
+        desktopSync.onImage = { [weak store] id, data, name, platform in
+            store?.addDesktopImage(id: id, png: data, deviceName: name, platform: platform)
+        }
+        store.onFreshLocalImageCopied = { [weak desktopSync] data in
+            desktopSync?.sendImage(data)
+        }
+        desktopSync.onFileOffer = { [weak store] id, offer, name, platform in
+            store?.addDesktopFileOffer(id: id, offer: offer, deviceName: name, platform: platform)
+        }
+        store.onFreshLocalFilesCopied = { [weak desktopSync] urls in
+            desktopSync?.offerFiles(urls)
         }
         store.onLocalItemAdded = { [weak cloudSync] item in
             Task { @MainActor in
@@ -285,7 +297,7 @@ extension AppCoordinator {
     func showSettingsWindow() {
         if settingsWindow == nil {
             let window = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 760, height: 720),
+                contentRect: NSRect(x: 0, y: 0, width: 820, height: 720),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable],
                 backing: .buffered,
                 defer: false
@@ -299,14 +311,14 @@ extension AppCoordinator {
             window.toolbarStyle = .preference
             window.isMovableByWindowBackground = true
             window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            window.contentViewController = NSHostingController(rootView: SettingsView(
+                settings: settings, store: store, cloudSync: cloudSync))
             window.center()
             settingsWindowController = NSWindowController(window: window)
             settingsWindow = window
         }
 
-        let controller = NSHostingController(rootView: SettingsView(settings: settings, store: store, cloudSync: cloudSync))
         settingsWindow?.title = L10n.tr("menu.preferences")
-        settingsWindow?.contentViewController = controller
         applyAppearance()
 
         guard let settingsWindowController else { return }
@@ -368,26 +380,33 @@ extension AppCoordinator {
     }
 
     func showFileSystemPreview(for item: ClipboardItem) {
-        guard item.isFileCollection else { return }
-        let rootView = FileSystemPreviewView(
-            store: store,
-            item: item,
-            onCopy: { [weak self] in
-                self?.copyOnly(item)
-            },
-            onCopyPath: { [weak self] in
-                self?.copyFileSystemPathString(for: item)
-            },
-            onOpen: { [weak self] in
-                self?.openFileSystemItem(for: item)
-            },
-            onRevealInFinder: { [weak self] in
-                self?.revealInFinder(for: item)
-            },
-            onSaveAs: { [weak self] in
-                self?.saveAs(item)
-            }
-        )
+        guard item.isFileCollection || item.desktopFileOffer != nil else { return }
+        let rootView: AnyView
+        if let offer = item.desktopFileOffer {
+            rootView = AnyView(DesktopFileOfferView(item: item, offer: offer, sync: desktopSync, store: store) { [weak self] completed in
+                self?.showFileSystemPreview(for: completed)
+            })
+        } else {
+            rootView = AnyView(FileSystemPreviewView(
+                store: store,
+                item: item,
+                onCopy: { [weak self] in
+                    self?.copyOnly(item)
+                },
+                onCopyPath: { [weak self] in
+                    self?.copyFileSystemPathString(for: item)
+                },
+                onOpen: { [weak self] in
+                    self?.openFileSystemItem(for: item)
+                },
+                onRevealInFinder: { [weak self] in
+                    self?.revealInFinder(for: item)
+                },
+                onSaveAs: { [weak self] in
+                    self?.saveAs(item)
+                }
+            ))
+        }
 
         if fileSystemPreviewWindow == nil {
             let window = NSWindow(
@@ -528,11 +547,19 @@ extension AppCoordinator {
 @MainActor
 extension AppCoordinator {
     func copyOnly(_ item: ClipboardItem) {
+        if item.desktopFileOffer != nil {
+            showFileSystemPreview(for: item)
+            return
+        }
         store.copyToPasteboard(item)
         showGlobalCopyToast()
     }
 
     func paste(_ item: ClipboardItem) {
+        if item.desktopFileOffer != nil {
+            showFileSystemPreview(for: item)
+            return
+        }
         store.copyToPasteboard(item)
         closePanel()
         previousApp?.activate(options: [])

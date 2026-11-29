@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Windows.Threading;
 using SkyPaste.Core.Localization;
+using SkyPaste.Interop;
 using Forms = System.Windows.Forms;
 
 namespace SkyPaste.Services;
@@ -33,7 +34,9 @@ public sealed class TrayIconService : IDisposable
         {
             if (args is Forms.MouseEventArgs mouse && mouse.Button == Forms.MouseButtons.Left)
             {
-                _app.Coordinator.ToggleTrayPopover();
+                var monitor = NativeMethods.MonitorFromPoint(NativeMethods.GetMessagePoint(),
+                    NativeMethods.MONITOR_DEFAULTTONEAREST);
+                _app.Coordinator.ToggleTrayPopover(monitor);
             }
         };
 

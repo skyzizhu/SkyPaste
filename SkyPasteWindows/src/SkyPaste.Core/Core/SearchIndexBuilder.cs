@@ -27,6 +27,8 @@ public static class SearchIndexBuilder
             case ClipboardContentKind.FileRefs:
             {
                 var paths = item.Content.FilePaths ?? Array.Empty<string>();
+                if (item.Content.FileOffer is { } offer)
+                    parts.AddRange(offer.Entries.Select(entry => entry.Path));
                 foreach (var path in paths)
                 {
                     parts.Add(Path.GetFileName(path).Trim());
@@ -68,6 +70,10 @@ public static class SearchIndexBuilder
         else if (item.DeviceName is { } device)
         {
             parts.Add(device);
+        }
+        if (item.DesktopPlatformLabel is { } platform)
+        {
+            parts.Add(platform);
         }
 
         // Pinyin-initial line so queries like "jietu" or "jt" can hit 截图 content.

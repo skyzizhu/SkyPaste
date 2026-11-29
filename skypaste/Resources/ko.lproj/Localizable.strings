@@ -42,7 +42,7 @@
 "settings.launch_at_login" = "로그인 시 실행";
 "settings.launch_at_login_hint" = "패키징된 App이 필요하며 swift run에서는 동작하지 않을 수 있습니다.";
 "settings.clipboard" = "클립보드";
-"settings.sync" = "개인정보";
+"settings.sync" = "동기화 및 개인정보";
 "settings.universal_clipboard" = "Universal Clipboard 받기";
 "settings.universal_clipboard_hint" = "켜면 iPhone에서 복사한 내용이 이 Mac의 SkyPaste로 자동 동기화됩니다.";
 "settings.icloud_sync" = "iCloud 동기화";
@@ -273,3 +273,13 @@
 "clipboard.source.desktop" = "컴퓨터 클립보드";
 
 "clipboard.source.lan" = "LAN 동기화";
+"file_sync.setting" = "파일 및 폴더 이름 동기화";
+"file_sync.hint" = "신뢰한 컴퓨터에서 복사한 이름을 볼 수 있습니다. ‘받기’를 눌러야 내용이 다운로드됩니다. 두 컴퓨터에서 모두 켜세요.";
+"file_sync.pending" = "받기 대기 중";
+"file_sync.receive" = "받기";
+"file_sync.cancel" = "취소";
+"file_sync.receiving" = "받는 중…";
+"file_sync.offline" = "원본 컴퓨터가 오프라인이거나 파일 동기화가 꺼져 있습니다.";
+"file_sync.missing" = "원본 파일을 사용할 수 없습니다. 원본 컴퓨터에서 다시 복사하세요.";
+"file_sync.unsupported" = "지원하지 않는 이름이 있거나 전송 한도를 초과했습니다.";
+"file_sync.failed" = "전송에 실패했습니다. 다시 시도하세요.";

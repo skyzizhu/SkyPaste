@@ -58,8 +58,11 @@ public sealed record ClipboardSourceApp(string ProcessId, string Name, string? E
             return false;
         }
 
-        var package = Path.GetFileName(Path.GetDirectoryName(executablePath.Replace('\\', '/')));
+        var packagePath = Path.GetDirectoryName(executablePath.Replace('\\', '/'));
+        var package = Path.GetFileName(packagePath);
+        var appsFolder = Path.GetFileName(Path.GetDirectoryName(packagePath));
         return package is not null
+            && string.Equals(appsFolder, "WindowsApps", StringComparison.OrdinalIgnoreCase)
             && package.StartsWith("MicrosoftWindows.CrossDevice_", StringComparison.OrdinalIgnoreCase)
             && package.EndsWith("_cw5n1h2txyewy", StringComparison.OrdinalIgnoreCase);
     }

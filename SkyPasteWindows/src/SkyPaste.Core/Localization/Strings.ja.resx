@@ -293,4 +293,14 @@
   <data name="settings.desktop_sync_trust" xml:space="preserve"><value>信頼する</value></data>
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>信頼を解除</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>パソコンのクリップボード</value></data>
+  <data name="file_sync.setting" xml:space="preserve"><value>ファイルとフォルダの名前を同期</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>信頼済みのコンピュータにコピーした名前が表示されます。「受信」をクリックすると内容をダウンロードします。両方のコンピュータで有効にしてください。</value></data>
+  <data name="file_sync.pending" xml:space="preserve"><value>受信待ち</value></data>
+  <data name="file_sync.receive" xml:space="preserve"><value>受信</value></data>
+  <data name="file_sync.cancel" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="file_sync.receiving" xml:space="preserve"><value>受信中…</value></data>
+  <data name="file_sync.offline" xml:space="preserve"><value>送信元がオフラインか、ファイル同期が無効です。</value></data>
+  <data name="file_sync.missing" xml:space="preserve"><value>送信元のファイルにアクセスできません。送信元でもう一度コピーしてください。</value></data>
+  <data name="file_sync.unsupported" xml:space="preserve"><value>使用できない名前が含まれているか、転送上限を超えています。</value></data>
+  <data name="file_sync.failed" xml:space="preserve"><value>転送に失敗しました。もう一度お試しください。</value></data>
 </root>

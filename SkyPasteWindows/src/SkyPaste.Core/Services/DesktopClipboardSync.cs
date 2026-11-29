@@ -5,11 +5,12 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
+using SkyPaste.Core.Models;
 
 namespace SkyPaste.Core.Services;
 
-/// <summary>Discovers nearby desktop apps and exchanges text with explicitly trusted public keys.</summary>
-public sealed class DesktopClipboardSync : IDisposable
+/// <summary>Discovers nearby desktop apps and exchanges clipboard content with explicitly trusted public keys.</summary>
+public sealed partial class DesktopClipboardSync : IDisposable
 {
     private const int MaxDiscoveredDevices = 128;
     private static readonly TimeSpan DiscoveryLifetime = TimeSpan.FromSeconds(18);
@@ -43,6 +44,7 @@ public sealed class DesktopClipboardSync : IDisposable
             _config = new();
         }
         _trusted = new();
+        _filesEnabled = _config.FilesEnabled;
         foreach (var (key, name) in _config.Trusted ?? new Dictionary<string, string>())
         {
             if (DesktopClipboardProtocol.TryReadPublicKey(key, out _) && !string.IsNullOrWhiteSpace(name))
@@ -58,7 +60,9 @@ public sealed class DesktopClipboardSync : IDisposable
     internal int? DiscoveryPort => (_session?.Discovery.Client.LocalEndPoint as IPEndPoint)?.Port;
     internal int? ListeningPort => (_session?.Listener.LocalEndpoint as IPEndPoint)?.Port;
     public event Action? DevicesChanged;
-    public event Action<Guid, string, string>? Received;
+    public event Action<Guid, string, string, string?>? Received;
+    public event Action<Guid, byte[], string, string?>? ImageReceived;
+    public Func<byte[], bool>? CanDecodeImage { get; set; }
 
     public sealed record Device(string Key, string Name, bool IsTrusted, bool IsOnline)
     {
@@ -126,14 +130,44 @@ public sealed class DesktopClipboardSync : IDisposable
         {
             return;
         }
-        var copy = new DesktopClipboardProtocol.Copy(Guid.NewGuid(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), text);
+        var copy = new DesktopClipboardProtocol.Copy(Guid.NewGuid(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), text, "windows");
         foreach (var (key, peer) in session.Nearby)
         {
             if (_trusted.ContainsKey(key) && DateTimeOffset.UtcNow - peer.LastSeen <= DiscoveryLifetime)
             {
-                _ = SendAsync(session, key, peer.EndPoint, copy);
+                _ = Task.Run(() => SendAsync(session, key, peer.EndPoint, copy));
             }
         }
+    }
+
+    public void SendImage(byte[] image)
+    {
+        if (_session is not { } session || !DesktopClipboardProtocol.IsSendableImage(image))
+        {
+            return;
+        }
+        var peers = session.Nearby.Where(entry => entry.Value.SupportsImages && _trusted.ContainsKey(entry.Key)
+            && DateTimeOffset.UtcNow - entry.Value.LastSeen <= DiscoveryLifetime).ToArray();
+        if (peers.Length == 0 || !session.OutgoingImageSlots.Wait(0))
+        {
+            return;
+        }
+        var copy = new DesktopClipboardProtocol.Copy(Guid.NewGuid(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            null, "windows", image);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                foreach (var (key, peer) in peers)
+                {
+                    await SendAsync(session, key, peer.EndPoint, copy).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                session.OutgoingImageSlots.Release();
+            }
+        });
     }
 
     private void Start()
@@ -145,9 +179,17 @@ public sealed class DesktopClipboardSync : IDisposable
             using var identity = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
             if (_config.PrivateKey is { Length: > 0 } saved)
             {
-                identity.ImportECPrivateKey(saved, out _);
+                try
+                {
+                    identity.ImportECPrivateKey(saved, out _);
+                }
+                catch (CryptographicException)
+                {
+                    identity.GenerateKey(ECCurve.NamedCurves.nistP256);
+                    _config.PrivateKey = null;
+                }
             }
-            else
+            if (_config.PrivateKey is null or { Length: 0 })
             {
                 _config.PrivateKey = identity.ExportECPrivateKey();
                 SaveConfig();
@@ -177,7 +219,18 @@ public sealed class DesktopClipboardSync : IDisposable
         {
             while (!session.Token.IsCancellationRequested)
             {
-                var packet = await session.Discovery.ReceiveAsync(session.Token).ConfigureAwait(false);
+                UdpReceiveResult packet;
+                try
+                {
+                    packet = await session.Discovery.ReceiveAsync(session.Token).ConfigureAwait(false);
+                }
+                catch (SocketException error) when (error.SocketErrorCode is SocketError.ConnectionReset
+                    or SocketError.NetworkReset or SocketError.NetworkDown or SocketError.NetworkUnreachable)
+                {
+                    // Keep discovery active across a transient adapter outage.
+                    await Task.Delay(250, session.Token).ConfigureAwait(false);
+                    continue;
+                }
                 if (packet.Buffer.Length > 1024)
                 {
                     continue;
@@ -193,6 +246,7 @@ public sealed class DesktopClipboardSync : IDisposable
                     continue;
                 }
                 if (announce is not { Version: 1, Port: > 0 and <= 65535, Name.Length: > 0 and <= 80 }
+                    || string.IsNullOrWhiteSpace(announce.Name) || announce.Name.Any(char.IsControl)
                     || announce.Key == session.Key || !DesktopClipboardProtocol.TryReadPublicKey(announce.Key, out _))
                 {
                     continue;
@@ -202,7 +256,8 @@ public sealed class DesktopClipboardSync : IDisposable
                 {
                     continue;
                 }
-                var peer = new Peer(announce.Name, new IPEndPoint(packet.RemoteEndPoint.Address, announce.Port), DateTimeOffset.UtcNow);
+                var peer = new Peer(announce.Name, new IPEndPoint(packet.RemoteEndPoint.Address, announce.Port),
+                    DateTimeOffset.UtcNow, announce.SupportsImages, announce.SupportsFiles);
                 session.Nearby[announce.Key] = peer;
                 if (previous is null || previous.Name != peer.Name)
                 {
@@ -210,7 +265,11 @@ public sealed class DesktopClipboardSync : IDisposable
                 }
             }
         }
-        catch (Exception error) when (error is SocketException or ObjectDisposedException or OperationCanceledException)
+        catch (SocketException)
+        {
+            ReportSessionFailure(session);
+        }
+        catch (Exception error) when (error is ObjectDisposedException or OperationCanceledException)
         {
             // Closing or losing the network ends this receive loop.
         }
@@ -220,14 +279,14 @@ public sealed class DesktopClipboardSync : IDisposable
     {
         var host = Environment.MachineName;
         var advertise = new DesktopClipboardProtocol.Announcement(1, session.Key, host[..Math.Min(host.Length, 80)],
-            ((IPEndPoint)session.Listener.LocalEndpoint).Port);
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(advertise, DesktopClipboardProtocol.Json);
+            ((IPEndPoint)session.Listener.LocalEndpoint).Port, SupportsImages: true);
         var discoveryPort = ((IPEndPoint)session.Discovery.Client.LocalEndPoint!).Port;
         try
         {
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(4));
             do
             {
+                var bytes = JsonSerializer.SerializeToUtf8Bytes(advertise with { SupportsFiles = FilesEnabled }, DesktopClipboardProtocol.Json);
                 foreach (var address in _bindAddress.Equals(IPAddress.Any) ? BroadcastAddresses() : [_bindAddress])
                 {
                     try
@@ -311,7 +370,11 @@ public sealed class DesktopClipboardSync : IDisposable
                 }
             }
         }
-        catch (Exception error) when (error is SocketException or ObjectDisposedException or OperationCanceledException)
+        catch (SocketException)
+        {
+            ReportSessionFailure(session);
+        }
+        catch (Exception error) when (error is ObjectDisposedException or OperationCanceledException)
         {
         }
     }
@@ -321,6 +384,7 @@ public sealed class DesktopClipboardSync : IDisposable
         using var client = socket;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        var holdsLargeFrameSlot = false;
         try
         {
             var stream = client.GetStream();
@@ -331,19 +395,46 @@ public sealed class DesktopClipboardSync : IDisposable
             {
                 return;
             }
-            var frame = new byte[size];
-            await stream.ReadExactlyAsync(frame.AsMemory(0, DesktopClipboardProtocol.PublicKeySize), deadline.Token).ConfigureAwait(false);
-            var key = Convert.ToBase64String(frame, 0, DesktopClipboardProtocol.PublicKeySize);
+            var senderKey = new byte[DesktopClipboardProtocol.PublicKeySize];
+            await stream.ReadExactlyAsync(senderKey, deadline.Token).ConfigureAwait(false);
+            var key = Convert.ToBase64String(senderKey);
             if (!_trusted.ContainsKey(key))
             {
                 return;
             }
-            await stream.ReadExactlyAsync(frame.AsMemory(DesktopClipboardProtocol.PublicKeySize), deadline.Token).ConfigureAwait(false);
+            if (size > DesktopClipboardProtocol.MaxTextFrameBytes)
+            {
+                if (!session.LargeFrameSlots.Wait(0))
+                {
+                    return;
+                }
+                holdsLargeFrameSlot = true;
+                deadline.CancelAfter(TimeSpan.FromSeconds(20));
+            }
+            var frame = new byte[size];
+            senderKey.CopyTo(frame, 0);
+            await stream.ReadExactlyAsync(frame.AsMemory(senderKey.Length), deadline.Token).ConfigureAwait(false);
             using var identity = session.CreateIdentity();
             var copy = DesktopClipboardProtocol.Decrypt(identity, session.PublicKey, frame);
             var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            if (copy is null || copy.SentAt < now - 180 || copy.SentAt > now + 180)
+            if (copy is null || copy.SentAt < now - 180 || copy.SentAt > now + 180
+                || (copy.Image is { } photo && CanDecodeImage?.Invoke(photo) == false))
             {
+                return;
+            }
+            if (copy.File is { Kind: "request" })
+            {
+                if (FilesEnabled && session.FileSlots.Wait(0))
+                {
+                    try
+                    {
+                        await ServeFilesAsync(session, key, senderKey, copy, stream).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        session.FileSlots.Release();
+                    }
+                }
                 return;
             }
             Post(session, () =>
@@ -355,7 +446,26 @@ public sealed class DesktopClipboardSync : IDisposable
                 if (session.RecentCopies.Count < 4096 && session.RecentCopies.TryAdd(copy.Id, copy.SentAt)
                     && _trusted.TryGetValue(key, out var name))
                 {
-                    Received?.Invoke(copy.Id, copy.Text, name);
+                    if (copy.File is { Kind: "offer", Entries: { } entries } && FilesEnabled)
+                    {
+                        try
+                        {
+                            DesktopFileTransfer.Validate(entries, null);
+                            FileOffered?.Invoke(copy.Id, new DesktopFileOffer(key, entries), name, copy.Platform);
+                        }
+                        catch (IOException)
+                        {
+                            // Ignore invalid offers.
+                        }
+                    }
+                    else if (copy.Image is { } image)
+                    {
+                        ImageReceived?.Invoke(copy.Id, image, name, copy.Platform);
+                    }
+                    else if (copy.Text is { } text)
+                    {
+                        Received?.Invoke(copy.Id, text, name, copy.Platform);
+                    }
                 }
             });
         }
@@ -366,14 +476,22 @@ public sealed class DesktopClipboardSync : IDisposable
         }
         finally
         {
+            if (holdsLargeFrameSlot)
+            {
+                session.LargeFrameSlots.Release();
+            }
             session.ConnectionSlots.Release();
         }
     }
 
     private async Task SendAsync(Session session, string recipient, IPEndPoint endPoint, DesktopClipboardProtocol.Copy copy)
     {
+        if (session.Token.IsCancellationRequested || (copy.File is not null && !FilesEnabled))
+        {
+            return;
+        }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(session.Token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        deadline.CancelAfter(TimeSpan.FromSeconds(copy.Image is null ? 5 : 20));
         try
         {
             if (!_trusted.ContainsKey(recipient) || !DesktopClipboardProtocol.TryReadPublicKey(recipient, out var remote))
@@ -405,6 +523,12 @@ public sealed class DesktopClipboardSync : IDisposable
         }
     }, null);
 
+    private void ReportSessionFailure(Session session) => Post(session, () =>
+    {
+        Stop();
+        DevicesChanged?.Invoke();
+    });
+
     private void SaveConfig()
     {
         try
@@ -428,11 +552,12 @@ public sealed class DesktopClipboardSync : IDisposable
 
     public void Dispose() => Stop();
 
-    private sealed record Peer(string Name, IPEndPoint EndPoint, DateTimeOffset LastSeen);
+    private sealed record Peer(string Name, IPEndPoint EndPoint, DateTimeOffset LastSeen, bool SupportsImages, bool SupportsFiles);
 
     private sealed class Config
     {
         public bool Enabled { get; set; }
+        public bool FilesEnabled { get; set; }
         public byte[]? PrivateKey { get; set; }
         public Dictionary<string, string>? Trusted { get; set; }
     }
@@ -460,6 +585,12 @@ public sealed class DesktopClipboardSync : IDisposable
         internal ConcurrentDictionary<string, Peer> Nearby { get; } = new();
         internal Dictionary<Guid, long> RecentCopies { get; } = new();
         internal SemaphoreSlim ConnectionSlots { get; } = new(12);
+        internal SemaphoreSlim LargeFrameSlots { get; } = new(2);
+        internal SemaphoreSlim OutgoingImageSlots { get; } = new(2);
+        internal SemaphoreSlim FileSlots { get; } = new(2);
+        internal SemaphoreSlim OfferSlots { get; } = new(2);
+        internal ConcurrentDictionary<Guid, OfferedFiles> OfferedFiles { get; } = new();
+        internal ConcurrentDictionary<Guid, long> FileRequests { get; } = new();
 
         internal ECDiffieHellman CreateIdentity()
         {

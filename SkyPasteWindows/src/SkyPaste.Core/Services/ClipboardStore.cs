@@ -14,6 +14,8 @@ namespace SkyPaste.Core.Services;
 /// </summary>
 public sealed class ClipboardStore
 {
+    private enum HistoryWriteResult { Stored, Trimmed, Failed }
+
     private readonly ClipboardDatabase _database;
     private readonly StatisticsDatabase _statistics;
     private readonly AppSettingsService _settings;
@@ -82,6 +84,8 @@ public sealed class ClipboardStore
 
     /// <summary>Fresh text copied on this computer that is eligible for desktop sync.</summary>
     public event Action<string>? LocalTextCopied;
+    public event Action<byte[]>? LocalImageCopied;
+    public event Action<IReadOnlyList<string>>? LocalFilesCopied;
 
     /// <summary>Records a clipboard item and optionally publishes a fresh local copy.</summary>
     public void Add(ClipboardItem rawItem, bool publishLocalCopy = false)
@@ -96,8 +100,7 @@ public sealed class ClipboardStore
             return;
         }
 
-        var outgoingText = publishLocalCopy && rawItem.Source == ClipboardSource.Local && !rawItem.IsDeviceContent
-            ? rawItem.TextValue : null;
+        var shouldPublish = publishLocalCopy && rawItem.Source == ClipboardSource.Local && !rawItem.IsDeviceContent;
 
         // Inherit favorite state from an existing item with the same fingerprint.
         var existingFavorite = Items.FirstOrDefault(i => i.Fingerprint == rawItem.Fingerprint)?.IsFavorite
@@ -112,51 +115,102 @@ public sealed class ClipboardStore
         {
             if (!ShouldRefreshTopItem(Items[0], rawItem))
             {
-                if (outgoingText is not null)
-                {
-                    LocalTextCopied?.Invoke(outgoingText);
-                }
+                PublishLocalCopy();
                 return;
             }
             // Mac semantics: the refreshed copy is a NEW item (new id) persisted
             // without recording statistics again.
             var refreshed = RecreateWithTimestamp(rawItem, DateTime.UtcNow);
-            ReplaceTop(OptimizePersistedItem(refreshed, PersistWithoutStatistic(refreshed)));
-            if (outgoingText is not null)
+            var result = PersistWithoutStatistic(refreshed);
+            if (result == HistoryWriteResult.Trimmed)
             {
-                LocalTextCopied?.Invoke(outgoingText);
+                Items.RemoveAt(0);
+                UpdateFilteredItemsSync();
             }
+            else
+            {
+                ReplaceTop(OptimizePersistedItem(refreshed, result));
+            }
+            PublishLocalCopy();
             return;
         }
 
         // Mac order: persist the ORIGINAL first, then keep the memory-optimized
         // copy in the list (full resolution lives in SQLite).
-        var memoryItem = OptimizePersistedItem(rawItem, Persist(rawItem));
-        Items.RemoveAll(i => i.Fingerprint == memoryItem.Fingerprint);
-        Items.Insert(0, memoryItem);
+        var writeResult = Persist(rawItem);
+        Items.RemoveAll(i => i.Fingerprint == rawItem.Fingerprint);
+        if (writeResult != HistoryWriteResult.Trimmed)
+        {
+            Items.Insert(0, OptimizePersistedItem(rawItem, writeResult));
+        }
         EnforceHistoryLimit();
         UpdateFilteredItemsSync();
-        if (outgoingText is not null)
+        PublishLocalCopy();
+
+        void PublishLocalCopy()
         {
-            LocalTextCopied?.Invoke(outgoingText);
+            if (!shouldPublish)
+            {
+                return;
+            }
+            if (rawItem.TextValue is { } text)
+            {
+                LocalTextCopied?.Invoke(text);
+            }
+            else if (!rawItem.Content.PreviewOnly && rawItem.Content.ImageData is { } image)
+            {
+                LocalImageCopied?.Invoke(image);
+            }
+            else if (rawItem.FilePaths is { Count: > 0 } paths)
+            {
+                LocalFilesCopied?.Invoke(paths);
+            }
         }
     }
 
-    public void AddDesktopText(Guid id, string text, string deviceName)
+    public void AddDesktopText(Guid id, string text, string deviceName, string? platform = null)
     {
-        var fingerprint = Fingerprint.ForText(text);
+        AddDesktopCopy(id, ClipboardContent.FromText(text), Fingerprint.ForText(text), deviceName, platform);
+    }
+
+    public void AddDesktopImage(Guid id, byte[] png, string deviceName, string? platform = null)
+    {
+        AddDesktopCopy(id, ClipboardContent.FromImage(png, null, png.LongLength, previewOnly: false),
+            Fingerprint.ForImage(png), deviceName, platform);
+    }
+
+    public void AddDesktopFileOffer(Guid id, DesktopFileOffer offer, string deviceName, string? platform) =>
+        AddDesktopCopy(id, ClipboardContent.FromFileOffer(offer), $"desktop-file:{id}", deviceName, platform);
+
+    public ClipboardItem? CompleteDesktopFileOffer(Guid id, IReadOnlyList<string> paths)
+    {
+        var index = Items.FindIndex(item => item.Id == id);
+        if (index < 0 || Items[index].Content.FileOffer is null) return null;
+        var pending = Items[index];
+        var completed = new ClipboardItem(id, pending.CreatedAt, ClipboardContent.FromFileRefs(paths),
+            pending.Fingerprint, pending.Source, new ClipboardSourceApp("desktop", pending.DeviceName ?? ""),
+            pending.IsFavorite, pending.DesktopPlatform);
+        if (PersistWithoutStatistic(completed) != HistoryWriteResult.Stored) return null;
+        Items[index] = completed;
+        UpdateFilteredItemsSync();
+        return completed;
+    }
+
+    private void AddDesktopCopy(Guid id, ClipboardContent content, string fingerprint, string deviceName, string? platform)
+    {
         if (Items.Any(item => item.Id == id || item.Fingerprint == fingerprint))
         {
             return;
         }
-        Add(new ClipboardItem(id, DateTime.UtcNow, ClipboardContent.FromText(text), fingerprint,
-            ClipboardSource.DesktopDevice, new ClipboardSourceApp("desktop", deviceName)));
+        Add(new ClipboardItem(id, DateTime.UtcNow, content, fingerprint,
+            ClipboardSource.DesktopDevice, new ClipboardSourceApp("desktop", deviceName), desktopPlatform: platform));
     }
 
     private static bool ShouldRefreshTopItem(ClipboardItem oldItem, ClipboardItem newItem) =>
         oldItem.Source != newItem.Source
         || oldItem.SourceApp != newItem.SourceApp
         || oldItem.DeviceName != newItem.DeviceName
+        || oldItem.DesktopPlatform != newItem.DesktopPlatform
         || oldItem.Title != newItem.Title
         || oldItem.Subtitle != newItem.Subtitle
         || oldItem.IsFavorite != newItem.IsFavorite;
@@ -166,7 +220,9 @@ public sealed class ClipboardStore
         // Mac: the refreshed copy is a NEW decoded item (new UUID) persisted
         // via remove-by-fingerprint + insert.
         var replacement = new ClipboardItem(
-            Guid.NewGuid(), utcNow, item.Content, item.Fingerprint, item.Source, item.SourceApp ?? (item.DeviceName is null ? null : new ClipboardSourceApp("device", item.DeviceName)), item.IsFavorite);
+            Guid.NewGuid(), utcNow, item.Content, item.Fingerprint, item.Source,
+            item.SourceApp ?? (item.DeviceName is null ? null : new ClipboardSourceApp("device", item.DeviceName)),
+            item.IsFavorite, item.DesktopPlatform);
         return replacement;
     }
 
@@ -183,7 +239,7 @@ public sealed class ClipboardStore
         }
     }
 
-    private bool Persist(ClipboardItem item)
+    private HistoryWriteResult Persist(ClipboardItem item)
     {
         var saved = PersistWithoutStatistic(item);
         try
@@ -199,22 +255,21 @@ public sealed class ClipboardStore
         return saved;
     }
 
-    private bool PersistWithoutStatistic(ClipboardItem item)
+    private HistoryWriteResult PersistWithoutStatistic(ClipboardItem item)
     {
         try
         {
-            _database.Save(item, _settings.HistoryLimit);
-            return true;
+            return _database.Save(item, _settings.HistoryLimit) ? HistoryWriteResult.Stored : HistoryWriteResult.Trimmed;
         }
         catch (SqliteException error)
         {
             Debug.WriteLine($"Clipboard history write failed: {error.SqliteErrorCode}");
-            return false;
+            return HistoryWriteResult.Failed;
         }
     }
 
-    private ClipboardItem OptimizePersistedItem(ClipboardItem item, bool saved) =>
-        saved ? MemoryOptimizer?.Invoke(item) ?? item : item;
+    private ClipboardItem OptimizePersistedItem(ClipboardItem item, HistoryWriteResult result) =>
+        result == HistoryWriteResult.Stored ? MemoryOptimizer?.Invoke(item) ?? item : item;
 
     // ---- list management ---------------------------------------------------
 
@@ -397,7 +452,10 @@ public sealed class ClipboardStore
         }
         try
         {
-            _database.SetFavorite(item.Id, favorite);
+            if (!_database.SetFavorite(item.Id, favorite))
+            {
+                return;
+            }
         }
         catch (Exception)
         {
@@ -423,8 +481,11 @@ public sealed class ClipboardStore
         try
         {
             // Mac: trimming happens only when UN-favoriting.
-            ClipboardDatabase.SetFavorites(_database.DatabasePath, ids, favorite,
-                favorite ? null : _settings.HistoryLimit);
+            if (!ClipboardDatabase.SetFavorites(_database.DatabasePath, ids, favorite,
+                    favorite ? null : _settings.HistoryLimit))
+            {
+                return false;
+            }
         }
         catch (SqliteException error)
         {

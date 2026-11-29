@@ -293,4 +293,14 @@
   <data name="settings.desktop_sync_trust" xml:space="preserve"><value>Faire confiance</value></data>
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Retirer la confiance</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>Presse-papiers de l’ordinateur</value></data>
+  <data name="file_sync.setting" xml:space="preserve"><value>Synchroniser les noms de fichiers et de dossiers</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>Les ordinateurs approuvés voient les noms copiés. Le contenu est téléchargé quand vous cliquez sur Recevoir. Activez cette option sur les deux ordinateurs.</value></data>
+  <data name="file_sync.pending" xml:space="preserve"><value>Prêt à recevoir</value></data>
+  <data name="file_sync.receive" xml:space="preserve"><value>Recevoir</value></data>
+  <data name="file_sync.cancel" xml:space="preserve"><value>Annuler</value></data>
+  <data name="file_sync.receiving" xml:space="preserve"><value>Réception en cours…</value></data>
+  <data name="file_sync.offline" xml:space="preserve"><value>L’ordinateur source est hors ligne ou la synchronisation des fichiers est désactivée.</value></data>
+  <data name="file_sync.missing" xml:space="preserve"><value>Les fichiers source ne sont plus disponibles. Copiez-les de nouveau sur l’ordinateur source.</value></data>
+  <data name="file_sync.unsupported" xml:space="preserve"><value>Un nom est incompatible ou la limite de transfert est dépassée.</value></data>
+  <data name="file_sync.failed" xml:space="preserve"><value>Le transfert a échoué. Réessayez.</value></data>
 </root>

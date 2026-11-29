@@ -42,7 +42,7 @@
 "settings.launch_at_login" = "Launch at login";
 "settings.launch_at_login_hint" = "Requires packaged app; may not work when running via swift run.";
 "settings.clipboard" = "Clipboard";
-"settings.sync" = "Privacy";
+"settings.sync" = "Sync & Privacy";
 "settings.universal_clipboard" = "Receive Universal Clipboard";
 "settings.universal_clipboard_hint" = "When enabled, content copied on your iPhone will automatically sync into SkyPaste on this Mac.";
 "settings.icloud_sync" = "iCloud Sync";
@@ -273,3 +273,13 @@
 "clipboard.source.desktop" = "Computer clipboard";
 
 "clipboard.source.lan" = "LAN Sync";
+"file_sync.setting" = "Sync file and folder names";
+"file_sync.hint" = "Trusted computers can see copied names. File contents are downloaded only when you click Receive. Turn this on on both computers.";
+"file_sync.pending" = "Ready to receive";
+"file_sync.receive" = "Receive";
+"file_sync.cancel" = "Cancel";
+"file_sync.receiving" = "Receiving…";
+"file_sync.offline" = "Source computer is offline or file sync is off.";
+"file_sync.missing" = "The source files are no longer available. Copy them again on the source computer.";
+"file_sync.unsupported" = "This selection includes an unsupported name or exceeds the transfer limit.";
+"file_sync.failed" = "Transfer failed. Try again.";

@@ -42,7 +42,7 @@
 "settings.launch_at_login" = "Lancer à la connexion";
 "settings.launch_at_login_hint" = "Nécessite une application empaquetée ; peut ne pas fonctionner avec swift run.";
 "settings.clipboard" = "Presse-papiers";
-"settings.sync" = "Confidentialite";
+"settings.sync" = "Synchronisation et confidentialité";
 "settings.universal_clipboard" = "Recevoir le Presse-papiers universel";
 "settings.universal_clipboard_hint" = "Lorsque cette option est activée, le contenu copie sur votre iPhone est automatiquement synchronise dans SkyPaste sur ce Mac.";
 "settings.icloud_sync" = "Synchronisation iCloud";
@@ -273,3 +273,13 @@
 "clipboard.source.desktop" = "Presse-papiers de l’ordinateur";
 
 "clipboard.source.lan" = "Synchronisation LAN";
+"file_sync.setting" = "Synchroniser les noms de fichiers et de dossiers";
+"file_sync.hint" = "Les ordinateurs approuvés voient les noms copiés. Le contenu est téléchargé quand vous cliquez sur Recevoir. Activez cette option sur les deux ordinateurs.";
+"file_sync.pending" = "Prêt à recevoir";
+"file_sync.receive" = "Recevoir";
+"file_sync.cancel" = "Annuler";
+"file_sync.receiving" = "Réception en cours…";
+"file_sync.offline" = "L’ordinateur source est hors ligne ou la synchronisation des fichiers est désactivée.";
+"file_sync.missing" = "Les fichiers source ne sont plus disponibles. Copiez-les de nouveau sur l’ordinateur source.";
+"file_sync.unsupported" = "Un nom est incompatible ou la limite de transfert est dépassée.";
+"file_sync.failed" = "Le transfert a échoué. Réessayez.";

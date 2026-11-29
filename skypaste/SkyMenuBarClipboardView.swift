@@ -245,6 +245,10 @@ struct MenuBarClipboardView: View {
         baseItemsForSelectedFilter.contains { $0.source.isDeviceSynced }
     }
 
+    private var hasDesktopSourceItems: Bool {
+        baseItemsForSelectedFilter.contains(where: ClipboardSourceSelection.desktop.matches)
+    }
+
     private var filteredItemsForSelectedScope: [ClipboardItem] {
         baseItemsForSelectedFilter.filter(sourceSelection.matches)
     }
@@ -255,6 +259,10 @@ struct MenuBarClipboardView: View {
             return
         case .phone:
             if !hasPhoneSourceItems {
+                sourceSelection = .allApps
+            }
+        case .desktop:
+            if !hasDesktopSourceItems {
                 sourceSelection = .allApps
             }
         case .app(let bundleID):
@@ -475,6 +483,8 @@ struct MenuBarClipboardView: View {
             return L10n.tr("filter.source_label")
         case .phone:
             return L10n.tr("filter.source_phone")
+        case .desktop:
+            return L10n.tr("clipboard.source.desktop")
         case .app(let bundleID):
             return availableSourceAppOptions.first(where: { $0.bundleID == bundleID })?.name
                 ?? L10n.tr("filter.source_label")
@@ -631,6 +641,24 @@ struct MenuBarClipboardView: View {
             }
             .disabled(!hasPhoneSourceItems)
 
+            Button {
+                withAnimation(.easeOut(duration: 0.1)) {
+                    sourceSelection = .desktop
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "desktopcomputer")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 13, height: 13)
+                    Text(L10n.tr("clipboard.source.desktop"))
+                    if sourceSelection == .desktop {
+                        Spacer()
+                        Image(systemName: "checkmark")
+                    }
+                }
+            }
+            .disabled(!hasDesktopSourceItems)
+
             if !availableSourceAppOptions.isEmpty {
                 Divider()
 
@@ -680,6 +708,9 @@ struct MenuBarClipboardView: View {
     private func sourceAppButtonIcon(size: CGFloat) -> some View {
         if sourceSelection == .phone {
             Image(systemName: "iphone.gen3")
+                .font(.system(size: size - 2, weight: .semibold))
+        } else if sourceSelection == .desktop {
+            Image(systemName: "desktopcomputer")
                 .font(.system(size: size - 2, weight: .semibold))
         } else if let selectedSourceAppOption, let icon = sourceAppIcons[selectedSourceAppOption.bundleID] {
             Image(nsImage: icon)
@@ -1023,7 +1054,7 @@ struct MenuBarClipboardView: View {
         guard settings.autoPasteEnabled else { return }
 
         let task = DispatchWorkItem {
-            copy(item)
+            if item.desktopFileOffer == nil { copy(item) }
         }
         pendingPrimaryAction = task
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: task)
@@ -1032,7 +1063,7 @@ struct MenuBarClipboardView: View {
     private func handleRowDoubleTap(_ item: ClipboardItem) {
         pendingPrimaryAction?.cancel()
         selectedID = item.id
-        if item.isFileCollection {
+        if item.isFileCollection || item.desktopFileOffer != nil {
             onFileSystemPreview(item)
             return
         }
@@ -1095,7 +1126,8 @@ struct MenuBarClipboardView: View {
                 selectedID = item.id
                 copy(item)
             } label: {
-                Label(L10n.tr("menu.copy"), systemImage: "doc.on.doc")
+                Label(L10n.tr(item.desktopFileOffer == nil ? "menu.copy" : "file_sync.receive"),
+                      systemImage: item.desktopFileOffer == nil ? "doc.on.doc" : "arrow.down.document")
             }
             if item.supportsSharing {
                 Button {

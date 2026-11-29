@@ -150,7 +150,19 @@ internal static class NativeMethods
     public static extern bool GetCursorPos(out POINT point);
 
     [DllImport("user32.dll")]
+    private static extern uint GetMessagePos();
+
+    internal static POINT GetMessagePoint()
+    {
+        var packed = GetMessagePos();
+        return new POINT { X = unchecked((short)packed), Y = unchecked((short)(packed >> 16)) };
+    }
+
+    [DllImport("user32.dll")]
     public static extern IntPtr MonitorFromPoint(POINT point, uint flags);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr MonitorFromRect(ref RECT bounds, uint flags);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
@@ -159,6 +171,29 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y,
         int width, int height, uint flags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct APPBARDATA
+    {
+        public int Size;
+        public IntPtr Window;
+        public uint CallbackMessage;
+        public uint Edge;
+        public RECT Bounds;
+        public IntPtr Parameter;
+    }
+
+    [DllImport("shell32.dll")]
+    private static extern UIntPtr SHAppBarMessage(uint message, ref APPBARDATA data);
+
+    internal static bool TryGetTaskbarBounds(out RECT bounds)
+    {
+        const uint getTaskbarPosition = 5;
+        var data = new APPBARDATA { Size = Marshal.SizeOf<APPBARDATA>() };
+        var result = SHAppBarMessage(getTaskbarPosition, ref data);
+        bounds = data.Bounds;
+        return result != UIntPtr.Zero && bounds.Right > bounds.Left && bounds.Bottom > bounds.Top;
+    }
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     public static extern int SHParseDisplayName(string path, IntPtr bindContext, out IntPtr item,

@@ -42,7 +42,7 @@
 "settings.launch_at_login" = "ログイン時に起動";
 "settings.launch_at_login_hint" = "パッケージ化された App が必要です。swift run では動作しない場合があります。";
 "settings.clipboard" = "クリップボード";
-"settings.sync" = "プライバシー";
+"settings.sync" = "同期とプライバシー";
 "settings.universal_clipboard" = "ユニバーサルクリップボードを受信";
 "settings.universal_clipboard_hint" = "有効にすると、iPhone でコピーした内容がこの Mac の SkyPaste に自動で同期されます。";
 "settings.icloud_sync" = "iCloud 同期";
@@ -273,3 +273,13 @@
 "clipboard.source.desktop" = "パソコンのクリップボード";
 
 "clipboard.source.lan" = "LAN同期";
+"file_sync.setting" = "ファイルとフォルダの名前を同期";
+"file_sync.hint" = "信頼済みのコンピュータにコピーした名前が表示されます。「受信」をクリックすると内容をダウンロードします。両方のコンピュータで有効にしてください。";
+"file_sync.pending" = "受信待ち";
+"file_sync.receive" = "受信";
+"file_sync.cancel" = "キャンセル";
+"file_sync.receiving" = "受信中…";
+"file_sync.offline" = "送信元がオフラインか、ファイル同期が無効です。";
+"file_sync.missing" = "送信元のファイルにアクセスできません。送信元でもう一度コピーしてください。";
+"file_sync.unsupported" = "使用できない名前が含まれているか、転送上限を超えています。";
+"file_sync.failed" = "転送に失敗しました。もう一度お試しください。";

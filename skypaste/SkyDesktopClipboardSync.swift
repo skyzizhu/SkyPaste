@@ -23,12 +23,17 @@ final class DesktopClipboardSync: ObservableObject {
         let address: String
         let port: UInt16
         let lastSeen: Date
+        let supportsImages: Bool
+        let supportsFiles: Bool
     }
 
     @Published private(set) var enabled: Bool
     @Published private(set) var running = false
     @Published private(set) var devices: [Device] = []
-    var onText: ((UUID, String, String) -> Void)?
+    @Published private(set) var filesEnabled: Bool
+    var onText: ((UUID, String, String, String?) -> Void)?
+    var onImage: ((UUID, Data, String, String?) -> Void)?
+    var onFileOffer: ((UUID, DesktopFileOffer, String, String?) -> Void)?
     var localIdentifier: String? {
         identity.map { DesktopClipboardProtocol.identifier($0.publicKey.x963Representation.base64EncodedString()) }
     }
@@ -41,11 +46,26 @@ final class DesktopClipboardSync: ObservableObject {
     private var timer: DispatchSourceTimer?
     private var nearby: [String: Peer] = [:]
     private var connections: [ObjectIdentifier: NWConnection] = [:]
+    private var deadlines: [ObjectIdentifier: DispatchTime] = [:]
+    private var sendCompletions: [ObjectIdentifier: () -> Void] = [:]
+    private var largeFrames: Set<ObjectIdentifier> = []
+    private var pendingImages = 0
+    private let imageQueue = DispatchQueue(label: "com.huaibor.skypaste.desktop-image", qos: .userInitiated)
     private var received: [UUID: Int64] = [:]
+    private struct OfferedFiles {
+        let roots: [DesktopFileTransfer.Source]
+        let recipients: Set<String>
+        let expires: Date
+    }
+    private var offeredFiles: [UUID: OfferedFiles] = [:]
+    private var fileRequests: [UUID: Int64] = [:]
+    private var servingFiles = 0
+    private var preparingOffers = 0
 
     private init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         enabled = defaults.bool(forKey: "desktopSync.enabled")
+        filesEnabled = defaults.bool(forKey: "desktopSync.files")
         trusted = (defaults.dictionary(forKey: "desktopSync.trusted") as? [String: String] ?? [:])
             .filter { DesktopClipboardProtocol.readPublicKey($0.key) != nil }
         // Retire the previous web pairing preferences while keeping the clipboard database.
@@ -58,6 +78,12 @@ final class DesktopClipboardSync: ObservableObject {
         self.enabled = enabled
         defaults.set(enabled, forKey: "desktopSync.enabled")
         applySetting()
+    }
+
+    func setFilesEnabled(_ enabled: Bool) {
+        if filesEnabled != enabled, !enabled { offeredFiles.removeAll() }
+        filesEnabled = enabled
+        defaults.set(enabled, forKey: "desktopSync.files")
     }
 
     func applySetting() {
@@ -128,11 +154,12 @@ final class DesktopClipboardSync: ObservableObject {
         discovery = nil
         listener?.cancel()
         listener = nil
-        for connection in connections.values { connection.cancel() }
-        connections.removeAll()
+        for connection in Array(connections.values) { finish(connection) }
         identity = nil
         nearby.removeAll()
         received.removeAll()
+        offeredFiles.removeAll()
+        fileRequests.removeAll()
         running = false
         refreshDevices()
     }
@@ -142,8 +169,6 @@ final class DesktopClipboardSync: ObservableObject {
               let key = identity?.publicKey.x963Representation.base64EncodedString() else { return }
         let host = Host.current().localizedName ?? ProcessInfo.processInfo.hostName
         let name = String(host.prefix(40))
-        let packet = DesktopClipboardProtocol.Announcement(version: 1, key: key, name: name.isEmpty ? "Mac" : name, port: port)
-        guard let data = try? JSONEncoder().encode(packet) else { return }
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now(), repeating: .seconds(4))
         timer.setEventHandler { [weak self] in
@@ -155,7 +180,9 @@ final class DesktopClipboardSync: ObservableObject {
                     self.nearby = online
                     self.refreshDevices()
                 }
-                self.discovery?.advertise(data)
+                let packet = DesktopClipboardProtocol.Announcement(version: 1, key: key, name: name.isEmpty ? "Mac" : name,
+                    port: port, supportsImages: true, supportsFiles: self.filesEnabled)
+                if let data = try? JSONEncoder().encode(packet) { self.discovery?.advertise(data) }
             }
         }
         self.timer = timer
@@ -165,12 +192,15 @@ final class DesktopClipboardSync: ObservableObject {
     private func readAnnouncement(_ data: Data, from address: String) {
         guard let identity,
               let packet = try? JSONDecoder().decode(DesktopClipboardProtocol.Announcement.self, from: data),
-              packet.version == 1, packet.port != 0, !packet.name.isEmpty, packet.name.utf16.count <= 80,
+              packet.version == 1, packet.port != 0, packet.name.utf16.count <= 80,
+              !packet.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              packet.name.rangeOfCharacter(from: .controlCharacters) == nil,
               DesktopClipboardProtocol.readPublicKey(packet.key) != nil,
               packet.key != identity.publicKey.x963Representation.base64EncodedString() else { return }
         let previous = nearby[packet.key]
         guard previous != nil || nearby.count < Self.maxNearby else { return }
-        nearby[packet.key] = Peer(name: packet.name, address: address, port: packet.port, lastSeen: Date())
+        nearby[packet.key] = Peer(name: packet.name, address: address, port: packet.port, lastSeen: Date(),
+                                  supportsImages: packet.supportsImages == true, supportsFiles: packet.supportsFiles == true)
         if previous?.name != packet.name { refreshDevices() }
     }
 
@@ -188,33 +218,102 @@ final class DesktopClipboardSync: ObservableObject {
     }
 
     func sendText(_ text: String) {
-        guard running, let identity, DesktopClipboardProtocol.isSendableText(text) else { return }
-        let copy = DesktopClipboardProtocol.Copy(id: UUID(), sentAt: Int64(Date().timeIntervalSince1970), text: text)
-        for (key, peer) in nearby where trusted[key] != nil && Date().timeIntervalSince(peer.lastSeen) <= Self.timeout {
+        guard let identity, running, DesktopClipboardProtocol.isSendableText(text) else { return }
+        let copy = DesktopClipboardProtocol.Copy(id: UUID(), sentAt: Int64(Date().timeIntervalSince1970),
+                                                 text: text, platform: "mac")
+        for (key, peer) in eligiblePeers(imagesOnly: false) {
             guard let recipient = DesktopClipboardProtocol.readPublicKey(key),
-                  let port = NWEndpoint.Port(rawValue: peer.port),
                   let frame = try? DesktopClipboardProtocol.encrypt(copy, identity: identity, recipient: recipient) else { continue }
-            var size = UInt32(frame.count).bigEndian
-            let packet = withUnsafeBytes(of: &size) { Data($0) } + frame
-            let connection = NWConnection(host: .init(peer.address), port: port, using: .tcp)
-            guard track(connection) else { continue }
-            connection.start(queue: .main)
-            connection.send(content: packet, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self] error in
-                MainActor.assumeIsolated {
-                    if error != nil {
-                        self?.finish(connection)
-                    } else {
-                        connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { [weak self] _, _, _, _ in
-                            MainActor.assumeIsolated { self?.finish(connection) }
-                        }
-                    }
-                }
-            })
+            send(frame, to: peer, timeout: 5)
         }
     }
 
+    func sendImage(_ data: Data) {
+        let peers = eligiblePeers(imagesOnly: true)
+        guard running, let listener, let identity, !peers.isEmpty, pendingImages < 2 else { return }
+        pendingImages += 1
+        imageQueue.async { [weak self, weak listener] in
+            let png = DesktopClipboardProtocol.pngForTransfer(data)
+            DispatchQueue.main.async { [weak self, weak listener] in
+                guard let self else { return }
+                guard let png, let listener, self.listener === listener else {
+                    self.pendingImages -= 1
+                    return
+                }
+                let copy = DesktopClipboardProtocol.Copy(id: UUID(), sentAt: Int64(Date().timeIntervalSince1970),
+                                                         text: nil, platform: "mac", image: png)
+                self.sendImage(copy, to: peers.map(\.key), listener: listener, identity: identity)
+            }
+        }
+    }
+
+    private func eligiblePeers(imagesOnly: Bool) -> [(key: String, value: Peer)] {
+        nearby.filter { key, peer in
+            trusted[key] != nil && Date().timeIntervalSince(peer.lastSeen) <= Self.timeout && (!imagesOnly || peer.supportsImages)
+        }.map { $0 }
+    }
+
+    private func sendImage(_ copy: DesktopClipboardProtocol.Copy, to keys: [String], listener: NWListener,
+                           identity: P256.KeyAgreement.PrivateKey) {
+        guard self.listener === listener, let key = keys.first else {
+            pendingImages -= 1
+            return
+        }
+        let remaining = Array(keys.dropFirst())
+        guard trusted[key] != nil, let peer = nearby[key], peer.supportsImages,
+              Date().timeIntervalSince(peer.lastSeen) <= Self.timeout,
+              let recipient = DesktopClipboardProtocol.readPublicKey(key) else {
+            sendImage(copy, to: remaining, listener: listener, identity: identity)
+            return
+        }
+        imageQueue.async { [weak self, weak listener] in
+            let frame = try? DesktopClipboardProtocol.encrypt(copy, identity: identity, recipient: recipient)
+            DispatchQueue.main.async { [weak self, weak listener] in
+                guard let self else { return }
+                guard let listener, self.listener === listener else {
+                    self.pendingImages -= 1
+                    return
+                }
+                if let frame, self.trusted[key] != nil {
+                    self.send(frame, to: peer, timeout: 20) {
+                        self.sendImage(copy, to: remaining, listener: listener, identity: identity)
+                    }
+                } else {
+                    self.sendImage(copy, to: remaining, listener: listener, identity: identity)
+                }
+            }
+        }
+    }
+
+    private func send(_ frame: Data, to peer: Peer, timeout: TimeInterval, completion: (() -> Void)? = nil) {
+        guard let port = NWEndpoint.Port(rawValue: peer.port) else {
+            completion?()
+            return
+        }
+        let connection = NWConnection(host: .init(peer.address), port: port, using: .tcp)
+        guard track(connection, timeout: timeout) else {
+            completion?()
+            return
+        }
+        if let completion { sendCompletions[ObjectIdentifier(connection)] = completion }
+        var size = UInt32(frame.count).bigEndian
+        let packet = withUnsafeBytes(of: &size) { Data($0) } + frame
+        connection.start(queue: .main)
+        connection.send(content: packet, contentContext: .finalMessage, isComplete: true, completion: .contentProcessed { [weak self] error in
+            MainActor.assumeIsolated {
+                if error != nil {
+                    self?.finish(connection)
+                } else {
+                    connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { [weak self] _, _, _, _ in
+                        MainActor.assumeIsolated { self?.finish(connection) }
+                    }
+                }
+            }
+        })
+    }
+
     private func accept(_ connection: NWConnection) {
-        guard track(connection) else { return }
+        guard track(connection, timeout: 5) else { return }
         connection.start(queue: .main)
         read(connection, count: 4) { [weak self] prefix in
             guard let self else { return }
@@ -231,23 +330,57 @@ final class DesktopClipboardSync: ObservableObject {
                     self.finish(connection)
                     return
                 }
+                if size > DesktopClipboardProtocol.maxTextFrameBytes {
+                    guard self.largeFrames.count < 2 else {
+                        self.finish(connection)
+                        return
+                    }
+                    self.largeFrames.insert(ObjectIdentifier(connection))
+                    self.expire(connection, after: 20)
+                }
                 self.read(connection, count: size - keySize) { [weak self] payload in
-                    self?.receive(sender + payload, from: key)
-                    self?.finish(connection)
+                    self?.receive(sender, payload: payload, from: key, on: connection)
                 }
             }
         }
     }
 
-    private func receive(_ frame: Data, from key: String) {
+    private func receive(_ sender: Data, payload: Data, from key: String, on connection: NWConnection) {
+        guard let identity else {
+            finish(connection)
+            return
+        }
+        imageQueue.async { [weak self] in
+            let copy = try? DesktopClipboardProtocol.decrypt(sender + payload, identity: identity)
+            let valid = copy?.image.map(DesktopClipboardProtocol.canDecodePNG) ?? true
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.connections[ObjectIdentifier(connection)] != nil else { return }
+                if let copy, valid {
+                    if copy.file?.kind == "request", self.startServingFiles(copy, from: key, connection: connection) {
+                        return
+                    }
+                    self.receive(copy, from: key)
+                }
+                self.finish(connection)
+            }
+        }
+    }
+
+    private func receive(_ copy: DesktopClipboardProtocol.Copy, from key: String) {
         let now = Int64(Date().timeIntervalSince1970)
-        guard let identity, let name = trusted[key],
-              let copy = try? DesktopClipboardProtocol.decrypt(frame, identity: identity),
+        guard let name = trusted[key],
               copy.sentAt >= now - 180, copy.sentAt <= now + 180 else { return }
         received = received.filter { $0.value >= now - 180 }
         guard received.count < 4096, received[copy.id] == nil else { return }
         received[copy.id] = copy.sentAt
-        onText?(copy.id, copy.text, name)
+        if let message = copy.file, message.kind == "offer", filesEnabled, let entries = message.entries,
+           (try? DesktopFileTransfer.validate(entries, roots: nil)) != nil {
+            onFileOffer?(copy.id, DesktopFileOffer(peerKey: key, entries: entries), name, copy.platform)
+        } else if let image = copy.image {
+            onImage?(copy.id, image, name, copy.platform)
+        } else if let text = copy.text {
+            onText?(copy.id, text, name, copy.platform)
+        }
     }
 
     private func read(_ connection: NWConnection, count: Int, then: @escaping @MainActor (Data) -> Void) {
@@ -263,21 +396,119 @@ final class DesktopClipboardSync: ObservableObject {
         }
     }
 
-    private func track(_ connection: NWConnection) -> Bool {
+    private func track(_ connection: NWConnection, timeout: TimeInterval) -> Bool {
         guard connections.count < 24 else {
             connection.cancel()
             return false
         }
         connections[ObjectIdentifier(connection)] = connection
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self, weak connection] in
-            if let connection { self?.finish(connection) }
+        expire(connection, after: timeout)
+        return true
+    }
+
+    private func expire(_ connection: NWConnection, after timeout: TimeInterval) {
+        let id = ObjectIdentifier(connection)
+        let expiration = DispatchTime.now() + timeout
+        deadlines[id] = expiration
+        DispatchQueue.main.asyncAfter(deadline: expiration) { [weak self, weak connection] in
+            if let self, let connection, self.deadlines[id] == expiration { self.finish(connection) }
+        }
+    }
+
+    private func finish(_ connection: NWConnection) {
+        let id = ObjectIdentifier(connection)
+        if connections.removeValue(forKey: id) != nil {
+            deadlines.removeValue(forKey: id)
+            largeFrames.remove(id)
+            connection.cancel()
+            sendCompletions.removeValue(forKey: id)?()
+        }
+    }
+}
+
+extension DesktopClipboardSync {
+    func offerFiles(_ urls: [URL]) {
+        guard running, filesEnabled, let listener, let identity, preparingOffers < 2 else { return }
+        let peers = eligiblePeers(imagesOnly: false).filter { $0.value.supportsFiles }
+        guard !peers.isEmpty else { return }
+        preparingOffers += 1
+        imageQueue.async { [weak self, weak listener] in
+            let access = urls.filter { $0.startAccessingSecurityScopedResource() }
+            defer { access.forEach { $0.stopAccessingSecurityScopedResource() } }
+            let roots = try? DesktopFileTransfer.roots(urls)
+            DispatchQueue.main.async { [weak self, weak listener] in
+                guard let self else { return }
+                self.preparingOffers -= 1
+                guard self.filesEnabled, let listener, self.listener === listener, let roots else { return }
+                let id = UUID()
+                let copy = DesktopClipboardProtocol.Copy(id: id, sentAt: Int64(Date().timeIntervalSince1970),
+                    text: nil, platform: "mac", file: DesktopFileMessage(kind: "offer", entries: roots.map(\.entry)))
+                self.offeredFiles = self.offeredFiles.filter { $0.value.expires > Date() }
+                if self.offeredFiles.count >= 256, let oldest = self.offeredFiles.min(by: { $0.value.expires < $1.value.expires }) {
+                    self.offeredFiles.removeValue(forKey: oldest.key)
+                }
+                self.offeredFiles[id] = OfferedFiles(roots: roots, recipients: Set(peers.map(\.key)),
+                                                     expires: Date().addingTimeInterval(24 * 3600))
+                for (key, peer) in peers where self.trusted[key] != nil {
+                    guard let recipient = DesktopClipboardProtocol.readPublicKey(key),
+                          let frame = try? DesktopClipboardProtocol.encrypt(copy, identity: identity, recipient: recipient)
+                    else { continue }
+                    self.send(frame, to: peer, timeout: 5)
+                }
+            }
+        }
+    }
+
+    private func startServingFiles(_ request: DesktopClipboardProtocol.Copy, from key: String, connection: NWConnection) -> Bool {
+        let now = Int64(Date().timeIntervalSince1970)
+        guard filesEnabled, servingFiles < 2, trusted[key] != nil, let identity,
+              let remote = DesktopClipboardProtocol.readPublicKey(key),
+              request.sentAt >= now - 180, request.sentAt <= now + 180 else { return false }
+        fileRequests = fileRequests.filter { $0.value >= now - 180 }
+        guard fileRequests.count < 4096, fileRequests[request.id] == nil else { return false }
+        fileRequests[request.id] = request.sentAt
+        let offer = request.file?.offer.flatMap { offeredFiles[$0] }
+        let roots = offer.flatMap { $0.expires > Date() && $0.recipients.contains(key) ? $0.roots : nil }
+        let channel = DesktopFileChannel(connection, identity: identity, remote: remote)
+        expire(connection, after: 30 * 60)
+        servingFiles += 1
+        Task.detached { [weak self] in
+            await DesktopFileTransfer.serve(channel, request: request.id, roots: roots) {
+                await self?.mayTransferFiles(with: key, on: connection) == true
+            }
+            await self?.endFileService(connection)
         }
         return true
     }
 
-    private func finish(_ connection: NWConnection) {
-        if connections.removeValue(forKey: ObjectIdentifier(connection)) != nil {
-            connection.cancel()
+    private func endFileService(_ connection: NWConnection) {
+        servingFiles -= 1
+        finish(connection)
+    }
+
+    private func mayTransferFiles(with key: String, on connection: NWConnection) -> Bool {
+        filesEnabled && trusted[key] != nil && connections[ObjectIdentifier(connection)] != nil
+    }
+
+    func receiveFiles(id: UUID, offer: DesktopFileOffer,
+                      progress: @escaping @MainActor (Double) -> Void) async throws -> [URL] {
+        guard filesEnabled, let identity, trusted[offer.peerKey] != nil,
+              let peer = nearby[offer.peerKey], Date().timeIntervalSince(peer.lastSeen) <= Self.timeout,
+              let port = NWEndpoint.Port(rawValue: peer.port),
+              let remote = DesktopClipboardProtocol.readPublicKey(offer.peerKey) else { throw DesktopFileError.offline }
+        guard peer.supportsFiles else { throw DesktopFileError.disabled }
+        let connection = NWConnection(host: .init(peer.address), port: port, using: .tcp)
+        guard track(connection, timeout: 30 * 60) else { throw DesktopFileError.limit }
+        connection.start(queue: .global(qos: .userInitiated))
+        defer { finish(connection) }
+        let channel = DesktopFileChannel(connection, identity: identity, remote: remote)
+        let worker = Task.detached { [weak self] in
+            try await DesktopFileTransfer.download(channel, offerID: id, offer: offer, progress: progress) {
+                await self?.mayTransferFiles(with: offer.peerKey, on: connection) == true
+            }
         }
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: { worker.cancel() }
     }
 }

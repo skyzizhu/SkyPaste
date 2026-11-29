@@ -10,6 +10,7 @@ public sealed class ClipboardSourceAppTests
     [InlineData(@"C:\Program Files\WindowsApps\MicrosoftWindows.CrossDevice_1.26101.77.0_x64__cw5n1h2txyewy\CrossDeviceService.exe", true)]
     [InlineData(@"C:\Program Files\WindowsApps\MicrosoftWindows.CrossDevice_2.0.0.0_arm64__cw5n1h2txyewy\CrossDeviceService.exe", true)]
     [InlineData(@"C:\OtherApp\CrossDeviceService.exe", false)]
+    [InlineData(@"C:\OtherApp\MicrosoftWindows.CrossDevice_2.0.0.0_arm64__cw5n1h2txyewy\CrossDeviceService.exe", false)]
     [InlineData(null, false)]
     public void CrossDeviceClipboardUsesPhoneLabelOnlyForWindowsPackage(string? path, bool isPhoneClipboard)
     {

@@ -293,4 +293,14 @@
   <data name="settings.desktop_sync_trust" xml:space="preserve"><value>信任</value></data>
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>取消信任</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>電腦端內容</value></data>
+  <data name="file_sync.setting" xml:space="preserve"><value>同步檔案和資料夾項目</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>已互信的電腦可以看到複製的名稱。點擊「接收」後才下載內容。請在兩台電腦上開啟。</value></data>
+  <data name="file_sync.pending" xml:space="preserve"><value>待接收</value></data>
+  <data name="file_sync.receive" xml:space="preserve"><value>接收</value></data>
+  <data name="file_sync.cancel" xml:space="preserve"><value>取消</value></data>
+  <data name="file_sync.receiving" xml:space="preserve"><value>正在接收…</value></data>
+  <data name="file_sync.offline" xml:space="preserve"><value>來源電腦已離線，或檔案同步未開啟。</value></data>
+  <data name="file_sync.missing" xml:space="preserve"><value>來源檔案已無法使用，請在來源電腦上重新複製。</value></data>
+  <data name="file_sync.unsupported" xml:space="preserve"><value>包含不相容的名稱，或超出傳輸上限。</value></data>
+  <data name="file_sync.failed" xml:space="preserve"><value>傳輸失敗，請重試。</value></data>
 </root>

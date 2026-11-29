@@ -21,7 +21,7 @@ public sealed class ClipboardContent
         string? imageName = null,
         long originalByteCount = 0,
         bool previewOnly = false,
-        IReadOnlyList<string>? filePaths = null)
+        IReadOnlyList<string>? filePaths = null, DesktopFileOffer? fileOffer = null)
     {
         Kind = kind;
         Text = text;
@@ -30,6 +30,7 @@ public sealed class ClipboardContent
         OriginalByteCount = originalByteCount;
         PreviewOnly = previewOnly;
         FilePaths = filePaths is null ? null : new ReadOnlyCollection<string>(filePaths.ToList());
+        FileOffer = fileOffer;
     }
 
     public ClipboardContentKind Kind { get; }
@@ -39,6 +40,7 @@ public sealed class ClipboardContent
     public long OriginalByteCount { get; }
     public bool PreviewOnly { get; }
     public IReadOnlyList<string>? FilePaths { get; }
+    public DesktopFileOffer? FileOffer { get; }
 
     public static ClipboardContent FromText(string text) =>
         new(ClipboardContentKind.Text, text: text);
@@ -48,6 +50,9 @@ public sealed class ClipboardContent
 
     public static ClipboardContent FromFileRefs(IReadOnlyList<string> paths) =>
         new(ClipboardContentKind.FileRefs, filePaths: paths);
+
+    public static ClipboardContent FromFileOffer(DesktopFileOffer offer) =>
+        new(ClipboardContentKind.FileRefs, fileOffer: offer);
 
     public ClipboardContent WithPreviewOnly(byte[] previewData) =>
         new(ClipboardContentKind.Image, imageData: previewData, imageName: ImageName,

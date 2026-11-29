@@ -4,6 +4,30 @@
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              Focusable="True">
     <UserControl.Resources>
+        <Style x:Key="SourceFilterButton" TargetType="Button">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <ContentPresenter x:Name="Icon" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Icon" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Icon" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="TrayFooterButton" TargetType="Button">
             <Setter Property="Height" Value="30" />
             <Setter Property="Margin" Value="0,0,0,4" />
@@ -200,7 +224,7 @@
                 <StackPanel x:Name="FilterChips" Orientation="Horizontal" />
             </ScrollViewer>
             <Button x:Name="SourceMenuButton" Grid.Column="1" Margin="8,0,0,0"
-                    Style="{DynamicResource CapsuleButton}" Click="OnSourceMenuClick" />
+                    Style="{StaticResource SourceFilterButton}" Click="OnSourceMenuClick" />
         </Grid>
 
         <!-- Content -->

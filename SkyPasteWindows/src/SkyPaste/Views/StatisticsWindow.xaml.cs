@@ -184,6 +184,7 @@ public partial class StatisticsWindow : Window
             string.Create(L10n.Culture, $"{entry.Item1.ToString(snapshot.Period == StatisticsPeriod.Today ? "HH:mm" : "d", L10n.Culture)} · {entry.Item2:N0}"))
             .ToArray();
         DrawDonut(snapshot);
+        DrawCategoryTiles(snapshot);
         DrawApps(snapshot);
     }
 
@@ -373,7 +374,7 @@ public partial class StatisticsWindow : Window
     private void DrawDonut(Snapshot snapshot)
     {
         DonutCanvas.Children.Clear();
-        DonutLegendHost.Children.Clear();
+        BreakdownLegend.Children.Clear();
         var hasData = snapshot.Total > 0;
         BreakdownChart.Visibility = hasData ? Visibility.Visible : Visibility.Collapsed;
         BreakdownEmpty.Visibility = hasData ? Visibility.Collapsed : Visibility.Visible;
@@ -387,39 +388,124 @@ public partial class StatisticsWindow : Window
         var center = new Point(size / 2, size / 2);
         var radius = size / 2 - thickness / 2;
         double startAngle = -90;
-        var ordered = snapshot.Categories.OrderByDescending(kv => kv.Value).ToList();
+        var ordered = Enum.GetValues<StatisticsCategory>()
+            .OrderByDescending(category => snapshot.Categories.GetValueOrDefault(category));
 
-        foreach (var (category, count) in ordered)
+        foreach (var category in ordered)
         {
+            var count = snapshot.Categories.GetValueOrDefault(category);
             var fraction = count / (double)snapshot.Total;
-            var angle = 360.0 * fraction;
-            var arc = CreateArc(center, radius, startAngle, Math.Clamp(angle, 0.5, 359.99), thickness);
-            arc.Stroke = new SolidColorBrush(CategoryColors[category]);
-            arc.ToolTip = string.Create(L10n.Culture, $"{L10n.T(category.LabelKey())} · {count:N0} ({fraction:P1})");
-            DonutCanvas.Children.Add(arc);
-            startAngle += angle;
-        }
-
-        DonutTotal.Text = snapshot.Total.ToString("N0", L10n.Culture);
-        foreach (var (category, count) in ordered)
-        {
-            var fraction = count / (double)snapshot.Total;
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 3) };
-            row.Children.Add(new System.Windows.Shapes.Ellipse
+            var label = L10n.T(category.LabelKey());
+            var percentage = fraction.ToString("P1", L10n.Culture);
+            var brush = new SolidColorBrush(CategoryColors[category]);
+            if (count > 0)
             {
-                Width = 9,
-                Height = 9,
-                Fill = new SolidColorBrush(CategoryColors[category]),
-                VerticalAlignment = VerticalAlignment.Center,
+                var angle = 360.0 * fraction;
+                var arc = CreateArc(center, radius, startAngle, angle, thickness);
+                arc.Stroke = brush;
+                arc.ToolTip = $"{label} · {percentage}";
+                DonutCanvas.Children.Add(arc);
+                startAngle += angle;
+            }
+
+            var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            var share = new TextBlock
+            {
+                Text = percentage, FontSize = 12, FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)FindResource("Text.Primary"),
+                Margin = new Thickness(12, 0, 0, 0),
+            };
+            DockPanel.SetDock(share, Dock.Right);
+            row.Children.Add(share);
+            row.Children.Add(new Border
+            {
+                Width = 8, Height = 8, Background = brush, CornerRadius = new CornerRadius(4),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
             });
             row.Children.Add(new TextBlock
             {
-                Text = string.Create(L10n.Culture, $" {L10n.T(category.LabelKey())}  {fraction:P1}"),
-                FontSize = 11,
+                Text = label, FontSize = 12, Foreground = (Brush)FindResource("Text.Primary"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+            BreakdownLegend.Children.Add(row);
+        }
+    }
+
+    private void DrawCategoryTiles(Snapshot snapshot)
+    {
+        CategoryTiles.Children.Clear();
+        foreach (var category in Enum.GetValues<StatisticsCategory>())
+        {
+            var count = snapshot.Categories.GetValueOrDefault(category);
+            var fraction = snapshot.Total > 0 ? Math.Clamp(count / (double)snapshot.Total, 0, 1) : 0;
+            var color = CategoryColors[category];
+            var accent = new SolidColorBrush(color);
+            var tint = new SolidColorBrush(Color.FromArgb(30, color.R, color.G, color.B));
+            var tile = new Border
+            {
+                Background = (Brush)FindResource("SectionCard.Background"),
+                CornerRadius = new CornerRadius(12),
+                Margin = new Thickness(4),
+                Padding = new Thickness(12, 10, 12, 10),
+            };
+            var content = new DockPanel();
+            var icon = new Border
+            {
+                Width = 34,
+                Height = 34,
+                CornerRadius = new CornerRadius(8),
+                Background = tint,
+                Margin = new Thickness(0, 0, 10, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = category.ToFilter().IconGlyph(),
+                    FontFamily = (FontFamily)FindResource("GlyphFont"),
+                    FontSize = 14,
+                    Foreground = accent,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+            };
+            content.Children.Add(icon);
+
+            var summary = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var heading = new DockPanel();
+            var number = new TextBlock
+            {
+                Text = count.ToString("N0", L10n.Culture),
+                FontSize = 13,
+                FontWeight = FontWeights.SemiBold,
                 Foreground = (Brush)FindResource("Text.Primary"),
+                Margin = new Thickness(8, 0, 0, 0),
+            };
+            DockPanel.SetDock(number, Dock.Right);
+            heading.Children.Add(number);
+            heading.Children.Add(new TextBlock
+            {
+                Text = L10n.T(category.LabelKey()),
+                FontSize = 12,
+                Foreground = (Brush)FindResource("Text.Primary"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
             });
-            DonutLegendHost.Children.Add(row);
+            summary.Children.Add(heading);
+            var fill = new Grid();
+            fill.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(fraction, GridUnitType.Star) });
+            fill.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - fraction, GridUnitType.Star) });
+            fill.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = accent });
+            summary.Children.Add(new Border
+            {
+                Height = 4,
+                CornerRadius = new CornerRadius(2),
+                Background = tint,
+                Margin = new Thickness(0, 6, 0, 0),
+                Child = fill,
+            });
+            content.Children.Add(summary);
+            tile.Child = content;
+            tile.ToolTip = string.Create(L10n.Culture, $"{L10n.T(category.LabelKey())} · {count:N0} ({fraction:P1})");
+            CategoryTiles.Children.Add(tile);
         }
     }
 
@@ -429,15 +515,15 @@ public partial class StatisticsWindow : Window
         var endRadians = (startAngle + sweep) * Math.PI / 180;
         var startPoint = new Point(center.X + radius * Math.Cos(startRadians), center.Y + radius * Math.Sin(startRadians));
         var endPoint = new Point(center.X + radius * Math.Cos(endRadians), center.Y + radius * Math.Sin(endRadians));
-        var isLarge = sweep > 180 ? 1 : 0;
-
-        var geometry = new PathGeometry(new[]
-        {
-            new PathFigure(startPoint, new[]
+        Geometry geometry = sweep >= 360
+            ? new EllipseGeometry(center, radius, radius)
+            : new PathGeometry(new[]
             {
-                new ArcSegment(endPoint, new Size(radius, radius), 0, isLarge == 1, SweepDirection.Clockwise, true),
-            }, false),
-        });
+                new PathFigure(startPoint, new[]
+                {
+                    new ArcSegment(endPoint, new Size(radius, radius), 0, sweep > 180, SweepDirection.Clockwise, true),
+                }, false),
+            });
         return new System.Windows.Shapes.Path
         {
             Data = geometry,

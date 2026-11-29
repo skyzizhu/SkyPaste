@@ -17,8 +17,11 @@ namespace SkyPaste;
 public partial class FilePreviewWindow : Window
 {
     private readonly App _app;
-    private readonly ClipboardItem _item;
+    private ClipboardItem _item;
     private readonly CancellationTokenSource _detailsCancellation = new();
+    private CancellationTokenSource? _download;
+    private string _transferStatus = "file_sync.pending";
+    private ProgressBar? _transferProgress;
     private FilePreviewSnapshot? _snapshot;
     private bool _loadingImage;
     private bool _closed;
@@ -49,7 +52,10 @@ public partial class FilePreviewWindow : Window
             }
         };
 
-        Loaded += async (_, _) => await LoadDetailsAsync();
+        Loaded += async (_, _) =>
+        {
+            if (_item.Content.FileOffer is null) await LoadDetailsAsync();
+        };
         Activated += (_, _) => UpdateFavoriteLabel();
         _app.Theme.ThemeChanged += BuildDetails;
         Closed += (_, _) =>
@@ -57,6 +63,7 @@ public partial class FilePreviewWindow : Window
             _closed = true;
             _detailsCancellation.Cancel();
             _detailsCancellation.Dispose();
+            _download?.Cancel();
             _app.Theme.ThemeChanged -= BuildDetails;
             L10n.LanguageChanged -= ApplyLocalization;
         };
@@ -107,6 +114,12 @@ public partial class FilePreviewWindow : Window
 
     private void BuildDetails()
     {
+        if (_item.Content.FileOffer is { } offer)
+        {
+            BuildOffer(offer);
+            return;
+        }
+        FileActions.Visibility = Visibility.Visible;
         if (_snapshot is not { } snapshot)
         {
             return;
@@ -161,6 +174,85 @@ public partial class FilePreviewWindow : Window
         if (single is { IsFolder: true } || snapshot.Selection.Count > 1)
         {
             InfoHost.Children.Add(BuildContentsCard(snapshot.Contents));
+        }
+    }
+
+    private void BuildOffer(DesktopFileOffer offer)
+    {
+        FileActions.Visibility = Visibility.Collapsed;
+        InfoHost.Children.Clear();
+        var panel = new StackPanel { Margin = new Thickness(12) };
+        var status = new TextBlock { Text = L10n.T(_transferStatus), TextWrapping = TextWrapping.Wrap };
+        status.SetResourceReference(TextBlock.ForegroundProperty, "Text.Secondary");
+        panel.Children.Add(status);
+        foreach (var entry in offer.Entries)
+        {
+            var title = new TextBlock
+            {
+                Text = entry.Directory ? entry.Path + "/" : entry.Path + "   " + FilePreviewSnapshot.FormatSize(entry.Size),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            title.SetResourceReference(TextBlock.ForegroundProperty, "Text.Primary");
+            panel.Children.Add(title);
+        }
+        var button = new Button { Content = L10n.T(_download is null ? "file_sync.receive" : "file_sync.cancel"),
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0) };
+        button.SetResourceReference(StyleProperty, "CapsuleButton");
+        button.Click += async (_, _) =>
+        {
+            if (_download is { } active) active.Cancel();
+            else await ReceiveOfferAsync(offer);
+        };
+        panel.Children.Add(button);
+        if (_download is not null)
+        {
+            _transferProgress = new ProgressBar { Height = 5, Maximum = 1, Margin = new Thickness(0, 10, 0, 0) };
+            panel.Children.Add(_transferProgress);
+        }
+        else _transferProgress = null;
+        InfoHost.Children.Add(WrapCard(panel));
+    }
+
+    private async Task ReceiveOfferAsync(DesktopFileOffer offer)
+    {
+        using var download = new CancellationTokenSource();
+        _download = download;
+        _transferStatus = "file_sync.receiving";
+        BuildDetails();
+        try
+        {
+            var paths = await _app.DesktopSync.ReceiveFilesAsync(_item.Id, offer,
+                new Progress<double>(value => { if (_transferProgress is { } bar) bar.Value = value; }), download.Token);
+            var item = _app.Store.CompleteDesktopFileOffer(_item.Id, paths);
+            if (item is null)
+            {
+                _app.DesktopSync.DiscardReceivedFiles(paths);
+                throw new IOException("missing");
+            }
+            _item = item;
+            if (!_closed)
+            {
+                ToggleImageMode.Visibility = item.IsSingleImageFile ? Visibility.Visible : Visibility.Collapsed;
+                ApplyLocalization();
+                await LoadDetailsAsync();
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException
+            or System.Net.Sockets.SocketException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException)
+        {
+            _transferStatus = download.IsCancellationRequested ? "file_sync.pending" : error.Message switch
+            {
+                "offline" or "disabled" => "file_sync.offline",
+                "missing" => "file_sync.missing",
+                "name" or "limit" => "file_sync.unsupported",
+                _ => "file_sync.failed",
+            };
+        }
+        finally
+        {
+            _download = null;
+            if (!_closed) BuildDetails();
         }
     }
 

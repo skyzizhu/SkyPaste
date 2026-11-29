@@ -148,6 +148,14 @@ public sealed class ClipboardMonitorService : IDisposable
             return;
         }
 
+        var sequence = NativeMethods.GetClipboardSequenceNumber();
+        var ownerWindow = NativeMethods.GetClipboardOwner();
+        var owner = GetClipboardOwnerApp(ownerWindow);
+        if (owner is not null && (IsIgnored(owner) || (!_settings.CapturePhoneClipboard && owner.IsPhoneClipboard)))
+        {
+            return;
+        }
+
         ClipboardItem? item;
         try
         {
@@ -157,20 +165,17 @@ public sealed class ClipboardMonitorService : IDisposable
         {
             item = null; // clipboard momentarily locked by another app
         }
-        if (item is null)
+        if (item is null || NativeMethods.GetClipboardOwner() != ownerWindow ||
+            NativeMethods.GetClipboardSequenceNumber() != sequence)
         {
             ScheduleDecodeRetry(isStartupCapture);
             return;
         }
         _decodeRetries = 0;
+        _lastSequenceNumber = sequence;
 
-        var owner = GetClipboardOwnerApp();
         if (owner is not null)
         {
-            if (IsIgnored(owner))
-            {
-                return;
-            }
             item = new ClipboardItem(
                 item.Id, item.CreatedAt, item.Content, item.Fingerprint,
                 ClipboardSource.Local, owner, item.IsFavorite);
@@ -199,16 +204,22 @@ public sealed class ClipboardMonitorService : IDisposable
         _decodeRetryTimer.Tick += (_, _) =>
         {
             _decodeRetryTimer?.Stop();
-            CaptureClipboard(isStartupCapture);
+            if (NativeMethods.GetClipboardSequenceNumber() != _lastSequenceNumber)
+            {
+                CheckSequence();
+            }
+            else
+            {
+                CaptureClipboard(isStartupCapture);
+            }
         };
         _decodeRetryTimer.Start();
     }
 
-    private ClipboardSourceApp? GetClipboardOwnerApp()
+    private static ClipboardSourceApp? GetClipboardOwnerApp(IntPtr ownerWindow)
     {
         try
         {
-            var ownerWindow = NativeMethods.GetClipboardOwner();
             if (ownerWindow == IntPtr.Zero)
             {
                 return null;

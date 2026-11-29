@@ -385,6 +385,19 @@ struct SkyPasteCoreModelTests {
         #expect(ClipboardSourceSelection.phone.matches(cloudItem))
     }
 
+    @Test func desktopSourceSelectionKeepsRemoteComputersSeparateFromPhoneAndAppSources() {
+        let windowsSource = ClipboardSourceApp(bundleID: "desktop-platform:windows:PC", name: "PC")
+        let desktop = ClipboardItem(content: .text("From Windows"), fingerprint: "txt:windows", source: .desktopDevice)
+            .withSourceApp(windowsSource)
+        let olderDesktop = ClipboardItem(content: .text("Older desktop copy"), fingerprint: "txt:older", source: .desktopDevice)
+        let phone = ClipboardItem(content: .text("From phone"), fingerprint: "txt:phone", source: .universalClipboard)
+        let local = ClipboardItem(content: .text("From this Mac"), fingerprint: "txt:local")
+
+        #expect([desktop, olderDesktop, phone, local].filter(ClipboardSourceSelection.desktop.matches) == [desktop, olderDesktop])
+        #expect(!ClipboardSourceSelection.phone.matches(desktop))
+        #expect(!ClipboardSourceSelection.app(bundleID: windowsSource.bundleID).matches(desktop))
+    }
+
     @Test func singleFileClipboardItemUsesFileMetadata() {
         let item = ClipboardItem(
             content: .fileURLs(urls: [URL(fileURLWithPath: "/tmp/Report.pdf")], pasteboardPayload: nil),

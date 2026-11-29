@@ -10,6 +10,7 @@ struct ClipboardSourceAppOption: Identifiable, Hashable {
 enum ClipboardSourceSelection: Hashable {
     case allApps
     case phone
+    case desktop
     case app(bundleID: String)
 
     var cacheKey: String {
@@ -18,6 +19,8 @@ enum ClipboardSourceSelection: Hashable {
             return "all-apps"
         case .phone:
             return "phone"
+        case .desktop:
+            return "desktop"
         case .app(let bundleID):
             return "app:\(bundleID)"
         }
@@ -29,8 +32,10 @@ enum ClipboardSourceSelection: Hashable {
             return true
         case .phone:
             return item.source.isDeviceSynced
+        case .desktop:
+            return item.source == .desktopDevice
         case .app(let bundleID):
-            return item.sourceApp?.bundleID == bundleID
+            return item.source != .desktopDevice && item.sourceApp?.bundleID == bundleID
         }
     }
 }
