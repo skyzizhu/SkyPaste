@@ -6,6 +6,7 @@ final class AppCoordinator {
     let store: ClipboardStore
     let settings: AppSettings
     let cloudSync: CloudClipboardSyncManager
+    let desktopSync: DesktopClipboardSync
 
     private let toastModel = GlobalToastModel()
     private var panelWindow: NSWindow?
@@ -28,6 +29,14 @@ final class AppCoordinator {
         let cloudSync = CloudClipboardSyncManager(store: store, settings: settings)
         self.store = store
         self.cloudSync = cloudSync
+        let desktopSync = DesktopClipboardSync.shared
+        self.desktopSync = desktopSync
+        desktopSync.onText = { [weak store] id, text, name in
+            store?.addDesktopText(id: id, text: text, deviceName: name)
+        }
+        store.onFreshLocalTextCopied = { [weak desktopSync] text in
+            desktopSync?.sendText(text)
+        }
         store.onLocalItemAdded = { [weak cloudSync] item in
             Task { @MainActor in
                 cloudSync?.uploadLocalItemIfNeeded(item)
@@ -40,11 +49,6 @@ final class AppCoordinator {
 
 @MainActor
 extension AppCoordinator {
-    /// Re-reads LAN sync settings and starts/stops the LAN service.
-    func applyLanSyncSetting() {
-        LanClipboardSync.applyCurrentSetting(store: store)
-    }
-
     func configureWindow() {
         let rootView = makePanelView()
         let hostingView = NSHostingView(rootView: rootView)

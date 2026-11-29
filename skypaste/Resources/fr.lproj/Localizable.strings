@@ -261,20 +261,15 @@
 "stats.apps.empty" = "Aucune donnée d'application source";
 "stats.apps.note" = "Seules les apps Mac identifiables sont incluses. Les pourcentages portent sur les copies attribuées à une app ; l'historique déjà supprimé est irrécupérable.";
 
-"settings.lan_sync" = "Synchronisation LAN (Windows et téléphones)";
-
-"settings.lan_sync_token" = "Jeton d'appairage";
-
-"settings.lan_sync_token_hint" = "SkyPaste pour Windows utilise ce jeton pour s'appairer à ce Mac sur le réseau local.";
-
-"settings.lan_sync_hint2" = "Synchronise le texte du presse-papiers entre ce Mac et les PC Windows du même réseau.";
-
-"settings.lan_sync_qr" = "QR code du presse-papiers web";
-
-"settings.lan_sync_qr_hint" = "Scannez avec l'appareil photo du téléphone pour ouvrir le presse-papiers web (aucune app requise).";
-
-"settings.lan_sync_qr_generated" = "QR généré à %@";
-
-"settings.lan_sync_ip_changed_toast" = "L'IP LAN a changé vers %@ — re-scannez le QR d'appairage";
+"settings.desktop_sync" = "Synchronisation entre ordinateurs";
+"settings.desktop_sync_hint" = "Sur le même réseau, activez la synchronisation sur les deux ordinateurs et vérifiez leurs identifiants avant de leur faire confiance.";
+"settings.desktop_sync_this_device" = "Cet ordinateur : %@";
+"settings.desktop_sync_searching" = "Recherche d’ordinateurs sur le réseau local…";
+"settings.desktop_sync_unavailable" = "Impossible de démarrer la synchronisation. Désactivez-la puis réactivez-la pour réessayer.";
+"settings.desktop_sync_nearby" = "À proximité";
+"settings.desktop_sync_offline" = "Hors ligne";
+"settings.desktop_sync_trust" = "Faire confiance";
+"settings.desktop_sync_forget" = "Retirer la confiance";
+"clipboard.source.desktop" = "Presse-papiers de l’ordinateur";
 
 "clipboard.source.lan" = "Synchronisation LAN";

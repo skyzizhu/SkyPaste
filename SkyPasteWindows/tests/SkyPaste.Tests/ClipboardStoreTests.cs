@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using SkyPaste.Core.Core;
 using SkyPaste.Core.Data;
 using SkyPaste.Core.Models;
@@ -22,6 +23,114 @@ public class ClipboardStoreTests : IDisposable
     }
 
     public void Dispose() => _fixture.Dispose();
+
+    [Fact]
+    public void SavedPhoneClipboardItemsUseDeviceFilterInsteadOfAnAppOption()
+    {
+        var (store, _) = MakeStore();
+        var phoneSource = new ClipboardSourceApp("crossdeviceservice.exe", "CrossDeviceService",
+            @"C:\Program Files\WindowsApps\MicrosoftWindows.CrossDevice_1.26101.77.0_x64__cw5n1h2txyewy\CrossDeviceService.exe");
+        var phoneItem = TestItems.Text("copied on phone", app: phoneSource);
+        var localItem = TestItems.Text("copied on PC", app: new ClipboardSourceApp("notepad.exe", "Notepad"));
+        var lanItem = TestItems.Text("received over LAN", source: ClipboardSource.LanDevice);
+        store.Add(phoneItem);
+        store.Add(localItem);
+        new ClipboardDatabase(_fixture.HistoryPath).Save(lanItem, maxItems: 5);
+
+        var (reloaded, _) = MakeStore();
+        var items = reloaded.FilteredItemsByFilter[ClipboardFilter.All];
+        var deviceItems = items.Where(ClipboardSourceSelection.Device.Matches).Select(item => item.Id).ToHashSet();
+        Assert.True(deviceItems.SetEquals(new[] { phoneItem.Id, lanItem.Id }));
+        Assert.Equal("notepad.exe", Assert.Single(reloaded.SourceAppOptionsByFilter[ClipboardFilter.All]).ProcessId);
+        var savedPhoneItem = Assert.Single(items, item => item.Id == phoneItem.Id);
+        Assert.True(new SearchQuery("source:phone").Matches(savedPhoneItem));
+        Assert.False(new SearchQuery("source:local").Matches(savedPhoneItem));
+        Assert.False(ClipboardSourceSelection.ForApp(phoneSource.ProcessId).Matches(savedPhoneItem));
+    }
+
+    [Fact]
+    public void PhoneCaptureToggleOnlyControlsNewPhoneItems()
+    {
+        var (store, settings) = MakeStore();
+        var phoneSource = new ClipboardSourceApp("crossdeviceservice.exe", "CrossDeviceService",
+            @"C:\Program Files\WindowsApps\MicrosoftWindows.CrossDevice_1.26101.77.0_x64__cw5n1h2txyewy\CrossDeviceService.exe");
+        var savedPhoneItem = TestItems.Text("received before turning off", app: phoneSource);
+        store.Add(savedPhoneItem);
+
+        settings.CapturePhoneClipboard = false;
+        var phoneText = TestItems.Text("new phone text", app: phoneSource);
+        var image = ClipboardContent.FromImage([1, 2, 3], "phone.png", 3, previewOnly: false);
+        var phoneImage = new ClipboardItem(Guid.NewGuid(), DateTime.UtcNow, image, Fingerprint.For(image),
+            ClipboardSource.Local, phoneSource);
+        var localItem = TestItems.Text("copied in a Windows app");
+        store.Add(phoneText);
+        store.Add(phoneImage);
+        store.Add(localItem);
+
+        var (reopened, _) = MakeStore();
+        Assert.Equal(new[] { localItem.Id, savedPhoneItem.Id }, reopened.Items.Select(item => item.Id));
+
+        settings.CapturePhoneClipboard = true;
+        store.Add(phoneText);
+        store.Add(phoneImage);
+        Assert.Contains(store.Items, item => item.Id == phoneText.Id);
+        Assert.Contains(store.Items, item => item.Id == phoneImage.Id);
+    }
+
+    [Fact]
+    public void DesktopSyncOnlyPublishesFreshLocalTextAndKeepsIncomingAttribution()
+    {
+        var (store, settings) = MakeStore();
+        var outgoing = new List<string>();
+        store.LocalTextCopied += outgoing.Add;
+        settings.PrivacyFilteringEnabled = true;
+
+        store.Add(TestItems.Text("existing Windows clipboard"));
+        store.Add(TestItems.Text("a new copy"), publishLocalCopy: true);
+        store.Add(TestItems.Text("4111 1111 1111 1111"), publishLocalCopy: true);
+        var phone = new ClipboardSourceApp("crossdeviceservice.exe", "CrossDeviceService",
+            @"C:\Program Files\WindowsApps\MicrosoftWindows.CrossDevice_1.26101.77.0_x64__cw5n1h2txyewy\CrossDeviceService.exe");
+        store.Add(TestItems.Text("from mobile device", app: phone), publishLocalCopy: true);
+        var id = Guid.NewGuid();
+        store.AddDesktopText(id, "from another computer", "My Mac");
+        store.AddDesktopText(Guid.NewGuid(), "from another computer", "My Mac");
+
+        Assert.Equal("a new copy", Assert.Single(outgoing));
+        var (reopened, _) = MakeStore();
+        var incoming = Assert.Single(reopened.Items, item => item.Source == ClipboardSource.DesktopDevice);
+        Assert.Equal(id, incoming.Id);
+        Assert.Equal("My Mac", incoming.DeviceName);
+        Assert.True(ClipboardSourceSelection.Desktop.Matches(incoming));
+        Assert.False(ClipboardSourceSelection.Device.Matches(incoming));
+    }
+
+    [Fact]
+    public void FailedDeleteLeavesHistoryVisibleAndOnDisk()
+    {
+        var (store, _) = MakeStore();
+        var item = TestItems.Text("keep me");
+        store.Add(item);
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = _fixture.HistoryPath,
+            Pooling = false,
+        }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            CREATE TRIGGER reject_deletion BEFORE DELETE ON clipboard_items
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated delete failure');
+            END
+            """;
+        command.ExecuteNonQuery();
+
+        Assert.False(store.DeleteItem(item));
+        Assert.False(store.DeleteItems([item.Id]));
+        Assert.Null(store.DeleteAllItemsOnDay(item.CreatedAt.ToLocalTime().Date));
+        Assert.Equal(item.Id, Assert.Single(store.Items).Id);
+        Assert.NotNull(new ClipboardDatabase(_fixture.HistoryPath).LoadItem(item.Id));
+    }
 
     [Fact]
     public void AddInsertsAtHeadAndDedupes()
@@ -150,22 +259,6 @@ public class ClipboardStoreTests : IDisposable
     }
 
     [Fact]
-    public void DeviceItemNewerWins()
-    {
-        var (store, _) = MakeStore();
-        store.AddDeviceSyncedItem(MakeDeviceItem("from phone", DateTime.UtcNow.AddMinutes(-1)));
-        Assert.Single(store.Items);
-
-        // Same text, older timestamp -> ignored.
-        store.AddDeviceSyncedItem(MakeDeviceItem("from phone", DateTime.UtcNow.AddMinutes(-2)));
-        Assert.Single(store.Items);
-
-        // Different text -> added.
-        store.AddDeviceSyncedItem(MakeDeviceItem("second", DateTime.UtcNow));
-        Assert.Equal(2, store.Items.Count);
-    }
-
-    [Fact]
     public void PrivacyFilterBlocksAdd()
     {
         var (store, settings) = MakeStore();
@@ -205,20 +298,4 @@ public class ClipboardStoreTests : IDisposable
         Assert.Equal(1, buckets[ClipboardFilter.Url].Count);
     }
 
-    [Fact]
-    public void EligibleForDeviceSyncOnlyLocalText()
-    {
-        var (store, _) = MakeStore();
-        store.Add(TestItems.Text("local text"));
-        store.AddDeviceSyncedItem(MakeDeviceItem("phone text", DateTime.UtcNow));
-        store.Add(TestItems.Image(new byte[] { 1, 2, 3 }));
-        var eligible = store.ItemsEligibleForDeviceSync();
-        Assert.Single(eligible);
-        Assert.Equal("local text", eligible[0].TextValue);
-    }
-
-    private static ClipboardItem MakeDeviceItem(string text, DateTime createdAtUtc) =>
-        new(Guid.NewGuid(), createdAtUtc,
-            ClipboardContent.FromText(text), Fingerprint.ForText(text),
-            ClipboardSource.LanDevice, new ClipboardSourceApp("device:Pixel", "Pixel"));
 }

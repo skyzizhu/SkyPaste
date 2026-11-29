@@ -10,7 +10,7 @@ namespace SkyPaste;
 
 /// <summary>
 /// Composition root: single instance guard, settings, store, clipboard monitor,
-/// hotkey, theme, tray, LAN sync, and the window coordinator.
+/// hotkey, theme, tray, and the window coordinator.
 /// </summary>
 public partial class App : Application
 {
@@ -23,7 +23,7 @@ public partial class App : Application
     public GlobalHotKeyService HotKeys { get; private set; } = null!;
     public ThemeService Theme { get; private set; } = null!;
     public ToastService Toast { get; private set; } = null!;
-    public LanSyncService LanSync { get; private set; } = null!;
+    public DesktopClipboardSync DesktopSync { get; private set; } = null!;
     public AppCoordinator Coordinator { get; private set; } = null!;
     public TrayIconService TrayIcon { get; private set; } = null!;
 
@@ -32,6 +32,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        if (e.Args is ["--set-launch-at-login=on"] or ["--set-launch-at-login=off"])
+        {
+            Settings = new AppSettingsService();
+            Settings.LaunchAtLogin = e.Args[0] == "--set-launch-at-login=on";
+            ApplyLaunchAtLogin();
+            Shutdown();
+            return;
+        }
 
         _singleInstanceMutex = new Mutex(initiallyOwned: true, SingleInstanceMutexName, out var isNewInstance);
         if (!isNewInstance)
@@ -73,21 +82,21 @@ public partial class App : Application
             UiLog($"The statistics database was rebuilt. Backup directory: {statisticsBackup}");
         }
         Store = new ClipboardStore(database, Statistics, Settings, ImageOptimizerService.MemoryOptimize);
+        DesktopSync = new DesktopClipboardSync(AppSettingsService.DefaultDirectory,
+            new System.Windows.Threading.DispatcherSynchronizationContext(Dispatcher));
+        DesktopSync.Received += Store.AddDesktopText;
+        Store.LocalTextCopied += DesktopSync.SendText;
 
         Theme = new ThemeService(Settings);
         Toast = new ToastService();
         Monitor = new ClipboardMonitorService(Settings);
         HotKeys = new GlobalHotKeyService(Settings);
-        LanSync = new LanSyncService(Settings, Store, new System.Windows.Threading.DispatcherSynchronizationContext(Dispatcher));
         Coordinator = new AppCoordinator(this);
         TrayIcon = new TrayIconService(this);
 
         Theme.ApplyCurrentSetting();
 
         Monitor.ClipboardCaptured += OnClipboardCaptured;
-        Store.OnLocalItemAdded += OnLocalItemAddedForSync;
-        LanSync.ReceivedFromDevice += device =>
-            Toast.Show(L10n.Format("sync.received_from", device));
 
         HotKeys.Pressed += Coordinator.TogglePanel;
         HotKeys.Initialize();
@@ -99,8 +108,7 @@ public partial class App : Application
             }
         };
         Monitor.Start();
-        LanSync.ApplyCurrentSetting();
-        Settings.LanSyncSettingsChanged += () => LanSync.ApplyCurrentSetting();
+        DesktopSync.ApplySetting();
 
         ApplyLaunchAtLogin();
         Settings.PropertyChanged += (_, args) =>
@@ -204,24 +212,15 @@ public partial class App : Application
 
     private void ApplyLaunchAtLogin() => LaunchAtLoginService.Apply(Settings.LaunchAtLogin);
 
-    private void OnClipboardCaptured(Core.Models.ClipboardItem item) => Store.Add(item);
-
-    private void OnLocalItemAddedForSync(Core.Models.ClipboardItem item)
-    {
-        if (!Settings.LanSyncEnabled || !Settings.LanSyncUploadEnabled)
-        {
-            return;
-        }
-        // Local text is pushed lazily: peers pull from us on their own schedule,
-        // so nothing to send here. Keeping the hook documents the upload path.
-    }
+    private void OnClipboardCaptured(Core.Models.ClipboardItem item, bool isStartupCapture) =>
+        Store.Add(item, publishLocalCopy: !isStartupCapture);
 
     protected override void OnExit(ExitEventArgs e)
     {
         TrayIcon?.Dispose();
         Monitor?.Dispose();
         HotKeys?.Dispose();
-        LanSync?.Dispose();
+        DesktopSync?.Dispose();
         Theme?.Dispose();
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();

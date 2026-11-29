@@ -3,8 +3,8 @@
 
 Reads skypaste/Resources/<lang>.lproj/Localizable.strings from the sibling
 macOS project, applies platform adaptations (Finder -> Explorer, Cmd -> Ctrl,
-iCloud sync -> LAN sync, ...), and writes Strings.resx (+ language variants)
-into src/SkyPaste/Localization/.
+Windows key labels, ...), and writes Strings.resx (+ language variants)
+into src/SkyPaste.Core/Localization/.
 """
 import os
 import re
@@ -24,18 +24,6 @@ RENAMES = {
     "settings.command": "settings.ctrl",
     "settings.option": "settings.alt",
     "clipboard.source.universal": "clipboard.source.device",
-    "settings.universal_clipboard": "settings.lan_sync",
-    "settings.universal_clipboard_hint": "settings.lan_sync_hint",
-    "settings.icloud_sync": None,  # dropped (merged into lan_sync)
-    "settings.icloud_sync_upload": "settings.lan_sync_upload",
-    "settings.icloud_sync_receive": "settings.lan_sync_receive",
-    "settings.icloud_sync_hint": "settings.lan_sync_hint2",
-    "settings.icloud_sync_rules_hint": "settings.lan_sync_rules_hint",
-    "settings.icloud_sync_status_disabled": "settings.lan_sync_status_disabled",
-    "settings.icloud_sync_status_unavailable": "settings.lan_sync_status_unavailable",
-    "settings.icloud_sync_status_syncing": "settings.lan_sync_status_syncing",
-    "settings.icloud_sync_status_synced": "settings.lan_sync_status_synced",
-    "settings.icloud_sync_status_error": "settings.lan_sync_status_error",
     "filter.source_phone": "filter.source_device",
 }
 
@@ -89,54 +77,6 @@ OVERRIDES: dict[str, dict[str, str]] = {
         "ko": "동기화 및 개인정보",
         "fr": "Synchronisation et confidentialité",
     },
-    "settings.lan_sync_hint": {
-        "en": "Runs a small LAN service so your phone or other PCs can send clipboard content to SkyPaste.",
-        "zh-Hans": "在局域网内开放小型同步服务，手机或其他电脑可把剪贴板内容发送到 SkyPaste。",
-        "zh-Hant": "在區域網路內開放小型同步服務，手機或其他電腦可將剪貼簿內容傳送到 SkyPaste。",
-        "ja": "LAN 内に小さな同期サービスを公開し、スマホや他の PC からクリップボードの内容を送信できます。",
-        "ko": "LAN에서 작은 동기화 서비스를 열어 휴대폰이나 다른 PC에서 클립보드 내용을 보낼 수 있습니다.",
-        "fr": "Expose un petit service local pour que votre téléphone ou d'autres PC puissent envoyer du contenu vers SkyPaste.",
-    },
-    "settings.lan_sync_rules_hint": {
-        "en": "Control whether SkyPaste uploads text copied on this PC, receives content from devices, or both.",
-        "zh-Hans": "控制 SkyPaste 是否上传本机复制的文本、接收设备内容，或两者都启用。",
-        "zh-Hant": "控制 SkyPaste 是否上傳本機複製的文字、接收裝置內容，或兩者皆啟用。",
-        "ja": "この PC でコピーしたテキストの送信、デバイスからの受信、またはその両方を制御します。",
-        "ko": "이 PC에서 복사한 텍스트 업로드, 기기에서 수신 또는 둘 다를 제어합니다.",
-        "fr": "Contrôlez l'envoi du texte copié sur ce PC, la réception depuis des appareils, ou les deux.",
-    },
-    "settings.lan_sync_status_disabled": {
-        "en": "LAN Sync is off.",
-        "zh-Hans": "局域网同步未开启。",
-        "zh-Hant": "區域網路同步未開啟。",
-        "ja": "LAN 同期はオフです。",
-        "ko": "LAN 동기화가 꺼져 있습니다.",
-        "fr": "La synchronisation LAN est désactivée.",
-    },
-    "settings.lan_sync_status_unavailable": {
-        "en": "LAN Sync could not start. Check the port setting.",
-        "zh-Hans": "局域网同步无法启动，请检查端口设置。",
-        "zh-Hant": "區域網路同步無法啟動，請檢查連接埠設定。",
-        "ja": "LAN 同期を開始できませんでした。ポート設定を確認してください。",
-        "ko": "LAN 동기화를 시작할 수 없습니다. 포트 설정을 확인하세요.",
-        "fr": "Impossible de démarrer la synchronisation LAN. Vérifiez le port.",
-    },
-    "settings.lan_sync_status_syncing": {
-        "en": "Syncing over LAN...",
-        "zh-Hans": "正在通过局域网同步…",
-        "zh-Hant": "正在透過區域網路同步…",
-        "ja": "LAN 経由で同期中…",
-        "ko": "LAN을 통해 동기화 중…",
-        "fr": "Synchronisation via le LAN…",
-    },
-    "settings.lan_sync_status_synced": {
-        "en": "LAN Sync is on.",
-        "zh-Hans": "局域网同步已开启。",
-        "zh-Hant": "區域網路同步已開啟。",
-        "ja": "LAN 同期はオンです。",
-        "ko": "LAN 동기화가 켜져 있습니다.",
-        "fr": "La synchronisation LAN est activée.",
-    },
     "clipboard.source.device": {
         "en": "Device",
         "zh-Hans": "设备同步",
@@ -149,45 +89,29 @@ OVERRIDES: dict[str, dict[str, str]] = {
 
 # brand-new keys that do not exist on macOS
 NEW_KEYS: dict[str, dict[str, str]] = {
-    "settings.lan_sync_device_name": {
-        "en": "Device name",
-        "zh-Hans": "设备名称",
-        "zh-Hant": "裝置名稱",
-        "ja": "デバイス名",
-        "ko": "장치 이름",
-        "fr": "Nom de l'appareil",
+    "settings.capture_phone_clipboard": {
+        "en": "Record phone clipboard",
+        "zh-Hans": "记录手机剪贴板",
+        "zh-Hant": "記錄手機剪貼簿",
+        "ja": "スマートフォンのクリップボードを記録",
+        "ko": "휴대폰 클립보드 기록",
+        "fr": "Enregistrer le presse-papiers du téléphone",
     },
-    "settings.lan_sync_port": {
-        "en": "Port",
-        "zh-Hans": "端口",
-        "zh-Hant": "連接埠",
-        "ja": "ポート",
-        "ko": "포트",
-        "fr": "Port",
+    "settings.capture_phone_clipboard_hint": {
+        "en": "Save content from Windows Phone Link to SkyPaste history.",
+        "zh-Hans": "将 Windows「手机连接」传来的复制内容保存到 SkyPaste 历史。",
+        "zh-Hant": "將 Windows「手機連結」傳來的複製內容儲存至 SkyPaste 歷程記錄。",
+        "ja": "Windows の「スマートフォン連携」から届いたコピー内容を SkyPaste の履歴に保存します。",
+        "ko": "Windows 휴대폰과 연결을 통해 받은 복사 내용을 SkyPaste 기록에 저장합니다.",
+        "fr": "Conserve dans SkyPaste le contenu reçu via Mobile connecté sur Windows.",
     },
-    "settings.lan_sync_token": {
-        "en": "Pairing token",
-        "zh-Hans": "配对令牌",
-        "zh-Hant": "配對權杖",
-        "ja": "ペアリングトークン",
-        "ko": "페어링 토큰",
-        "fr": "Jeton d'appairage",
-    },
-    "settings.lan_sync_token_hint": {
-        "en": "Send clipboard from your phone with the X-SkyPaste-Token header. See README for iOS Shortcuts and Android steps.",
-        "zh-Hans": "手机发送剪贴板时请携带 X-SkyPaste-Token 请求头。iOS 快捷指令与 Android 配置步骤见 README。",
-        "zh-Hant": "手機傳送剪貼簿時請攜帶 X-SkyPaste-Token 請求標頭。iOS 捷徑與 Android 設定步驟見 README。",
-        "ja": "スマホから送信する場合は X-SkyPaste-Token ヘッダーを付けてください。手順は README を参照。",
-        "ko": "휴대폰에서 보낼 때 X-SkyPaste-Token 헤더를 포함하세요. 자세한 단계는 README를 참고하세요.",
-        "fr": "Envoyez le presse-papiers depuis votre téléphone avec l'en-tête X-SkyPaste-Token. Voir le README pour les étapes.",
-    },
-    "sync.received_from": {
-        "en": "Received from %@",
-        "zh-Hans": "已接收来自 %@ 的内容",
-        "zh-Hant": "已接收來自 %@ 的內容",
-        "ja": "%@ から受信しました",
-        "ko": "%@(으)로부터 수신함",
-        "fr": "Reçu de %@",
+    "settings.windows_clipboard_hint": {
+        "en": "Manage Windows clipboard history (Win+V) and system clipboard sync.",
+        "zh-Hans": "管理 Windows 的 Win+V 剪贴板历史和系统剪贴板同步。",
+        "zh-Hant": "管理 Windows 的 Win+V 剪貼簿歷程記錄與系統剪貼簿同步。",
+        "ja": "Windows のクリップボード履歴（Win+V）とシステムの同期を管理します。",
+        "ko": "Windows 클립보드 기록(Win+V)과 시스템 클립보드 동기화를 관리합니다.",
+        "fr": "Gère l’historique du presse-papiers Windows (Win+V) et sa synchronisation système.",
     },
     "about.title": {
         "en": "About SkyPaste",
@@ -221,14 +145,6 @@ NEW_KEYS: dict[str, dict[str, str]] = {
         "ko": "복사했습니다. 이전 창으로 자동 전환하지 못했습니다. Ctrl+V로 붙여넣으세요.",
         "fr": "Copié. Impossible de revenir automatiquement à la fenêtre précédente — collez avec Ctrl+V.",
     },
-    "settings.lan_sync_firewall_hint": {
-        "en": "If Windows Firewall asks for permission, choose \"Allow\" — otherwise your phone cannot send clipboard content to this PC.",
-        "zh-Hans": "如果 Windows 防火墙弹出权限询问，请选择「允许访问」，否则手机将无法推送剪贴板内容到这台电脑。",
-        "zh-Hant": "如果 Windows 防火牆彈出權限詢問，請選擇「允許存取」，否則手機將無法傳送剪貼簿內容到這台電腦。",
-        "ja": "Windows ファイアウォールの確認が表示されたら「許可」を選んでください。許可しないとスマホからこの PC に送信できません。",
-        "ko": "Windows 방화벽 권한을 묻는 창이 뜨면 \"허용\"을 선택하세요. 허용하지 않으면 휴대폰에서 이 PC로 보낼 수 없습니다.",
-        "fr": "Si le pare-feu Windows demande l'autorisation, choisissez « Autoriser » — sinon votre téléphone ne pourra pas envoyer de contenu vers ce PC.",
-    },
     "settings.panel_position": {
         "en": "Panel position",
         "zh-Hans": "面板位置",
@@ -236,38 +152,6 @@ NEW_KEYS: dict[str, dict[str, str]] = {
         "ja": "パネル位置",
         "ko": "패널 위치",
         "fr": "Position du panneau",
-    },
-    "settings.lan_sync_qr": {
-        "en": "Web clipboard QR code",
-        "zh-Hans": "手机网页剪贴板二维码",
-        "zh-Hant": "手機網頁剪貼簿二維碼",
-        "ja": "Web クリップボード QR コード",
-        "ko": "웹 클립보드 QR 코드",
-        "fr": "QR code du presse-papiers web",
-    },
-    "settings.lan_sync_qr_generated": {
-        "en": "QR generated at %@",
-        "zh-Hans": "二维码生成于 %@",
-        "zh-Hant": "二維碼生成於 %@",
-        "ja": "QR コード生成時刻: %@",
-        "ko": "QR 코드 생성 시각: %@",
-        "fr": "QR généré à %@"
-    },
-    "settings.lan_sync_ip_changed_toast": {
-        "en": "LAN IP changed to %@ — re-scan the pairing QR",
-        "zh-Hans": "局域网 IP 已变更为 %@，请重新扫码配对",
-        "zh-Hant": "區域網路 IP 已變更為 %@，請重新掃描配對 QR",
-        "ja": "LAN IP が %@ に変わりました。QR を再スキャンしてください",
-        "ko": "LAN IP가 %@(으)로 변경되었습니다. QR을 다시 스캔하세요",
-        "fr": "L'IP LAN a changé vers %@ — re-scannez le QR d'appairage"
-    },
-    "settings.lan_sync_qr_hint": {
-        "en": "Scan with your phone camera to open the web clipboard (no app needed).",
-        "zh-Hans": "用手机相机扫码打开网页剪贴板，无需安装任何应用。",
-        "zh-Hant": "用手機相機掃碼開啟網頁剪貼簿，無需安裝任何應用。",
-        "ja": "スマホのカメラで読み取ると Web クリップボードが開きます（アプリ不要）。",
-        "ko": "휴대폰 카메라로 스캔하면 웹 클립보드가 열립니다(앱 불필요).",
-        "fr": "Scannez avec l'appareil photo du téléphone pour ouvrir le presse-papiers web (aucune app requise).",
     },
     "settings.ctrl": {
         "en": "Ctrl", "zh-Hans": "Ctrl", "zh-Hant": "Ctrl", "ja": "Ctrl", "ko": "Ctrl", "fr": "Ctrl",
@@ -351,6 +235,10 @@ def build_table(lang: str) -> dict:
     table = parse_strings(os.path.join(STRINGS_DIR, f"{lang}.lproj", "Localizable.strings"))
     renamed = {}
     for k, v in table.items():
+        if k.startswith(("settings.lan_sync", "settings.icloud_sync", "settings.universal_clipboard")) or k in {
+            "clipboard.source.lan", "sync.received_from",
+        }:
+            continue
         nk = RENAMES.get(k, k)
         if nk is None:
             continue

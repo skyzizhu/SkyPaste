@@ -28,9 +28,6 @@ public partial class FilePreviewWindow : Window
         InitializeComponent();
         _app = app;
         _item = item;
-        Title = L10n.T("preview.file_system_title");
-        PreviewTitle.Text = L10n.T("preview.file_system_title");
-        PreviewSource.Content = SourceIcon.CreatePreviewLabel(item);
         Width = 880;
         Height = 660;
         MinWidth = 700;
@@ -39,24 +36,9 @@ public partial class FilePreviewWindow : Window
         ShowInTaskbar = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
 
-        CopyLabel.Text = L10n.T("menu.copy");
-        ShareLabel.Text = L10n.T("menu.share");
-        SaveAsLabel.Text = L10n.T("menu.save_as");
-        CopyPathLabel.Text = L10n.T("menu.copy_path");
-        RevealLabel.Text = L10n.T("menu.reveal_in_explorer");
-        OpenLabel.Text = item.OpenActionTitle;
-        FavoriteLabel.Text = item.IsFavorite ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
-        LoadingDetails.Text = L10n.T("preview.file_system_loading");
-
-        if (item.IsSingleImageFile)
-        {
-            ToggleImageMode.Visibility = Visibility.Visible;
-            ToggleImageModeLabel.Text = L10n.T("preview.file_system_show_image");
-        }
-        else
-        {
-            ToggleImageMode.Visibility = Visibility.Collapsed;
-        }
+        ToggleImageMode.Visibility = item.IsSingleImageFile ? Visibility.Visible : Visibility.Collapsed;
+        ApplyLocalization();
+        L10n.LanguageChanged += ApplyLocalization;
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
         PreviewKeyDown += (_, e) =>
@@ -76,7 +58,30 @@ public partial class FilePreviewWindow : Window
             _detailsCancellation.Cancel();
             _detailsCancellation.Dispose();
             _app.Theme.ThemeChanged -= BuildDetails;
+            L10n.LanguageChanged -= ApplyLocalization;
         };
+    }
+
+    private void ApplyLocalization()
+    {
+        Title = L10n.T("preview.file_system_title");
+        PreviewTitle.Text = Title;
+        PreviewSource.Content = SourceIcon.CreatePreviewLabel(_item);
+        CopyLabel.Text = L10n.T("menu.copy");
+        ShareLabel.Text = L10n.T("menu.share");
+        SaveAsLabel.Text = L10n.T("menu.save_as");
+        CopyPathLabel.Text = L10n.T("menu.copy_path");
+        RevealLabel.Text = L10n.T("menu.reveal_in_explorer");
+        OpenLabel.Text = _item.OpenActionTitle;
+        UpdateFavoriteLabel();
+        LoadingDetails.Text = L10n.T("preview.file_system_loading");
+        ToggleImageModeLabel.Text = L10n.T(ImageModeHost.Visibility == Visibility.Visible
+            ? "preview.file_system_show_info" : "preview.file_system_show_image");
+        if (ImageModeHost.Content is TextBlock unavailable)
+        {
+            unavailable.Text = L10n.T("preview.unavailable");
+        }
+        BuildDetails();
     }
 
     private async Task LoadDetailsAsync()
@@ -138,7 +143,7 @@ public partial class FilePreviewWindow : Window
             ? FilePreviewSnapshot.FormatSize(size.Sum()) : L10n.T("preview.file_system_unavailable")));
         if (single?.Modified is DateTime modified)
         {
-            rows.Add((L10n.T("preview.file_system_label_modified"), modified.ToString("g")));
+            rows.Add((L10n.T("preview.file_system_label_modified"), modified.ToString("g", L10n.Culture)));
         }
         rows.Add((L10n.T("preview.file_system_label_path"), single?.Path ?? L10n.T("preview.file_system_multiple_locations")));
         if (snapshot.Selection.Count > 1)
@@ -267,7 +272,7 @@ public partial class FilePreviewWindow : Window
         {
             ImageModeHost.Visibility = Visibility.Collapsed;
             InfoScroll.Visibility = Visibility.Visible;
-            FavoriteLabel.Text = _item.IsFavorite ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
+            UpdateFavoriteLabel();
             ToggleImageModeLabel.Text = L10n.T("preview.file_system_show_image");
         }
     }
@@ -321,13 +326,14 @@ public partial class FilePreviewWindow : Window
 
     private void ShowImageUnavailable()
     {
-        ImageModeHost.Content = new TextBlock
+        var message = new TextBlock
         {
             Text = L10n.T("preview.unavailable"),
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Foreground = (Brush)FindResource("Text.Secondary"),
         };
+        message.SetResourceReference(TextBlock.ForegroundProperty, "Text.Secondary");
+        ImageModeHost.Content = message;
     }
 
     // ---- actions -------------------------------------------------------------------------

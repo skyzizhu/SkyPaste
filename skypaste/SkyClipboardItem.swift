@@ -41,6 +41,7 @@ enum ClipboardSource: Int, Equatable {
     case universalClipboard = 1
     case cloudKit = 2
     case lanDevice = 3
+    case desktopDevice = 4
 
     var isUniversalClipboard: Bool {
         self == .universalClipboard
@@ -60,6 +61,8 @@ enum ClipboardSource: Int, Equatable {
             return "icloud"
         case .lanDevice:
             return "wifi"
+        case .desktopDevice:
+            return "desktopcomputer"
         }
     }
 
@@ -73,6 +76,8 @@ enum ClipboardSource: Int, Equatable {
             return L10n.tr("clipboard.source.icloud")
         case .lanDevice:
             return L10n.tr("clipboard.source.lan")
+        case .desktopDevice:
+            return L10n.tr("clipboard.source.desktop")
         }
     }
 
@@ -86,6 +91,8 @@ enum ClipboardSource: Int, Equatable {
             return ["icloud", "cloud", "sync", "云", "云同步", "icloud sync"]
         case .lanDevice:
             return ["lan", "device", "手机", "设备", "局域网", "同步"]
+        case .desktopDevice:
+            return ["desktop", "lan", "device", "电脑", "局域网", "同步"]
         }
     }
 }
@@ -140,12 +147,13 @@ struct ClipboardItem: Identifiable, Equatable {
         self.fingerprint = fingerprint
         self.classification = derivedClassification
         self.source = source
-        self.sourceApp = source == .local ? sourceApp : nil
+        let retainedSourceApp = source == .local || source == .desktopDevice ? sourceApp : nil
+        self.sourceApp = retainedSourceApp
         self.searchIndex = Self.makeSearchIndex(
             for: content,
             classification: derivedClassification,
             source: source,
-            sourceApp: source == .local ? sourceApp : nil
+            sourceApp: retainedSourceApp
         )
         self.isFavorite = isFavorite
         self.isSnippet = isSnippet

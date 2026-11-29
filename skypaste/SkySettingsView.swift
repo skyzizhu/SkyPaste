@@ -1,10 +1,12 @@
 import SwiftUI
 
+@MainActor
 struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var settings: AppSettings
     @ObservedObject var cloudSync: CloudClipboardSyncManager
     @ObservedObject var store: ClipboardStore
+    @ObservedObject private var desktopSync = DesktopClipboardSync.shared
 
     init(settings: AppSettings, store: ClipboardStore? = nil, cloudSync: CloudClipboardSyncManager? = nil) {
         _settings = ObservedObject(wrappedValue: settings)
@@ -180,25 +182,6 @@ struct SettingsView: View {
         }
     }
 
-    @State private var qrTick = 0
-    @State private var qrGeneratedAt = Date()
-
-    private var lanSyncEnabled: Bool {
-        UserDefaults.standard.bool(forKey: "settings.lanSyncEnabled")
-    }
-
-    private var lanSyncBinding: Binding<Bool> {
-        Binding(
-            get: { lanSyncEnabled },
-            set: { newValue in
-                UserDefaults.standard.set(newValue, forKey: "settings.lanSyncEnabled")
-                if newValue {
-                    UserDefaults.standard.set(true, forKey: "settings.lanSyncHintShown")
-                }
-                NotificationCenter.default.post(name: .iCloudSyncSettingsChanged, object: nil)
-            })
-    }
-
     private var syncSection: some View {
         SettingsSection(title: L10n.tr("settings.sync")) {
             SettingsRow(title: L10n.tr("settings.universal_clipboard")) {
@@ -246,57 +229,35 @@ struct SettingsView: View {
             Divider()
                 .padding(.vertical, 1)
 
-            SettingsRow(title: L10n.tr("settings.lan_sync")) {
-                Toggle("", isOn: lanSyncBinding)
+            SettingsRow(title: L10n.tr("settings.desktop_sync")) {
+                Toggle("", isOn: Binding(get: { desktopSync.enabled }, set: desktopSync.setEnabled))
                     .labelsHidden()
                     .toggleStyle(.switch)
+                    .accessibilityLabel(L10n.tr("settings.desktop_sync"))
             }
+            hint(L10n.tr("settings.desktop_sync_hint"))
 
-            if lanSyncEnabled {
-                VStack(alignment: .leading, spacing: 10) {
-                    Divider()
-                        .padding(.vertical, 1)
-
-                    SettingsRow(title: L10n.tr("settings.lan_sync_token")) {
-                        Text(LanClipboardSync.token)
-                            .font(.system(size: 12, design: .monospaced))
-                            .textSelection(.enabled)
-                            .help(L10n.tr("settings.lan_sync_token_hint"))
-                    }
-
-                    hint(L10n.tr("settings.lan_sync_hint2"))
-
-                    if let url = LanClipboardSync.pairingURL,
-                       let qr = LanClipboardSync.qrImage(for: url.absoluteString) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Image(nsImage: qr)
-                                .interpolation(.none)
-                                .resizable()
-                                .frame(width: 132, height: 132)
-                                .accessibilityLabel(L10n.tr("settings.lan_sync_qr"))
-                            Text(L10n.tr("settings.lan_sync_qr_hint"))
-                                .font(.caption2)
+            if desktopSync.enabled {
+                if let identifier = desktopSync.localIdentifier, desktopSync.running {
+                    hint(L10n.format("settings.desktop_sync_this_device", identifier))
+                }
+                if !desktopSync.running || desktopSync.devices.isEmpty {
+                    hint(L10n.tr(desktopSync.running ? "settings.desktop_sync_searching" : "settings.desktop_sync_unavailable"))
+                }
+                ForEach(desktopSync.devices) { device in
+                    SettingsRow(title: device.name) {
+                        HStack(spacing: 10) {
+                            Text(device.identifier + " · " + L10n.tr(device.isOnline
+                                ? "settings.desktop_sync_nearby" : "settings.desktop_sync_offline"))
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                            Text("IP: \(LanClipboardSync.localIPv4 ?? "-") · \(L10n.format("settings.lan_sync_qr_generated", qrGeneratedAt.formatted(date: .omitted, time: .shortened)))")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                            Text(url.absoluteString)
-                                .font(.caption2)
-                                .fontDesign(.monospaced)
-                                .foregroundStyle(.secondary)
-                                .textSelection(.enabled)
-                        }
-                        .padding(.top, 4)
-                        .id(qrTick)
-                        .onReceive(NotificationCenter.default.publisher(for: LanClipboardSync.ipChangedNotification)) { _ in
-                            qrGeneratedAt = Date()
-                            qrTick += 1
+                            Button(L10n.tr(device.isTrusted ? "settings.desktop_sync_forget" : "settings.desktop_sync_trust")) {
+                                desktopSync.setTrusted(device.id, !device.isTrusted)
+                            }
+                            .disabled(!device.isOnline && !device.isTrusted)
                         }
                     }
                 }
-                .padding(.leading, 18)
             }
 
             Divider()

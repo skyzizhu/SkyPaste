@@ -3,26 +3,31 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="SkyPaste"
-        Icon="pack://application:,,,/SkyPaste;component/Assets/icon.png"
+        Icon="{StaticResource SkyPasteIcon}"
         Background="Transparent"
         WindowStyle="SingleBorderWindow">
     <Window.Resources>
         <Style x:Key="TrayCaptionButton" TargetType="Button">
-            <Setter Property="Width" Value="46" />
-            <Setter Property="Height" Value="30" />
             <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Highlight" Background="Transparent">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Border x:Name="Highlight" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="1" SnapsToDevicePixels="True">
+                            <Grid>
+                                <Border x:Name="InteractionFill" Background="{TemplateBinding Foreground}" Opacity="0" />
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="False" />
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Highlight" Property="Background" Value="{DynamicResource IconBlock.Background}" />
+                                <Setter TargetName="InteractionFill" Property="Opacity" Value="0.12" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Highlight" Property="Background" Value="{DynamicResource Row.Selected.Background}" />
+                                <Setter TargetName="InteractionFill" Property="Opacity" Value="0.22" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Highlight" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -39,19 +44,26 @@
             <RowDefinition Height="40" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <Grid x:Name="CaptionBar" Height="30" Margin="12,0,52,0" VerticalAlignment="Top">
+        <Grid x:Name="CaptionBar" Height="30" Margin="12,0,38,0" VerticalAlignment="Top" UseLayoutRounding="True">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Image Width="16" Height="16" Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" />
-                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                <TextBlock x:Name="CaptionTitle" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                            Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"
                            Foreground="{DynamicResource Text.Primary}" />
             </StackPanel>
-            <ContentControl x:Name="CaptionActions" Grid.Column="1" VerticalAlignment="Center"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True" />
+            <UniformGrid x:Name="CaptionActions" Grid.Column="1" Rows="1" Columns="2" Width="70"
+                         shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button x:Name="CaptionSearch" Style="{StaticResource TrayCaptionButton}" Click="OnCaptionSearchClick">
+                    <TextBlock Text="&#xE71E;" FontFamily="{DynamicResource GlyphFont}" FontSize="15" />
+                </Button>
+                <Button x:Name="CaptionStatistics" Style="{StaticResource TrayCaptionButton}" Click="OnCaptionStatisticsClick">
+                    <TextBlock Text="&#xE9D2;" FontFamily="{DynamicResource GlyphFont}" FontSize="15" />
+                </Button>
+            </UniformGrid>
         </Grid>
         <Border Grid.Row="1" Background="{DynamicResource Window.Background}">
             <ContentControl x:Name="PanelHost" />

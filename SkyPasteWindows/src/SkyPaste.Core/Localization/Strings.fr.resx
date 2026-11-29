@@ -29,8 +29,8 @@
   <data name="settings.appearance_hint" xml:space="preserve"><value>Suit le système par défaut, avec la possibilité de forcer le mode clair ou sombre.</value></data>
   <data name="settings.hotkey" xml:space="preserve"><value>Raccourci</value></data>
   <data name="settings.language" xml:space="preserve"><value>Langue</value></data>
-  <data name="settings.language_hint" xml:space="preserve"><value>Choisissez Système pour suivre macOS, ou définissez une langue propre à l'app.</value></data>
-  <data name="settings.key" xml:space="preserve"><value>Touche</value></data>
+  <data name="settings.language_hint" xml:space="preserve"><value>Choisissez Système pour utiliser la langue d’affichage de Windows, ou définissez une langue pour SkyPaste.</value></data>
+  <data name="settings.key" xml:space="preserve"><value>Touche du panneau principal</value></data>
   <data name="settings.ctrl" xml:space="preserve"><value>Ctrl</value></data>
   <data name="settings.shift" xml:space="preserve"><value>Shift</value></data>
   <data name="settings.alt" xml:space="preserve"><value>Alt</value></data>
@@ -45,29 +45,18 @@
   <data name="settings.launch_at_login_hint" xml:space="preserve"><value>Se lance automatiquement à l'ouverture de session Windows.</value></data>
   <data name="settings.clipboard" xml:space="preserve"><value>Presse-papiers</value></data>
   <data name="settings.sync" xml:space="preserve"><value>Synchronisation et confidentialité</value></data>
-  <data name="settings.lan_sync" xml:space="preserve"><value>Synchronisation LAN (Windows et téléphones)</value></data>
-  <data name="settings.lan_sync_hint" xml:space="preserve"><value>Expose un petit service local pour que votre téléphone ou d'autres PC puissent envoyer du contenu vers SkyPaste.</value></data>
-  <data name="settings.lan_sync_upload" xml:space="preserve"><value>Envoyer le texte local</value></data>
-  <data name="settings.lan_sync_receive" xml:space="preserve"><value>Recevoir le contenu iCloud</value></data>
-  <data name="settings.lan_sync_hint2" xml:space="preserve"><value>Synchronise le texte du presse-papiers entre ce Mac et les PC Windows du même réseau.</value></data>
-  <data name="settings.lan_sync_rules_hint" xml:space="preserve"><value>Contrôlez l'envoi du texte copié sur ce PC, la réception depuis des appareils, ou les deux.</value></data>
-  <data name="settings.lan_sync_status_disabled" xml:space="preserve"><value>La synchronisation LAN est désactivée.</value></data>
-  <data name="settings.lan_sync_status_unavailable" xml:space="preserve"><value>Impossible de démarrer la synchronisation LAN. Vérifiez le port.</value></data>
-  <data name="settings.lan_sync_status_syncing" xml:space="preserve"><value>Synchronisation via le LAN…</value></data>
-  <data name="settings.lan_sync_status_synced" xml:space="preserve"><value>La synchronisation LAN est activée.</value></data>
-  <data name="settings.lan_sync_status_error" xml:space="preserve"><value>Echec de la synchronisation : %@</value></data>
   <data name="settings.auto_paste" xml:space="preserve"><value>Copie automatique à la sélection</value></data>
   <data name="settings.auto_paste_hint" xml:space="preserve"><value>Cliquez sur un élément pour le copier. Dans le panneau principal, Entrée colle dans la fenêtre précédente.</value></data>
   <data name="hotkey.requires_modifier" xml:space="preserve"><value>Ajoutez au moins une touche de modification au raccourci.</value></data>
   <data name="settings.privacy_filter" xml:space="preserve"><value>Filtrage du contenu sensible</value></data>
   <data name="settings.privacy_filter_hint" xml:space="preserve"><value>Lorsque cette option est activée, SkyPaste essaie d’ignorer les mots de passe, codes de vérification, numéros de carte bancaire et textes sensibles de type clé / jeton.</value></data>
   <data name="settings.ignore_apps" xml:space="preserve"><value>Applications ignorées</value></data>
-  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>Saisissez des noms d’application ou des bundle ID, séparés par des virgules ou des retours à la ligne.</value></data>
-  <data name="settings.ignore_apps_example" xml:space="preserve"><value>Exemple : Finder, Terminal, com.1password.1password.</value></data>
+  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>Saisissez les noms des applications ou des exécutables, séparés par des virgules ou des sauts de ligne.</value></data>
+  <data name="settings.ignore_apps_example" xml:space="preserve"><value>Exemples : notepad.exe, explorer.exe, 1password.exe.</value></data>
   <data name="settings.ignore_apps_suggestions" xml:space="preserve"><value>Récent</value></data>
   <data name="settings.rate_app" xml:space="preserve"><value>Noter SkyPaste</value></data>
-  <data name="settings.rate_app_subtitle" xml:space="preserve"><value>Si vous aimez SkyPaste, n’hésitez pas à le noter et à laisser un avis sur l’App Store.</value></data>
-  <data name="settings.rate_app_action" xml:space="preserve"><value>Noter sur l’App Store</value></data>
+  <data name="settings.website_subtitle" xml:space="preserve"><value>En savoir plus sur le site officiel de SkyPaste.</value></data>
+  <data name="settings.website_action" xml:space="preserve"><value>Visiter le site officiel</value></data>
   <data name="app.title" xml:space="preserve"><value>SkyPaste</value></data>
   <data name="app.debug_title" xml:space="preserve"><value>Débogage SkyPaste</value></data>
   <data name="app.menu_title" xml:space="preserve"><value>SkyPaste</value></data>
@@ -143,7 +132,7 @@
   <data name="debug.none" xml:space="preserve"><value>aucun</value></data>
   <data name="debug.text" xml:space="preserve"><value>texte</value></data>
   <data name="debug.image" xml:space="preserve"><value>image</value></data>
-  <data name="debug.file_urls" xml:space="preserve"><value>fileURLs</value></data>
+  <data name="debug.file_urls" xml:space="preserve"><value>Fichiers</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>nom : %@ • </value></data>
   <data name="debug.title" xml:space="preserve"><value>Débogage du presse-papiers</value></data>
   <data name="debug.refresh" xml:space="preserve"><value>Actualiser</value></data>
@@ -261,22 +250,11 @@
   <data name="stats.note" xml:space="preserve"><value>Supprimer l'historique n'efface pas les statistiques. Les doublons consécutifs peuvent fusionner et les images copiées comme fichiers comptent comme fichiers. Les anciennes entrées supprimées ne peuvent pas être récupérées.</value></data>
   <data name="stats.apps.title" xml:space="preserve"><value>Par application source</value></data>
   <data name="stats.apps.empty" xml:space="preserve"><value>Aucune donnée d'application source</value></data>
-  <data name="stats.apps.note" xml:space="preserve"><value>Seules les apps Mac identifiables sont incluses. Les pourcentages portent sur les copies attribuées à une app ; l'historique déjà supprimé est irrécupérable.</value></data>
-  <data name="settings.lan_sync_token" xml:space="preserve"><value>Jeton d'appairage</value></data>
-  <data name="settings.lan_sync_token_hint" xml:space="preserve"><value>Envoyez le presse-papiers depuis votre téléphone avec l'en-tête X-SkyPaste-Token. Voir le README pour les étapes.</value></data>
-  <data name="settings.lan_sync_qr" xml:space="preserve"><value>QR code du presse-papiers web</value></data>
-  <data name="settings.lan_sync_qr_hint" xml:space="preserve"><value>Scannez avec l'appareil photo du téléphone pour ouvrir le presse-papiers web (aucune app requise).</value></data>
-  <data name="settings.lan_sync_qr_generated" xml:space="preserve"><value>QR généré à %@</value></data>
-  <data name="settings.lan_sync_ip_changed_toast" xml:space="preserve"><value>L'IP LAN a changé vers %@ — re-scannez le QR d'appairage</value></data>
-  <data name="clipboard.source.lan" xml:space="preserve"><value>Synchronisation LAN</value></data>
-  <data name="settings.lan_sync_device_name" xml:space="preserve"><value>Nom de l'appareil</value></data>
-  <data name="settings.lan_sync_port" xml:space="preserve"><value>Port</value></data>
-  <data name="sync.received_from" xml:space="preserve"><value>Reçu de %@</value></data>
+  <data name="stats.apps.note" xml:space="preserve"><value>Seules les applications sources identifiées sont comptabilisées. Les pourcentages se rapportent aux copies dont la source est connue.</value></data>
   <data name="about.title" xml:space="preserve"><value>À propos de SkyPaste</value></data>
   <data name="about.subtitle" xml:space="preserve"><value>Licence MIT · Conçu pour Windows 10 et 11</value></data>
   <data name="about.open_license" xml:space="preserve"><value>Voir la licence</value></data>
   <data name="paste.foreground_failed" xml:space="preserve"><value>Copié. Impossible de revenir automatiquement à la fenêtre précédente — collez avec Ctrl+V.</value></data>
-  <data name="settings.lan_sync_firewall_hint" xml:space="preserve"><value>Si le pare-feu Windows demande l'autorisation, choisissez « Autoriser » — sinon votre téléphone ne pourra pas envoyer de contenu vers ce PC.</value></data>
   <data name="settings.panel_position" xml:space="preserve"><value>Position du panneau</value></data>
   <data name="settings.win" xml:space="preserve"><value>Win</value></data>
   <data name="panel_position.center" xml:space="preserve"><value>Centré à l'écran</value></data>
@@ -287,4 +265,32 @@
   <data name="menu.share_failed" xml:space="preserve"><value>Le partage est indisponible.</value></data>
   <data name="menu.translate_paste" xml:space="preserve"><value>Collez le texte copié dans Microsoft Translator.</value></data>
   <data name="settings.windows_clipboard" xml:space="preserve"><value>Paramètres du presse-papiers Windows</value></data>
+  <data name="menu.copy_and_close" xml:space="preserve"><value>Copier et fermer</value></data>
+  <data name="menu.delete_failed" xml:space="preserve"><value>Impossible de supprimer l’élément. Réessayez.</value></data>
+  <data name="menu.favorite_failed" xml:space="preserve"><value>Impossible de modifier les favoris. Réessayez.</value></data>
+  <data name="menu.copy_missing_file" xml:space="preserve"><value>Copie annulée. Ce chemin n’existe plus : %@</value></data>
+  <data name="stats.trend_values" xml:space="preserve"><value>Voir les valeurs de la courbe</value></data>
+  <data name="preview.annotation_color_red" xml:space="preserve"><value>Rouge</value></data>
+  <data name="preview.annotation_color_yellow" xml:space="preserve"><value>Jaune</value></data>
+  <data name="preview.annotation_color_blue" xml:space="preserve"><value>Bleu</value></data>
+  <data name="preview.annotation_color_black" xml:space="preserve"><value>Noir</value></data>
+  <data name="preview.annotation_color_green" xml:space="preserve"><value>Vert</value></data>
+  <data name="preview.zoom_out" xml:space="preserve"><value>Réduire le zoom</value></data>
+  <data name="preview.zoom_reset" xml:space="preserve"><value>Réinitialiser le zoom</value></data>
+  <data name="preview.zoom_in" xml:space="preserve"><value>Agrandir le zoom</value></data>
+  <data name="debug.error" xml:space="preserve"><value>Erreur : %@</value></data>
+  <data name="clipboard.source.phone_link" xml:space="preserve"><value>Presse-papiers du téléphone</value></data>
+  <data name="settings.capture_phone_clipboard" xml:space="preserve"><value>Enregistrer le presse-papiers du téléphone</value></data>
+  <data name="settings.capture_phone_clipboard_hint" xml:space="preserve"><value>Conserve dans SkyPaste le contenu reçu via Mobile connecté sur Windows.</value></data>
+  <data name="settings.windows_clipboard_hint" xml:space="preserve"><value>Gère l’historique du presse-papiers Windows (Win+V) et sa synchronisation système.</value></data>
+  <data name="settings.desktop_sync" xml:space="preserve"><value>Synchronisation entre ordinateurs</value></data>
+  <data name="settings.desktop_sync_hint" xml:space="preserve"><value>Sur le même réseau, activez la synchronisation sur les deux ordinateurs et vérifiez leurs identifiants avant de leur faire confiance.</value></data>
+  <data name="settings.desktop_sync_this_device" xml:space="preserve"><value>Cet ordinateur : %@</value></data>
+  <data name="settings.desktop_sync_searching" xml:space="preserve"><value>Recherche d’ordinateurs sur le réseau local…</value></data>
+  <data name="settings.desktop_sync_unavailable" xml:space="preserve"><value>Impossible de démarrer la synchronisation. Désactivez-la puis réactivez-la pour réessayer.</value></data>
+  <data name="settings.desktop_sync_nearby" xml:space="preserve"><value>À proximité</value></data>
+  <data name="settings.desktop_sync_offline" xml:space="preserve"><value>Hors ligne</value></data>
+  <data name="settings.desktop_sync_trust" xml:space="preserve"><value>Faire confiance</value></data>
+  <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Retirer la confiance</value></data>
+  <data name="clipboard.source.desktop" xml:space="preserve"><value>Presse-papiers de l’ordinateur</value></data>
 </root>

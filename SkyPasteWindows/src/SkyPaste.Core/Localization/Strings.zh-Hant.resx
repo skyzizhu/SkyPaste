@@ -29,8 +29,8 @@
   <data name="settings.appearance_hint" xml:space="preserve"><value>預設會跟隨系統，也可以固定使用淺色或深色模式。</value></data>
   <data name="settings.hotkey" xml:space="preserve"><value>快捷鍵</value></data>
   <data name="settings.language" xml:space="preserve"><value>語言</value></data>
-  <data name="settings.language_hint" xml:space="preserve"><value>選擇「跟隨系統」以使用 macOS 語言，或為應用程式指定固定語言。</value></data>
-  <data name="settings.key" xml:space="preserve"><value>按鍵</value></data>
+  <data name="settings.language_hint" xml:space="preserve"><value>選擇「跟隨系統」以使用 Windows 顯示語言，或為 SkyPaste 設定專用語言。</value></data>
+  <data name="settings.key" xml:space="preserve"><value>主面板按鍵</value></data>
   <data name="settings.ctrl" xml:space="preserve"><value>Ctrl</value></data>
   <data name="settings.shift" xml:space="preserve"><value>Shift</value></data>
   <data name="settings.alt" xml:space="preserve"><value>Alt</value></data>
@@ -45,29 +45,18 @@
   <data name="settings.launch_at_login_hint" xml:space="preserve"><value>登入 Windows 後自動啟動。</value></data>
   <data name="settings.clipboard" xml:space="preserve"><value>剪貼簿</value></data>
   <data name="settings.sync" xml:space="preserve"><value>同步與隱私</value></data>
-  <data name="settings.lan_sync" xml:space="preserve"><value>區域網路同步（Windows 與手機）</value></data>
-  <data name="settings.lan_sync_hint" xml:space="preserve"><value>在區域網路內開放小型同步服務，手機或其他電腦可將剪貼簿內容傳送到 SkyPaste。</value></data>
-  <data name="settings.lan_sync_upload" xml:space="preserve"><value>上傳本機文字</value></data>
-  <data name="settings.lan_sync_receive" xml:space="preserve"><value>接收 iCloud 內容</value></data>
-  <data name="settings.lan_sync_hint2" xml:space="preserve"><value>在同一區域網路內的這台 Mac 與 Windows 電腦之間同步剪貼簿文字。</value></data>
-  <data name="settings.lan_sync_rules_hint" xml:space="preserve"><value>控制 SkyPaste 是否上傳本機複製的文字、接收裝置內容，或兩者皆啟用。</value></data>
-  <data name="settings.lan_sync_status_disabled" xml:space="preserve"><value>區域網路同步未開啟。</value></data>
-  <data name="settings.lan_sync_status_unavailable" xml:space="preserve"><value>區域網路同步無法啟動，請檢查連接埠設定。</value></data>
-  <data name="settings.lan_sync_status_syncing" xml:space="preserve"><value>正在透過區域網路同步…</value></data>
-  <data name="settings.lan_sync_status_synced" xml:space="preserve"><value>區域網路同步已開啟。</value></data>
-  <data name="settings.lan_sync_status_error" xml:space="preserve"><value>同步失敗：%@</value></data>
   <data name="settings.auto_paste" xml:space="preserve"><value>選取後自動複製</value></data>
   <data name="settings.auto_paste_hint" xml:space="preserve"><value>啟用後，按一下清單項目即可複製。在主面板按 Enter 可貼到先前的視窗。</value></data>
   <data name="hotkey.requires_modifier" xml:space="preserve"><value>請為快捷鍵加入至少一個修飾鍵。</value></data>
   <data name="settings.privacy_filter" xml:space="preserve"><value>隱私內容過濾</value></data>
   <data name="settings.privacy_filter_hint" xml:space="preserve"><value>啟用後，SkyPaste 會盡量忽略密碼、驗證碼、銀行卡號以及密鑰 / Token 等敏感文字內容。</value></data>
   <data name="settings.ignore_apps" xml:space="preserve"><value>忽略應用程式</value></data>
-  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>輸入應用程式名稱或 bundle ID，使用逗號或換行分隔。</value></data>
-  <data name="settings.ignore_apps_example" xml:space="preserve"><value>例如：Finder、Terminal、com.1password.1password。</value></data>
+  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>輸入應用程式名稱或執行檔名稱，以逗號或換行分隔。</value></data>
+  <data name="settings.ignore_apps_example" xml:space="preserve"><value>例如：notepad.exe、explorer.exe、1password.exe。</value></data>
   <data name="settings.ignore_apps_suggestions" xml:space="preserve"><value>最近</value></data>
   <data name="settings.rate_app" xml:space="preserve"><value>評價應用程式</value></data>
-  <data name="settings.rate_app_subtitle" xml:space="preserve"><value>如果你喜歡 SkyPaste，歡迎在 App Store 中為它評分與評論。</value></data>
-  <data name="settings.rate_app_action" xml:space="preserve"><value>前往評分</value></data>
+  <data name="settings.website_subtitle" xml:space="preserve"><value>造訪 SkyPaste 官方網站，深入了解。</value></data>
+  <data name="settings.website_action" xml:space="preserve"><value>造訪官網</value></data>
   <data name="app.title" xml:space="preserve"><value>SkyPaste</value></data>
   <data name="app.debug_title" xml:space="preserve"><value>SkyPaste 偵錯</value></data>
   <data name="app.menu_title" xml:space="preserve"><value>SkyPaste</value></data>
@@ -143,7 +132,7 @@
   <data name="debug.none" xml:space="preserve"><value>無</value></data>
   <data name="debug.text" xml:space="preserve"><value>文字</value></data>
   <data name="debug.image" xml:space="preserve"><value>圖片</value></data>
-  <data name="debug.file_urls" xml:space="preserve"><value>檔案 URL</value></data>
+  <data name="debug.file_urls" xml:space="preserve"><value>檔案</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>名稱：%@ • </value></data>
   <data name="debug.title" xml:space="preserve"><value>剪貼簿偵錯</value></data>
   <data name="debug.refresh" xml:space="preserve"><value>重新整理</value></data>
@@ -261,22 +250,11 @@
   <data name="stats.note" xml:space="preserve"><value>刪除剪貼簿歷史不會清除已記錄的統計。連續重複內容可能合併；圖片檔案計入檔案。更早已刪除的記錄無法補算。</value></data>
   <data name="stats.apps.title" xml:space="preserve"><value>來源應用統計</value></data>
   <data name="stats.apps.empty" xml:space="preserve"><value>尚無來源應用資料</value></data>
-  <data name="stats.apps.note" xml:space="preserve"><value>僅統計可辨識的 Mac 應用；百分比以有來源應用的記錄為基數。之前已刪除的歷史無法補算。</value></data>
-  <data name="settings.lan_sync_token" xml:space="preserve"><value>配對權杖</value></data>
-  <data name="settings.lan_sync_token_hint" xml:space="preserve"><value>手機傳送剪貼簿時請攜帶 X-SkyPaste-Token 請求標頭。iOS 捷徑與 Android 設定步驟見 README。</value></data>
-  <data name="settings.lan_sync_qr" xml:space="preserve"><value>手機網頁剪貼簿二維碼</value></data>
-  <data name="settings.lan_sync_qr_hint" xml:space="preserve"><value>用手機相機掃碼開啟網頁剪貼簿，無需安裝任何應用。</value></data>
-  <data name="settings.lan_sync_qr_generated" xml:space="preserve"><value>二維碼生成於 %@</value></data>
-  <data name="settings.lan_sync_ip_changed_toast" xml:space="preserve"><value>區域網路 IP 已變更為 %@，請重新掃描配對 QR</value></data>
-  <data name="clipboard.source.lan" xml:space="preserve"><value>區域網路同步</value></data>
-  <data name="settings.lan_sync_device_name" xml:space="preserve"><value>裝置名稱</value></data>
-  <data name="settings.lan_sync_port" xml:space="preserve"><value>連接埠</value></data>
-  <data name="sync.received_from" xml:space="preserve"><value>已接收來自 %@ 的內容</value></data>
+  <data name="stats.apps.note" xml:space="preserve"><value>僅統計可辨識的來源應用程式。百分比以來源明確的複製記錄為基準。</value></data>
   <data name="about.title" xml:space="preserve"><value>關於 SkyPaste</value></data>
   <data name="about.subtitle" xml:space="preserve"><value>MIT 授權 · 為 Windows 10/11 打造</value></data>
   <data name="about.open_license" xml:space="preserve"><value>查看授權</value></data>
   <data name="paste.foreground_failed" xml:space="preserve"><value>已複製。無法自動切回之前的視窗，請手動按 Ctrl+V 貼上。</value></data>
-  <data name="settings.lan_sync_firewall_hint" xml:space="preserve"><value>如果 Windows 防火牆彈出權限詢問，請選擇「允許存取」，否則手機將無法傳送剪貼簿內容到這台電腦。</value></data>
   <data name="settings.panel_position" xml:space="preserve"><value>面板位置</value></data>
   <data name="settings.win" xml:space="preserve"><value>Win</value></data>
   <data name="panel_position.center" xml:space="preserve"><value>螢幕置中</value></data>
@@ -287,4 +265,32 @@
   <data name="menu.share_failed" xml:space="preserve"><value>無法開啟分享。</value></data>
   <data name="menu.translate_paste" xml:space="preserve"><value>請在 Microsoft Translator 中貼上已複製的文字。</value></data>
   <data name="settings.windows_clipboard" xml:space="preserve"><value>Windows 剪貼簿設定</value></data>
+  <data name="menu.copy_and_close" xml:space="preserve"><value>複製並關閉</value></data>
+  <data name="menu.delete_failed" xml:space="preserve"><value>刪除失敗，請重試。</value></data>
+  <data name="menu.favorite_failed" xml:space="preserve"><value>更新收藏失敗，請重試。</value></data>
+  <data name="menu.copy_missing_file" xml:space="preserve"><value>已取消複製，以下路徑已不存在：%@</value></data>
+  <data name="stats.trend_values" xml:space="preserve"><value>查看趨勢資料</value></data>
+  <data name="preview.annotation_color_red" xml:space="preserve"><value>紅色</value></data>
+  <data name="preview.annotation_color_yellow" xml:space="preserve"><value>黃色</value></data>
+  <data name="preview.annotation_color_blue" xml:space="preserve"><value>藍色</value></data>
+  <data name="preview.annotation_color_black" xml:space="preserve"><value>黑色</value></data>
+  <data name="preview.annotation_color_green" xml:space="preserve"><value>綠色</value></data>
+  <data name="preview.zoom_out" xml:space="preserve"><value>縮小</value></data>
+  <data name="preview.zoom_reset" xml:space="preserve"><value>重設縮放</value></data>
+  <data name="preview.zoom_in" xml:space="preserve"><value>放大</value></data>
+  <data name="debug.error" xml:space="preserve"><value>錯誤：%@</value></data>
+  <data name="clipboard.source.phone_link" xml:space="preserve"><value>手機剪貼簿</value></data>
+  <data name="settings.capture_phone_clipboard" xml:space="preserve"><value>記錄手機剪貼簿</value></data>
+  <data name="settings.capture_phone_clipboard_hint" xml:space="preserve"><value>將 Windows「手機連結」傳來的複製內容儲存至 SkyPaste 歷程記錄。</value></data>
+  <data name="settings.windows_clipboard_hint" xml:space="preserve"><value>管理 Windows 的 Win+V 剪貼簿歷程記錄與系統剪貼簿同步。</value></data>
+  <data name="settings.desktop_sync" xml:space="preserve"><value>電腦間同步</value></data>
+  <data name="settings.desktop_sync_hint" xml:space="preserve"><value>兩台電腦連線至同一區域網路後，在兩端開啟同步並信任對方。信任前可核對裝置識別碼。</value></data>
+  <data name="settings.desktop_sync_this_device" xml:space="preserve"><value>這台電腦：%@</value></data>
+  <data name="settings.desktop_sync_searching" xml:space="preserve"><value>正在尋找同一區域網路內的電腦…</value></data>
+  <data name="settings.desktop_sync_unavailable" xml:space="preserve"><value>目前無法啟動同步。關閉後重新開啟即可重試。</value></data>
+  <data name="settings.desktop_sync_nearby" xml:space="preserve"><value>附近</value></data>
+  <data name="settings.desktop_sync_offline" xml:space="preserve"><value>離線</value></data>
+  <data name="settings.desktop_sync_trust" xml:space="preserve"><value>信任</value></data>
+  <data name="settings.desktop_sync_forget" xml:space="preserve"><value>取消信任</value></data>
+  <data name="clipboard.source.desktop" xml:space="preserve"><value>電腦端內容</value></data>
 </root>

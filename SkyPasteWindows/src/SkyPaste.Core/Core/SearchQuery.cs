@@ -23,6 +23,7 @@ public enum SearchSourceScope
 {
     Local,
     Device,
+    Desktop,
 }
 
 /// <summary>
@@ -102,6 +103,10 @@ public sealed class SearchQuery
             {
                 Sources.Add(SearchSourceScope.Device);
             }
+            else if (token == "source:desktop")
+            {
+                Sources.Add(SearchSourceScope.Desktop);
+            }
             else
             {
                 terms.Add(token);
@@ -165,8 +170,9 @@ public sealed class SearchQuery
     private static bool MatchesSource(ClipboardItem item, SearchSourceScope scope) =>
         scope switch
         {
-            SearchSourceScope.Local => item.Source == ClipboardSource.Local,
-            SearchSourceScope.Device => item.Source.IsDeviceSynced(),
+            SearchSourceScope.Local => item.Source == ClipboardSource.Local && !item.IsDeviceContent,
+            SearchSourceScope.Device => item.IsDeviceContent,
+            SearchSourceScope.Desktop => item.Source == ClipboardSource.DesktopDevice,
             _ => false,
         };
 
@@ -184,7 +190,11 @@ public sealed class SearchQuery
 }
 
 /// <summary>Source-app dropdown option (mirrors ClipboardSourceAppOption).</summary>
-public sealed record ClipboardSourceAppOption(string ProcessId, string Name, string? ExecutablePath = null);
+public sealed record ClipboardSourceAppOption(string ProcessId, string Name, string? ExecutablePath = null)
+{
+    public bool IsPhoneClipboard => ClipboardSourceApp.IsPhoneClipboardProcess(ProcessId, ExecutablePath);
+    public string DisplayName => ClipboardSourceApp.DisplayNameFor(ProcessId, Name, ExecutablePath);
+}
 
 /// <summary>
 /// Selected source scope for filtering (mirrors ClipboardSourceSelection:
@@ -197,6 +207,7 @@ public sealed class ClipboardSourceSelection : IEquatable<ClipboardSourceSelecti
         AllApps,
         Device,
         App,
+        Desktop,
     }
 
     private ClipboardSourceSelection(SelectionKind kind, string? processId = null)
@@ -207,6 +218,7 @@ public sealed class ClipboardSourceSelection : IEquatable<ClipboardSourceSelecti
 
     public static ClipboardSourceSelection AllApps { get; } = new(SelectionKind.AllApps);
     public static ClipboardSourceSelection Device { get; } = new(SelectionKind.Device);
+    public static ClipboardSourceSelection Desktop { get; } = new(SelectionKind.Desktop);
 
     public SelectionKind Kind { get; }
     public string? ProcessId { get; }
@@ -215,6 +227,7 @@ public sealed class ClipboardSourceSelection : IEquatable<ClipboardSourceSelecti
     {
         SelectionKind.AllApps => "all-apps",
         SelectionKind.Device => "device",
+        SelectionKind.Desktop => "desktop",
         SelectionKind.App => "app:" + ProcessId,
         _ => "all-apps",
     };
@@ -223,8 +236,9 @@ public sealed class ClipboardSourceSelection : IEquatable<ClipboardSourceSelecti
         Kind switch
         {
             SelectionKind.AllApps => true,
-            SelectionKind.Device => item.Source.IsDeviceSynced(),
-            SelectionKind.App => item.SourceApp?.ProcessId == ProcessId,
+            SelectionKind.Device => item.IsDeviceContent,
+            SelectionKind.Desktop => item.Source == ClipboardSource.DesktopDevice,
+            SelectionKind.App => !item.IsDeviceContent && item.SourceApp?.ProcessId == ProcessId,
             _ => true,
         };
 

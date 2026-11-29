@@ -261,20 +261,15 @@
 "stats.apps.empty" = "尚無來源應用資料";
 "stats.apps.note" = "僅統計可辨識的 Mac 應用；百分比以有來源應用的記錄為基數。之前已刪除的歷史無法補算。";
 
-"settings.lan_sync" = "區域網路同步（Windows 與手機）";
-
-"settings.lan_sync_token" = "配對權杖";
-
-"settings.lan_sync_token_hint" = "Windows 端 SkyPaste 透過此權杖與這台 Mac 在區域網路內配對。";
-
-"settings.lan_sync_hint2" = "在同一區域網路內的這台 Mac 與 Windows 電腦之間同步剪貼簿文字。";
-
-"settings.lan_sync_qr" = "手機網頁剪貼簿二維碼";
-
-"settings.lan_sync_qr_hint" = "用手機相機掃碼開啟網頁剪貼簿，無需安裝任何應用。";
-
-"settings.lan_sync_qr_generated" = "二維碼生成於 %@";
-
-"settings.lan_sync_ip_changed_toast" = "區域網路 IP 已變更為 %@，請重新掃描配對 QR";
+"settings.desktop_sync" = "電腦間同步";
+"settings.desktop_sync_hint" = "兩台電腦連線至同一區域網路後，在兩端開啟同步並信任對方。信任前可核對裝置識別碼。";
+"settings.desktop_sync_this_device" = "這台電腦：%@";
+"settings.desktop_sync_searching" = "正在尋找同一區域網路內的電腦…";
+"settings.desktop_sync_unavailable" = "目前無法啟動同步。關閉後重新開啟即可重試。";
+"settings.desktop_sync_nearby" = "附近";
+"settings.desktop_sync_offline" = "離線";
+"settings.desktop_sync_trust" = "信任";
+"settings.desktop_sync_forget" = "取消信任";
+"clipboard.source.desktop" = "電腦端內容";
 
 "clipboard.source.lan" = "區域網路同步";

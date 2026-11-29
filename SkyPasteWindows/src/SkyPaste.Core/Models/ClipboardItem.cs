@@ -23,7 +23,7 @@ public sealed class ClipboardItem
         CreatedAt = createdAtUtc;
         Content = content;
         Fingerprint = fingerprint;
-        Source = source == ClipboardSource.Local ? source : ClipboardSource.LanDevice;
+        Source = source is ClipboardSource.Local or ClipboardSource.DesktopDevice ? source : ClipboardSource.LanDevice;
         // Only local items keep a source app; device-synced items carry the device name in SourceApp.Name.
         SourceApp = Source == ClipboardSource.Local ? sourceApp : null;
         DeviceName = Source == ClipboardSource.Local ? null : sourceApp?.Name;
@@ -40,6 +40,7 @@ public sealed class ClipboardItem
     public ClipboardSource Source { get; }
     public ClipboardSourceApp? SourceApp { get; }
     public string? DeviceName { get; }
+    public bool IsDeviceContent => Source.IsDeviceSynced() || SourceApp?.IsPhoneClipboard == true;
     public bool IsFavorite { get; set; }
     public bool IsSnippet { get; set; }
     public ClipboardClassification Classification { get; }

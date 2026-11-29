@@ -1,10 +1,13 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
+using SkyPaste.Core.Localization;
 using SkyPaste.Interop;
 using SkyPaste.Views.Controls;
 
@@ -21,8 +24,8 @@ public partial class TrayPopoverWindow : Window
     private const double DefaultHeight = 660;
     private const double MinimumWidth = 360;
     private const double MinimumHeight = 460;
+    private readonly App _app;
     private readonly ClipboardListPanel _panel;
-    private readonly Button[] _captionButtons;
     private readonly DispatcherTimer _dismissTimer = new(DispatcherPriority.Background)
     {
         Interval = TimeSpan.FromMilliseconds(120),
@@ -34,6 +37,7 @@ public partial class TrayPopoverWindow : Window
     public TrayPopoverWindow(App app)
     {
         InitializeComponent();
+        _app = app;
         Title = "SkyPaste";
         Width = DefaultWidth;
         Height = DefaultHeight;
@@ -46,20 +50,10 @@ public partial class TrayPopoverWindow : Window
 
         _panel = new ClipboardListPanel(app, popoverMode: true);
         PanelHost.Content = _panel;
-        var actions = _panel.DetachHeaderActions();
-        CaptionActions.Content = actions;
-        _captionButtons = actions.Children.OfType<Button>().ToArray();
-        var captionButtonStyle = (Style)FindResource("TrayCaptionButton");
-        foreach (var button in _captionButtons)
-        {
-            button.Style = captionButtonStyle;
-            button.Margin = new Thickness(0);
-            if (button.Content is TextBlock icon)
-            {
-                icon.FontSize = 15;
-            }
-        }
         _panel.CloseRequested += () => Close();
+        UpdateCaptionLabels();
+        L10n.LanguageChanged += UpdateCaptionLabels;
+        _app.Theme.ThemeChanged += UpdateCaptionTheme;
 
         Deactivated += (_, _) =>
         {
@@ -95,31 +89,79 @@ public partial class TrayPopoverWindow : Window
             Topmost = true;
         };
         ContentRendered += (_, _) => AlignCaptionActions();
+        SizeChanged += (_, _) => AlignCaptionActions();
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, AlignCaptionActions);
-        Closed += (_, _) => _panel.ReleaseSubscriptions();
+        Closed += (_, _) =>
+        {
+            L10n.LanguageChanged -= UpdateCaptionLabels;
+            _app.Theme.ThemeChanged -= UpdateCaptionTheme;
+            _panel.ReleaseSubscriptions();
+        };
     }
 
     private void AlignCaptionActions()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == IntPtr.Zero || !WindowEffectsService.TryGetCaptionButtonBounds(hwnd, out var caption)
-            || !NativeMethods.GetWindowRect(hwnd, out var window))
+        if (hwnd == IntPtr.Zero || !IsVisible || PresentationSource.FromVisual(PopoverLayout) is null
+            || !WindowEffectsService.TryGetCloseButtonBounds(hwnd, out var closeBounds))
         {
             return;
         }
 
-        var topLeft = PopoverLayout.PointFromScreen(new Point(window.Left + caption.Left, window.Top + caption.Top));
-        var bottomRight = PopoverLayout.PointFromScreen(new Point(window.Left + caption.Right, window.Top + caption.Bottom));
-        var width = bottomRight.X - topLeft.X;
-        var height = bottomRight.Y - topLeft.Y;
-        CaptionBar.Height = height;
+        var topLeft = PopoverLayout.PointFromScreen(new Point(closeBounds.Left, closeBounds.Top));
+        var bottomRight = PopoverLayout.PointFromScreen(new Point(closeBounds.Right, closeBounds.Bottom));
+        CaptionActions.Width = 2 * (bottomRight.X - topLeft.X);
+        CaptionBar.Height = bottomRight.Y - topLeft.Y;
         CaptionBar.Margin = new Thickness(CaptionBar.Margin.Left, topLeft.Y,
             PopoverLayout.ActualWidth - topLeft.X, 0);
-        foreach (var button in _captionButtons)
+    }
+
+    private void UpdateCaptionLabels()
+    {
+        SetCaptionLabel(CaptionSearch, "menu.search");
+        SetCaptionLabel(CaptionStatistics, "stats.title");
+    }
+
+    private void UpdateCaptionTheme()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
         {
-            button.Width = width;
-            button.Height = height;
+            return;
         }
+        var highContrast = SystemParameters.HighContrast;
+        var background = (SolidColorBrush)FindResource("TrayCaption.Background");
+        var foreground = (SolidColorBrush)FindResource("Text.Primary");
+        var applied = WindowEffectsService.TrySetCaptionColors(hwnd,
+            highContrast ? null : background.Color, highContrast ? null : foreground.Color);
+        var text = highContrast ? SystemColors.ActiveCaptionTextBrush
+            : applied ? foreground : SystemColors.WindowTextBrush;
+        CaptionTitle.Foreground = CaptionSearch.Foreground = CaptionStatistics.Foreground = text;
+    }
+
+    private static void SetCaptionLabel(Button button, string key)
+    {
+        var label = L10n.T(key);
+        button.ToolTip = new ToolTip { Content = label, FontFamily = SystemFonts.MessageFontFamily };
+        AutomationProperties.SetName(button, label);
+    }
+
+    private void OnCaptionSearchClick(object sender, RoutedEventArgs e)
+    {
+        if (!_panel.IsConfirmationOpen)
+        {
+            _panel.ToggleSearch();
+        }
+    }
+
+    private void OnCaptionStatisticsClick(object sender, RoutedEventArgs e)
+    {
+        if (_panel.IsConfirmationOpen)
+        {
+            return;
+        }
+        Close();
+        _app.Coordinator.ShowStatistics();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -136,6 +178,7 @@ public partial class TrayPopoverWindow : Window
         const int refreshFrame = 0x0020 | 0x0010 | 0x0004 | 0x0002 | 0x0001;
         NativeMethods.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, refreshFrame);
         WindowEffectsService.EnableRoundedCorners(this);
+        UpdateCaptionTheme();
         if (!NativeMethods.GetCursorPos(out var cursor))
         {
             return;

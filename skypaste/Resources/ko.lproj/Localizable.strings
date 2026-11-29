@@ -261,20 +261,15 @@
 "stats.apps.empty" = "앱별 데이터가 아직 없습니다";
 "stats.apps.note" = "식별 가능한 Mac 앱만 집계합니다. 비율은 앱을 식별할 수 있는 건수를 기준으로 하며 이전에 삭제된 기록은 복원할 수 없습니다.";
 
-"settings.lan_sync" = "LAN 동기화(Windows 및 휴대폰)";
-
-"settings.lan_sync_token" = "페어링 토큰";
-
-"settings.lan_sync_token_hint" = "Windows용 SkyPaste가 이 토큰으로 이 Mac과 LAN에서 페어링합니다.";
-
-"settings.lan_sync_hint2" = "같은 LAN의 이 Mac과 Windows PC 간에 클립보드 텍스트를 동기화합니다.";
-
-"settings.lan_sync_qr" = "웹 클립보드 QR 코드";
-
-"settings.lan_sync_qr_hint" = "휴대폰 카메라로 스캔하면 웹 클립보드가 열립니다(앱 불필요).";
-
-"settings.lan_sync_qr_generated" = "QR 코드 생성 시각: %@";
-
-"settings.lan_sync_ip_changed_toast" = "LAN IP가 %@(으)로 변경되었습니다. QR을 다시 스캔하세요";
+"settings.desktop_sync" = "컴퓨터 간 동기화";
+"settings.desktop_sync_hint" = "같은 네트워크에서 두 컴퓨터의 동기화를 켜고 서로 신뢰하세요. 신뢰하기 전에 기기 ID를 확인하세요.";
+"settings.desktop_sync_this_device" = "이 컴퓨터: %@";
+"settings.desktop_sync_searching" = "로컬 네트워크에서 컴퓨터를 찾는 중…";
+"settings.desktop_sync_unavailable" = "동기화를 시작할 수 없습니다. 껐다가 다시 켜서 재시도하세요.";
+"settings.desktop_sync_nearby" = "주변";
+"settings.desktop_sync_offline" = "오프라인";
+"settings.desktop_sync_trust" = "신뢰";
+"settings.desktop_sync_forget" = "신뢰 취소";
+"clipboard.source.desktop" = "컴퓨터 클립보드";
 
 "clipboard.source.lan" = "LAN 동기화";

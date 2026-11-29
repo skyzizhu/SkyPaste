@@ -4,5 +4,7 @@
 <dict>
     <key>NSSupportsAutomaticTermination</key>
     <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>SkyPaste finds trusted computers on your local network to exchange clipboard text.</string>
 </dict>
 </plist>

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using SkyPaste.Core.Models;
 
@@ -24,6 +25,12 @@ public sealed class AppSettingsService : INotifyPropertyChanged
         WriteIndented = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.Never,
     };
+
+    private static readonly string[] RemovedPairingKeys =
+    [
+        "LanSyncEnabled", "LanSyncUploadEnabled", "LanSyncReceiveEnabled", "LanSyncPort",
+        "LanSyncToken", "DeviceName", "LanSyncHintShown",
+    ];
 
     private readonly object _saveLock = new();
 
@@ -120,54 +127,11 @@ public sealed class AppSettingsService : INotifyPropertyChanged
         set => SetAndSave(ref _privacyFilteringEnabled, value, nameof(PrivacyFilteringEnabled));
     }
 
-    private bool _lanSyncEnabled;
-    public bool LanSyncEnabled
+    private bool _capturePhoneClipboard = true;
+    public bool CapturePhoneClipboard
     {
-        get => _lanSyncEnabled;
-        set => SetAndSave(ref _lanSyncEnabled, value, nameof(LanSyncEnabled), LanSyncSettingsChanged);
-    }
-
-    private bool _lanSyncUploadEnabled = true;
-    public bool LanSyncUploadEnabled
-    {
-        get => _lanSyncUploadEnabled;
-        set => SetAndSave(ref _lanSyncUploadEnabled, value, nameof(LanSyncUploadEnabled), LanSyncSettingsChanged);
-    }
-
-    private bool _lanSyncReceiveEnabled = true;
-    public bool LanSyncReceiveEnabled
-    {
-        get => _lanSyncReceiveEnabled;
-        set => SetAndSave(ref _lanSyncReceiveEnabled, value, nameof(LanSyncReceiveEnabled), LanSyncSettingsChanged);
-    }
-
-    private int _lanSyncPort = 26177;
-    public int LanSyncPort
-    {
-        get => _lanSyncPort;
-        set => SetAndSave(ref _lanSyncPort, Math.Clamp(value, 1024, 65535), nameof(LanSyncPort), LanSyncSettingsChanged);
-    }
-
-    private string _lanSyncToken = string.Empty;
-    public string LanSyncToken
-    {
-        get
-        {
-            if (string.IsNullOrEmpty(_lanSyncToken))
-            {
-                _lanSyncToken = Guid.NewGuid().ToString("N")[..12].ToUpperInvariant();
-                Save();
-            }
-            return _lanSyncToken;
-        }
-        set => SetAndSave(ref _lanSyncToken, value, nameof(LanSyncToken));
-    }
-
-    private string _deviceName = Environment.MachineName;
-    public string DeviceName
-    {
-        get => string.IsNullOrWhiteSpace(_deviceName) ? Environment.MachineName : _deviceName;
-        set => SetAndSave(ref _deviceName, string.IsNullOrWhiteSpace(value) ? Environment.MachineName : value.Trim(), nameof(DeviceName), LanSyncSettingsChanged);
+        get => _capturePhoneClipboard;
+        set => SetAndSave(ref _capturePhoneClipboard, value, nameof(CapturePhoneClipboard));
     }
 
     private string _languageCode = "system";
@@ -191,13 +155,6 @@ public sealed class AppSettingsService : INotifyPropertyChanged
     {
         get => _lastPanelLocation;
         set => SetAndSave(ref _lastPanelLocation, value, nameof(LastPanelLocation));
-    }
-
-    private bool _lanSyncHintShown;
-    public bool LanSyncHintShown
-    {
-        get => _lanSyncHintShown;
-        set => SetAndSave(ref _lanSyncHintShown, value, nameof(LanSyncHintShown));
     }
 
     private string _appearanceMode = "system";
@@ -301,7 +258,6 @@ public sealed class AppSettingsService : INotifyPropertyChanged
     public event Action? LanguageSettingsChanged;
     public event Action? AppearanceSettingsChanged;
     public event Action? FilterOrderSettingsChanged;
-    public event Action? LanSyncSettingsChanged;
     public event Action? HistoryLimitChanged;
 
     private bool Set<T>(ref T field, T value, string propertyName)
@@ -335,9 +291,12 @@ public sealed class AppSettingsService : INotifyPropertyChanged
             {
                 return;
             }
-            using var stream = File.OpenRead(FilePath);
-            var doc = JsonSerializer.Deserialize<SettingsDto>(stream, SerializerOptions);
-            if (doc is null)
+            JsonObject? settings;
+            using (var stream = File.OpenRead(FilePath))
+            {
+                settings = JsonNode.Parse(stream) as JsonObject;
+            }
+            if (settings is null || settings.Deserialize<SettingsDto>(SerializerOptions) is not { } doc)
             {
                 return;
             }
@@ -351,18 +310,23 @@ public sealed class AppSettingsService : INotifyPropertyChanged
             _launchAtLogin = doc.LaunchAtLogin;
             _autoPasteEnabled = doc.AutoPasteEnabled;
             _privacyFilteringEnabled = doc.PrivacyFilteringEnabled;
-            _lanSyncEnabled = doc.LanSyncEnabled;
-            _lanSyncUploadEnabled = doc.LanSyncUploadEnabled;
-            _lanSyncReceiveEnabled = doc.LanSyncReceiveEnabled;
-            _lanSyncPort = Math.Clamp(doc.LanSyncPort, 1024, 65535);
-            _lanSyncToken = doc.LanSyncToken ?? string.Empty;
-            _deviceName = string.IsNullOrWhiteSpace(doc.DeviceName) ? Environment.MachineName : doc.DeviceName;
+            _capturePhoneClipboard = doc.CapturePhoneClipboard;
             _languageCode = NormalizeLanguage(doc.LanguageCode);
             _appearanceMode = NormalizeAppearance(doc.AppearanceMode);
             _panelPosition = NormalizePanelPosition(doc.PanelPosition);
             _lastPanelLocation = doc.LastPanelLocation;
-            _lanSyncHintShown = doc.LanSyncHintShown;
             _filterOrder = (doc.FilterOrder ?? new List<string>()).ToList();
+
+            // Drop the retired pairing credentials without changing the rest of the file.
+            var removedPairingSettings = false;
+            foreach (var key in RemovedPairingKeys)
+            {
+                removedPairingSettings |= settings.Remove(key);
+            }
+            if (removedPairingSettings)
+            {
+                WriteSettings(settings);
+            }
         }
         catch (Exception)
         {
@@ -388,31 +352,30 @@ public sealed class AppSettingsService : INotifyPropertyChanged
                     LaunchAtLogin = _launchAtLogin,
                     AutoPasteEnabled = _autoPasteEnabled,
                     PrivacyFilteringEnabled = _privacyFilteringEnabled,
-                    LanSyncEnabled = _lanSyncEnabled,
-                    LanSyncUploadEnabled = _lanSyncUploadEnabled,
-                    LanSyncReceiveEnabled = _lanSyncReceiveEnabled,
-                    LanSyncPort = _lanSyncPort,
-                    LanSyncToken = _lanSyncToken,
-                    DeviceName = _deviceName,
+                    CapturePhoneClipboard = _capturePhoneClipboard,
                     LanguageCode = _languageCode,
                     AppearanceMode = _appearanceMode,
                     PanelPosition = _panelPosition,
                     LastPanelLocation = _lastPanelLocation,
-                    LanSyncHintShown = _lanSyncHintShown,
                     FilterOrder = _filterOrder,
                 };
-                var temporaryPath = FilePath + ".tmp";
-                using (var stream = File.Create(temporaryPath))
-                {
-                    JsonSerializer.Serialize(stream, dto, SerializerOptions);
-                }
-                File.Move(temporaryPath, FilePath, overwrite: true);
+                WriteSettings(dto);
             }
             catch (IOException)
             {
                 // Best-effort persistence; transient IO errors are ignored.
             }
         }
+    }
+
+    private void WriteSettings<T>(T settings)
+    {
+        var temporaryPath = FilePath + ".tmp";
+        using (var stream = File.Create(temporaryPath))
+        {
+            JsonSerializer.Serialize(stream, settings, SerializerOptions);
+        }
+        File.Move(temporaryPath, FilePath, overwrite: true);
     }
 
     private sealed class SettingsDto
@@ -427,17 +390,11 @@ public sealed class AppSettingsService : INotifyPropertyChanged
         public bool LaunchAtLogin { get; set; } = true;
         public bool AutoPasteEnabled { get; set; }
         public bool PrivacyFilteringEnabled { get; set; }
-        public bool LanSyncEnabled { get; set; }
-        public bool LanSyncUploadEnabled { get; set; } = true;
-        public bool LanSyncReceiveEnabled { get; set; } = true;
-        public int LanSyncPort { get; set; } = 26177;
-        public string? LanSyncToken { get; set; }
-        public string? DeviceName { get; set; }
+        public bool CapturePhoneClipboard { get; set; } = true;
         public string LanguageCode { get; set; } = "system";
         public string AppearanceMode { get; set; } = "system";
         public string PanelPosition { get; set; } = "center";
         public PanelLocation? LastPanelLocation { get; set; }
-        public bool LanSyncHintShown { get; set; }
         public List<string>? FilterOrder { get; set; }
     }
 }

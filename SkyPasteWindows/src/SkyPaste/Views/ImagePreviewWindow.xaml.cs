@@ -19,6 +19,8 @@ public partial class ImagePreviewWindow : Window
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Content = new ImagePreviewWorkspace(app, item);
+        L10n.LanguageChanged += ApplyLocalization;
+        Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalization;
 
         SourceInitialized += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
         PreviewKeyDown += (_, e) =>
@@ -30,4 +32,6 @@ public partial class ImagePreviewWindow : Window
             }
         };
     }
+
+    private void ApplyLocalization() => Title = L10n.T("preview.title");
 }

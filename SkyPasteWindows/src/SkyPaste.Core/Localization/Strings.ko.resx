@@ -29,8 +29,8 @@
   <data name="settings.appearance_hint" xml:space="preserve"><value>기본값은 시스템 설정을 따르며, 필요하면 라이트 또는 다크 모드로 고정할 수 있습니다.</value></data>
   <data name="settings.hotkey" xml:space="preserve"><value>단축키</value></data>
   <data name="settings.language" xml:space="preserve"><value>언어</value></data>
-  <data name="settings.language_hint" xml:space="preserve"><value>시스템을 선택하면 macOS 언어를 따르고, 앱 전용 언어를 고를 수도 있습니다.</value></data>
-  <data name="settings.key" xml:space="preserve"><value>키</value></data>
+  <data name="settings.language_hint" xml:space="preserve"><value>시스템을 선택하면 Windows 표시 언어를 따릅니다. SkyPaste에서 사용할 언어를 따로 선택할 수도 있습니다.</value></data>
+  <data name="settings.key" xml:space="preserve"><value>메인 패널 키</value></data>
   <data name="settings.ctrl" xml:space="preserve"><value>Ctrl</value></data>
   <data name="settings.shift" xml:space="preserve"><value>Shift</value></data>
   <data name="settings.alt" xml:space="preserve"><value>Alt</value></data>
@@ -45,29 +45,18 @@
   <data name="settings.launch_at_login_hint" xml:space="preserve"><value>Windows에 로그인하면 자동으로 시작됩니다.</value></data>
   <data name="settings.clipboard" xml:space="preserve"><value>클립보드</value></data>
   <data name="settings.sync" xml:space="preserve"><value>동기화 및 개인정보</value></data>
-  <data name="settings.lan_sync" xml:space="preserve"><value>LAN 동기화(Windows 및 휴대폰)</value></data>
-  <data name="settings.lan_sync_hint" xml:space="preserve"><value>LAN에서 작은 동기화 서비스를 열어 휴대폰이나 다른 PC에서 클립보드 내용을 보낼 수 있습니다.</value></data>
-  <data name="settings.lan_sync_upload" xml:space="preserve"><value>이 Mac의 텍스트 업로드</value></data>
-  <data name="settings.lan_sync_receive" xml:space="preserve"><value>iCloud 내용 받기</value></data>
-  <data name="settings.lan_sync_hint2" xml:space="preserve"><value>같은 LAN의 이 Mac과 Windows PC 간에 클립보드 텍스트를 동기화합니다.</value></data>
-  <data name="settings.lan_sync_rules_hint" xml:space="preserve"><value>이 PC에서 복사한 텍스트 업로드, 기기에서 수신 또는 둘 다를 제어합니다.</value></data>
-  <data name="settings.lan_sync_status_disabled" xml:space="preserve"><value>LAN 동기화가 꺼져 있습니다.</value></data>
-  <data name="settings.lan_sync_status_unavailable" xml:space="preserve"><value>LAN 동기화를 시작할 수 없습니다. 포트 설정을 확인하세요.</value></data>
-  <data name="settings.lan_sync_status_syncing" xml:space="preserve"><value>LAN을 통해 동기화 중…</value></data>
-  <data name="settings.lan_sync_status_synced" xml:space="preserve"><value>LAN 동기화가 켜져 있습니다.</value></data>
-  <data name="settings.lan_sync_status_error" xml:space="preserve"><value>동기화 실패: %@</value></data>
   <data name="settings.auto_paste" xml:space="preserve"><value>선택 시 자동 복사</value></data>
   <data name="settings.auto_paste_hint" xml:space="preserve"><value>항목을 클릭하면 복사됩니다. 메인 패널에서 Enter를 누르면 이전 창에 붙여넣습니다.</value></data>
   <data name="hotkey.requires_modifier" xml:space="preserve"><value>단축키에 보조 키를 하나 이상 추가하세요.</value></data>
   <data name="settings.privacy_filter" xml:space="preserve"><value>민감 콘텐츠 필터링</value></data>
   <data name="settings.privacy_filter_hint" xml:space="preserve"><value>켜면 SkyPaste가 비밀번호, 인증 코드, 카드 번호, 키 / 토큰 형태의 민감한 텍스트를 가능한 한 무시합니다.</value></data>
   <data name="settings.ignore_apps" xml:space="preserve"><value>무시할 앱</value></data>
-  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>앱 이름이나 bundle ID를 쉼표 또는 줄바꿈으로 구분해 입력하세요.</value></data>
-  <data name="settings.ignore_apps_example" xml:space="preserve"><value>예: Finder, Terminal, com.1password.1password.</value></data>
+  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>앱 이름 또는 실행 파일 이름을 쉼표나 줄바꿈으로 구분해 입력하세요.</value></data>
+  <data name="settings.ignore_apps_example" xml:space="preserve"><value>예: notepad.exe, explorer.exe, 1password.exe.</value></data>
   <data name="settings.ignore_apps_suggestions" xml:space="preserve"><value>최근</value></data>
   <data name="settings.rate_app" xml:space="preserve"><value>SkyPaste 평가</value></data>
-  <data name="settings.rate_app_subtitle" xml:space="preserve"><value>SkyPaste가 마음에 드셨다면 App Store에서 평점과 리뷰를 남겨 주세요.</value></data>
-  <data name="settings.rate_app_action" xml:space="preserve"><value>App Store에서 평가</value></data>
+  <data name="settings.website_subtitle" xml:space="preserve"><value>SkyPaste 공식 웹사이트에서 자세히 알아보세요.</value></data>
+  <data name="settings.website_action" xml:space="preserve"><value>공식 웹사이트 방문</value></data>
   <data name="app.title" xml:space="preserve"><value>SkyPaste</value></data>
   <data name="app.debug_title" xml:space="preserve"><value>SkyPaste 디버그</value></data>
   <data name="app.menu_title" xml:space="preserve"><value>SkyPaste</value></data>
@@ -143,7 +132,7 @@
   <data name="debug.none" xml:space="preserve"><value>없음</value></data>
   <data name="debug.text" xml:space="preserve"><value>텍스트</value></data>
   <data name="debug.image" xml:space="preserve"><value>이미지</value></data>
-  <data name="debug.file_urls" xml:space="preserve"><value>파일 URL</value></data>
+  <data name="debug.file_urls" xml:space="preserve"><value>파일</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>이름: %@ • </value></data>
   <data name="debug.title" xml:space="preserve"><value>클립보드 디버그</value></data>
   <data name="debug.refresh" xml:space="preserve"><value>새로고침</value></data>
@@ -261,22 +250,11 @@
   <data name="stats.note" xml:space="preserve"><value>클립보드 기록을 삭제해도 저장된 통계는 지워지지 않습니다. 연속 중복은 합쳐질 수 있고 이미지 파일은 파일로 집계됩니다. 이전에 삭제된 기록은 복원할 수 없습니다.</value></data>
   <data name="stats.apps.title" xml:space="preserve"><value>복사한 앱별</value></data>
   <data name="stats.apps.empty" xml:space="preserve"><value>앱별 데이터가 아직 없습니다</value></data>
-  <data name="stats.apps.note" xml:space="preserve"><value>식별 가능한 Mac 앱만 집계합니다. 비율은 앱을 식별할 수 있는 건수를 기준으로 하며 이전에 삭제된 기록은 복원할 수 없습니다.</value></data>
-  <data name="settings.lan_sync_token" xml:space="preserve"><value>페어링 토큰</value></data>
-  <data name="settings.lan_sync_token_hint" xml:space="preserve"><value>휴대폰에서 보낼 때 X-SkyPaste-Token 헤더를 포함하세요. 자세한 단계는 README를 참고하세요.</value></data>
-  <data name="settings.lan_sync_qr" xml:space="preserve"><value>웹 클립보드 QR 코드</value></data>
-  <data name="settings.lan_sync_qr_hint" xml:space="preserve"><value>휴대폰 카메라로 스캔하면 웹 클립보드가 열립니다(앱 불필요).</value></data>
-  <data name="settings.lan_sync_qr_generated" xml:space="preserve"><value>QR 코드 생성 시각: %@</value></data>
-  <data name="settings.lan_sync_ip_changed_toast" xml:space="preserve"><value>LAN IP가 %@(으)로 변경되었습니다. QR을 다시 스캔하세요</value></data>
-  <data name="clipboard.source.lan" xml:space="preserve"><value>LAN 동기화</value></data>
-  <data name="settings.lan_sync_device_name" xml:space="preserve"><value>장치 이름</value></data>
-  <data name="settings.lan_sync_port" xml:space="preserve"><value>포트</value></data>
-  <data name="sync.received_from" xml:space="preserve"><value>%@(으)로부터 수신함</value></data>
+  <data name="stats.apps.note" xml:space="preserve"><value>출처를 확인할 수 있는 앱만 집계합니다. 비율은 출처가 확인된 복사 기록을 기준으로 합니다.</value></data>
   <data name="about.title" xml:space="preserve"><value>SkyPaste 정보</value></data>
   <data name="about.subtitle" xml:space="preserve"><value>MIT 라이선스 · Windows 10/11용</value></data>
   <data name="about.open_license" xml:space="preserve"><value>라이선스 보기</value></data>
   <data name="paste.foreground_failed" xml:space="preserve"><value>복사했습니다. 이전 창으로 자동 전환하지 못했습니다. Ctrl+V로 붙여넣으세요.</value></data>
-  <data name="settings.lan_sync_firewall_hint" xml:space="preserve"><value>Windows 방화벽 권한을 묻는 창이 뜨면 &quot;허용&quot;을 선택하세요. 허용하지 않으면 휴대폰에서 이 PC로 보낼 수 없습니다.</value></data>
   <data name="settings.panel_position" xml:space="preserve"><value>패널 위치</value></data>
   <data name="settings.win" xml:space="preserve"><value>Win</value></data>
   <data name="panel_position.center" xml:space="preserve"><value>화면 중앙</value></data>
@@ -287,4 +265,32 @@
   <data name="menu.share_failed" xml:space="preserve"><value>공유할 수 없습니다.</value></data>
   <data name="menu.translate_paste" xml:space="preserve"><value>Microsoft Translator에 복사한 텍스트를 붙여넣으세요.</value></data>
   <data name="settings.windows_clipboard" xml:space="preserve"><value>Windows 클립보드 설정</value></data>
+  <data name="menu.copy_and_close" xml:space="preserve"><value>복사하고 닫기</value></data>
+  <data name="menu.delete_failed" xml:space="preserve"><value>삭제하지 못했습니다. 다시 시도하세요.</value></data>
+  <data name="menu.favorite_failed" xml:space="preserve"><value>즐겨찾기를 변경하지 못했습니다. 다시 시도하세요.</value></data>
+  <data name="menu.copy_missing_file" xml:space="preserve"><value>복사를 취소했습니다. 경로가 더 이상 존재하지 않습니다: %@</value></data>
+  <data name="stats.trend_values" xml:space="preserve"><value>추이 데이터 보기</value></data>
+  <data name="preview.annotation_color_red" xml:space="preserve"><value>빨강</value></data>
+  <data name="preview.annotation_color_yellow" xml:space="preserve"><value>노랑</value></data>
+  <data name="preview.annotation_color_blue" xml:space="preserve"><value>파랑</value></data>
+  <data name="preview.annotation_color_black" xml:space="preserve"><value>검정</value></data>
+  <data name="preview.annotation_color_green" xml:space="preserve"><value>초록</value></data>
+  <data name="preview.zoom_out" xml:space="preserve"><value>축소</value></data>
+  <data name="preview.zoom_reset" xml:space="preserve"><value>확대/축소 초기화</value></data>
+  <data name="preview.zoom_in" xml:space="preserve"><value>확대</value></data>
+  <data name="debug.error" xml:space="preserve"><value>오류: %@</value></data>
+  <data name="clipboard.source.phone_link" xml:space="preserve"><value>휴대폰 클립보드</value></data>
+  <data name="settings.capture_phone_clipboard" xml:space="preserve"><value>휴대폰 클립보드 기록</value></data>
+  <data name="settings.capture_phone_clipboard_hint" xml:space="preserve"><value>Windows 휴대폰과 연결을 통해 받은 복사 내용을 SkyPaste 기록에 저장합니다.</value></data>
+  <data name="settings.windows_clipboard_hint" xml:space="preserve"><value>Windows 클립보드 기록(Win+V)과 시스템 클립보드 동기화를 관리합니다.</value></data>
+  <data name="settings.desktop_sync" xml:space="preserve"><value>컴퓨터 간 동기화</value></data>
+  <data name="settings.desktop_sync_hint" xml:space="preserve"><value>같은 네트워크에서 두 컴퓨터의 동기화를 켜고 서로 신뢰하세요. 신뢰하기 전에 기기 ID를 확인하세요.</value></data>
+  <data name="settings.desktop_sync_this_device" xml:space="preserve"><value>이 컴퓨터: %@</value></data>
+  <data name="settings.desktop_sync_searching" xml:space="preserve"><value>로컬 네트워크에서 컴퓨터를 찾는 중…</value></data>
+  <data name="settings.desktop_sync_unavailable" xml:space="preserve"><value>동기화를 시작할 수 없습니다. 껐다가 다시 켜서 재시도하세요.</value></data>
+  <data name="settings.desktop_sync_nearby" xml:space="preserve"><value>주변</value></data>
+  <data name="settings.desktop_sync_offline" xml:space="preserve"><value>오프라인</value></data>
+  <data name="settings.desktop_sync_trust" xml:space="preserve"><value>신뢰</value></data>
+  <data name="settings.desktop_sync_forget" xml:space="preserve"><value>신뢰 취소</value></data>
+  <data name="clipboard.source.desktop" xml:space="preserve"><value>컴퓨터 클립보드</value></data>
 </root>

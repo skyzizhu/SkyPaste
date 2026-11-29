@@ -2,7 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         Title="SkyPaste"
-        Icon="pack://application:,,,/SkyPaste;component/Assets/icon.png"
+        Icon="{StaticResource SkyPasteIcon}"
         Background="{DynamicResource Window.Background}">
     <Grid>
         <ContentControl x:Name="PanelHost" />

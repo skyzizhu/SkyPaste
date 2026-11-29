@@ -1,3 +1,4 @@
+using System.Text.Json;
 using SkyPaste.Core.Services;
 using Xunit;
 
@@ -33,9 +34,7 @@ public class AppSettingsServiceTests : IDisposable
         Assert.True(settings.LaunchAtLogin);
         Assert.False(settings.AutoPasteEnabled);
         Assert.False(settings.PrivacyFilteringEnabled);
-        Assert.False(settings.LanSyncEnabled);
-        Assert.True(settings.LanSyncUploadEnabled);
-        Assert.True(settings.LanSyncReceiveEnabled);
+        Assert.True(settings.CapturePhoneClipboard);
         Assert.Equal("system", settings.LanguageCode);
         Assert.Equal("system", settings.AppearanceMode);
         Assert.Equal("center", settings.PanelPosition);
@@ -50,6 +49,36 @@ public class AppSettingsServiceTests : IDisposable
         var settings = MakeSettings();
         Assert.Equal(80, settings.HistoryLimit);
         Assert.False(settings.AutoPasteEnabled);
+        Assert.True(settings.CapturePhoneClipboard);
+    }
+
+    [Fact]
+    public void LoadingOldSettingsRemovesOnlyTheRetiredPairingFields()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, """
+            {
+              "HistoryLimit": 80,
+              "LanguageCode": "zh-Hans",
+              "FutureSetting": true,
+              "LanSyncEnabled": true,
+              "LanSyncUploadEnabled": true,
+              "LanSyncReceiveEnabled": true,
+              "LanSyncPort": 27000,
+              "LanSyncToken": "old-test-token",
+              "DeviceName": "Old Device",
+              "LanSyncHintShown": true
+            }
+            """);
+
+        var settings = MakeSettings();
+        Assert.Equal(80, settings.HistoryLimit);
+        Assert.Equal("zh-Hans", settings.LanguageCode);
+        using var saved = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(new[] { "FutureSetting", "HistoryLimit", "LanguageCode" },
+            saved.RootElement.EnumerateObject().Select(property => property.Name).Order());
+        Assert.True(saved.RootElement.GetProperty("FutureSetting").GetBoolean());
     }
 
     [Fact]
@@ -82,8 +111,7 @@ public class AppSettingsServiceTests : IDisposable
         settings.LanguageCode = "zh-Hans";
         settings.AppearanceMode = "dark";
         settings.AutoPasteEnabled = true;
-        settings.LanSyncEnabled = true;
-        settings.LanSyncPort = 27000;
+        settings.CapturePhoneClipboard = false;
         settings.HotKeyKey = "P";
         settings.HotKeyAlt = true;
         settings.HotKeyCtrl = false;
@@ -96,8 +124,7 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal("zh-Hans", reopened.LanguageCode);
         Assert.Equal("dark", reopened.AppearanceMode);
         Assert.True(reopened.AutoPasteEnabled);
-        Assert.True(reopened.LanSyncEnabled);
-        Assert.Equal(27000, reopened.LanSyncPort);
+        Assert.False(reopened.CapturePhoneClipboard);
         Assert.Equal("P", reopened.HotKeyKey);
         Assert.False(reopened.HotKeyCtrl);
         Assert.True(reopened.HotKeyAlt);

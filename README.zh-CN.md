@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>轻量的 Mac / Windows 剪贴板历史管理器。</strong><br>
-  保存、搜索、预览、分类管理你复制的文本、链接、图片、文件、目录、代码与邮箱地址，并支持局域网跨设备同步。
+  保存、搜索、预览和分类管理复制过的文本、链接、图片、文件、目录、代码与邮箱地址。
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
   <a href="https://github.com/skyzizhu/SkyPaste/releases/latest">Windows 下载（x64 / x86 / 安装器）</a>
 </p>
 
-SkyPaste 会记录剪贴板历史，让内容始终可搜索、按类型分组，并支持菜单栏（macOS）或系统托盘（Windows）快速访问，还可以通过局域网在设备间同步剪贴板文本——包括 **Mac ↔ Windows ↔ 手机**。
+SkyPaste 会记录剪贴板历史，支持按类型分组和搜索，可从 macOS 菜单栏或 Windows 系统托盘快速打开。
 
 ## 下载
 
@@ -46,9 +46,8 @@ SkyPaste 会记录剪贴板历史，让内容始终可搜索、按类型分组�
 ### 同步方式
 
 - **Mac ↔ Mac**：iCloud（CloudKit）文本同步；可接收 iPhone 通用剪贴板。
-- **Mac ↔ Windows ↔ 手机**：可选**局域网同步**（令牌保护的本地 HTTP + UDP 发现，数据不出内网）；手机端通过 iOS 快捷指令 / Android HTTP 推送，配对教程见 [Windows README](SkyPasteWindows/README.md)。
-
-> 提示：电脑的局域网 IP 可能被路由器重新分配（DHCP）。SkyPaste 会自动检测 IP 变化并刷新设置页二维码、弹窗提醒重新扫码；建议在路由器管理页把电脑的 IP 绑定为静态（DHCP 静态租约），一劳永逸。。
+- **Windows ↔ Mac**：在同一局域网内，两端打开「同步与隐私 → 电脑间同步」，核对设备标识后在两端信任对方。在线时新复制的文本会加密传到对方的 SkyPaste 历史，选择记录即可复制或粘贴。
+- **手机 → Windows**：SkyPaste 会记录 Windows「手机连接」同步到系统剪贴板的内容。设置步骤见 [Windows 手机剪贴板说明](SkyPasteWindows/README.md#手机剪贴板)。
 
 ## 截图（macOS）
 
@@ -75,7 +74,7 @@ SkyPaste 会记录剪贴板历史，让内容始终可搜索、按类型分组�
 | macOS | `~/Library/Application Support/SkyPaste/history.sqlite` |
 | Windows | `%APPDATA%\SkyPaste\history.sqlite` |
 
-数据默认保存在本机。iCloud 同步与局域网同步均为可选功能，默认关闭。
+剪贴板历史默认保存在本机。macOS 可选择通过 iCloud 同步文本。
 
 ## 构建
 
@@ -110,7 +109,7 @@ website/             官网
 
 ### Windows
 
-粘贴回通过 SendInput 实现；首次开启局域网同步时会出现防火墙询问（仅限本地网络），选择允许即可。
+Windows 使用 SendInput 粘贴回之前的应用。
 
 ## 发布与上架文档
 

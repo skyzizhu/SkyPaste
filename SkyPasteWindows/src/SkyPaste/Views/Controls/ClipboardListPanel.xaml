@@ -4,6 +4,42 @@
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
              Focusable="True">
     <UserControl.Resources>
+        <Style x:Key="TrayFooterButton" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Padding" Value="5,0" />
+            <Setter Property="Background" Value="{DynamicResource Button.Secondary.Background}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Button.Secondary.Border}" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="14" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.70" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="ListMenu" TargetType="ContextMenu">
             <Setter Property="MinWidth" Value="178" />
             <Setter Property="FontSize" Value="13" />
@@ -44,7 +80,7 @@
                                                   RecognizesAccessKey="True" VerticalAlignment="Center" />
                                 <TextBlock x:Name="SelectionMark" Grid.Column="2" Text="&#xE73E;"
                                            FontFamily="{DynamicResource GlyphFont}" FontSize="12"
-                                           Foreground="{DynamicResource AccentBrush}" Margin="12,0,0,0"
+                                           Foreground="{DynamicResource AccentTextBrush}" Margin="12,0,0,0"
                                            VerticalAlignment="Center" Visibility="Collapsed" />
                             </Grid>
                         </Border>
@@ -90,18 +126,14 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border Grid.Column="0" x:Name="BrandLogo" Width="38" Height="38" CornerRadius="9">
-                <Border.Background>
-                    <ImageBrush ImageSource="/SkyPaste;component/Assets/icon.png" Stretch="UniformToFill" />
-                </Border.Background>
-            </Border>
+            <Image Grid.Column="0" Width="38" Height="38" Source="{StaticResource SkyPasteIcon}" />
             <StackPanel x:Name="BrandText" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                 <TextBlock x:Name="HeaderTitle" Text="SkyPaste" FontSize="19" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" />
                 <TextBlock x:Name="HeaderHint" FontSize="11" Foreground="{DynamicResource Text.Secondary}"
                            Margin="0,1,0,0" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <StackPanel x:Name="HeaderActions" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="SearchToggle" Style="{DynamicResource IconIconButton}"
                         Click="OnSearchToggleClick">
                     <TextBlock x:Name="SearchToggleGlyph" Text="&#xE71E;" FontSize="12" FontFamily="{DynamicResource GlyphFont}" />
@@ -109,14 +141,6 @@
                 <Button x:Name="BatchToggle" Style="{DynamicResource IconIconButton}"
                         Click="OnBatchToggleClick" Margin="6,0,0,0">
                     <TextBlock Text="&#xE762;" FontSize="12" FontFamily="{DynamicResource GlyphFont}" />
-                </Button>
-                <Button x:Name="StatsToggle" Style="{DynamicResource IconIconButton}"
-                        Click="OnStatsClick" Margin="6,0,0,0">
-                    <TextBlock Text="&#xE9D2;" FontSize="12" FontFamily="{DynamicResource GlyphFont}" />
-                </Button>
-                <Button x:Name="CloseToggle" Style="{DynamicResource IconIconButton}"
-                        Click="OnCloseClick" Margin="6,0,0,0">
-                    <TextBlock Text="&#xE711;" FontSize="12" FontFamily="{DynamicResource GlyphFont}" />
                 </Button>
             </StackPanel>
         </Grid>
@@ -132,7 +156,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="&#xE946;" FontFamily="{DynamicResource GlyphFont}"
                            FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{DynamicResource AccentBrush}" />
+                           Foreground="{DynamicResource AccentTextBrush}" />
                 <TextBlock x:Name="StartupNoticeText" Grid.Column="1" FontSize="11" TextWrapping="Wrap"
                            Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
                 <Button Grid.Column="2" Style="{DynamicResource IconIconButton}" Click="OnStartupNoticeClose">
@@ -184,15 +208,25 @@
             <ScrollViewer x:Name="ContentScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="SectionHost" />
             </ScrollViewer>
-            <ContentControl x:Name="OverlayHost" Visibility="Collapsed" HorizontalAlignment="Stretch"
-                            VerticalAlignment="Stretch" />
         </Grid>
 
         <!-- Footer -->
         <Grid Grid.Row="5" Margin="16,10,16,14">
             <WrapPanel x:Name="FooterNormal" />
-            <UniformGrid x:Name="TrayFooter" Rows="1" Columns="4" Visibility="Collapsed" />
+            <Grid x:Name="TrayFooter" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+            </Grid>
             <WrapPanel x:Name="FooterBatch" Visibility="Collapsed" />
         </Grid>
+        <ContentControl x:Name="OverlayHost" Grid.RowSpan="6" Panel.ZIndex="10" Visibility="Collapsed"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>

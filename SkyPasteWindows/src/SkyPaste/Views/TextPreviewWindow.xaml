@@ -1,6 +1,7 @@
 <Window x:Class="SkyPaste.TextPreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="{StaticResource SkyPasteIcon}"
         Title="Text Preview" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Grid>
         <Grid.RowDefinitions>

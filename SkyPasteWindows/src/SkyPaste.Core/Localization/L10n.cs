@@ -19,6 +19,7 @@ public static class L10n
     private static readonly ConcurrentDictionary<string, string> FormatCache = new();
 
     private static CultureInfo _culture = CultureInfo.CurrentUICulture;
+    public static CultureInfo Culture => _culture;
 
     /// <summary>Raised after the active language changed; windows rebuild their content.</summary>
     public static event Action? LanguageChanged;

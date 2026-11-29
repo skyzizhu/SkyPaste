@@ -128,7 +128,7 @@ public class FingerprintTests
     }
 
     [Fact]
-    public void ImageFingerprintUsesPrefixAndLength()
+    public void ImageFingerprintUsesAllBytes()
     {
         var a = new byte[100];
         var b = new byte[100];
@@ -136,7 +136,7 @@ public class FingerprintTests
         Array.Fill(b, (byte)1);
         Assert.Equal(Fingerprint.ForImage(a), Fingerprint.ForImage(b));
 
-        b[63] = 9; // within the 64-byte prefix -> different fingerprint
+        b[99] = 9; // same prefix and length, but different image data
         Assert.NotEqual(Fingerprint.ForImage(a), Fingerprint.ForImage(b));
 
         var c = new byte[200];

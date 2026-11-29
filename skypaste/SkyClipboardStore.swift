@@ -12,6 +12,7 @@ final class ClipboardStore: ObservableObject {
     @Published private(set) var statisticsRevision = 0
     @Published var startupNotice: String?
     var onLocalItemAdded: ((ClipboardItem) -> Void)?
+    var onFreshLocalTextCopied: ((String) -> Void)?
 
     private let settings: AppSettings
     private let database: ClipboardDatabase?
@@ -22,6 +23,7 @@ final class ClipboardStore: ObservableObject {
     private var filterWorkItem: DispatchWorkItem?
     private var filterGeneration: Int = 0
     private var suppressNextItemsFilterUpdate = false
+    private var lastDesktopPasteboardWrite: Int?
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -82,9 +84,14 @@ final class ClipboardStore: ObservableObject {
         CloudClipboardSyncPolicy.backfillUploadCandidates(from: items)
     }
 
-    func add(_ item: ClipboardItem) {
+    func add(_ item: ClipboardItem, publishLocalCopy: Bool = false) {
         var item = item
         guard !shouldFilterSensitiveContent(item) else { return }
+        defer {
+            if publishLocalCopy, item.source == .local, case .text(let text) = item.content {
+                onFreshLocalTextCopied?(text)
+            }
+        }
         item.isFavorite = preservedFavoriteState(for: item)
         item.isSnippet = false
 
@@ -135,7 +142,17 @@ final class ClipboardStore: ObservableObject {
         enforceHistoryLimit()
     }
 
-    func captureCurrentPasteboardIfNeeded(acceptsLocalContent: Bool = true) {
+    func addDesktopText(id: UUID, text: String, deviceName: String) {
+        let fingerprint = "txt:\(text)"
+        guard !items.contains(where: { $0.id == id || $0.fingerprint == fingerprint }) else { return }
+        let item = ClipboardItem(id: id, createdAt: Date(), content: .text(text),
+                                 fingerprint: fingerprint, source: .desktopDevice,
+                                 sourceApp: ClipboardSourceApp(bundleID: "desktop:\(deviceName)", name: deviceName))
+        add(item)
+    }
+
+    func captureCurrentPasteboardIfNeeded(acceptsLocalContent: Bool = true, publishLocalCopy: Bool = true) {
+        if lastDesktopPasteboardWrite == NSPasteboard.general.changeCount { return }
         switch ClipboardDecoder.decode(from: NSPasteboard.general) {
         case .none:
             return
@@ -144,7 +161,7 @@ final class ClipboardStore: ObservableObject {
             if decodedItem.source == .local, !acceptsLocalContent {
                 // Skip if this content is already in history anywhere: the pasteboard
             // still holds older copies, and re-adding would bump them to the top
-            // with a wrong source tag (observed with web/LAN pushes displacing them).
+            // with a wrong source tag.
             guard !items.contains(where: { $0.fingerprint == decodedItem.fingerprint }) else { return }
                 // Universal Clipboard can arrive without a pasteboard changeCount bump or a stable remote marker.
                 decodedItem = decodedItem.withSource(.universalClipboard)
@@ -159,17 +176,16 @@ final class ClipboardStore: ObservableObject {
                 return
             }
             let item = attachCurrentFrontmostSourceApp(to: decodedItem)
-            add(item)
+            add(item, publishLocalCopy: publishLocalCopy)
         }
     }
 
     func copyToPasteboard(_ item: ClipboardItem) {
-        if let resolved = fullResolutionItemIfNeeded(for: item) {
-            ClipboardDecoder.write(resolved, to: NSPasteboard.general)
-            return
+        let pasteboard = NSPasteboard.general
+        ClipboardDecoder.write(fullResolutionItemIfNeeded(for: item) ?? item, to: pasteboard)
+        if item.source == .desktopDevice {
+            lastDesktopPasteboardWrite = pasteboard.changeCount
         }
-
-        ClipboardDecoder.write(item, to: NSPasteboard.general)
     }
 
     func itemForPreview(_ item: ClipboardItem) -> ClipboardItem {

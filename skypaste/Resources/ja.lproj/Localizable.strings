@@ -261,20 +261,15 @@
 "stats.apps.empty" = "コピー元アプリのデータはまだありません";
 "stats.apps.note" = "識別可能な Mac アプリのみ対象です。割合はアプリを特定できた件数を基準にし、過去に削除された履歴は復元できません。";
 
-"settings.lan_sync" = "LAN 同期（Windows とスマホ）";
-
-"settings.lan_sync_token" = "ペアリングトークン";
-
-"settings.lan_sync_token_hint" = "Windows 版 SkyPaste はこのトークンでこの Mac と LAN 経由でペアリングします。";
-
-"settings.lan_sync_hint2" = "同じ LAN 内のこの Mac と Windows PC 間でクリップボードのテキストを同期します。";
-
-"settings.lan_sync_qr" = "Web クリップボード QR コード";
-
-"settings.lan_sync_qr_hint" = "スマホのカメラで読み取ると Web クリップボードが開きます（アプリ不要）。";
-
-"settings.lan_sync_qr_generated" = "QR コード生成時刻: %@";
-
-"settings.lan_sync_ip_changed_toast" = "LAN IP が %@ に変わりました。QR を再スキャンしてください";
+"settings.desktop_sync" = "パソコン間の同期";
+"settings.desktop_sync_hint" = "同じネットワークで両方のパソコンの同期をオンにし、端末 ID を確認して互いを信頼します。";
+"settings.desktop_sync_this_device" = "このパソコン：%@";
+"settings.desktop_sync_searching" = "ローカルネットワーク上のパソコンを検索中…";
+"settings.desktop_sync_unavailable" = "同期を開始できませんでした。オフにしてから再度オンにしてください。";
+"settings.desktop_sync_nearby" = "近くにあります";
+"settings.desktop_sync_offline" = "オフライン";
+"settings.desktop_sync_trust" = "信頼する";
+"settings.desktop_sync_forget" = "信頼を解除";
+"clipboard.source.desktop" = "パソコンのクリップボード";
 
 "clipboard.source.lan" = "LAN同期";

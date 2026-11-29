@@ -1,3 +1,4 @@
+using SkyPaste.Core.Core;
 using SkyPaste.Core.Data;
 using SkyPaste.Core.Models;
 using Xunit;
@@ -34,6 +35,23 @@ public class ClipboardDatabaseTests : IDisposable
     private readonly DatabaseFixture _fixture = new();
 
     public void Dispose() => _fixture.Dispose();
+
+    [Fact]
+    public void LegacyImageFingerprintsUpgradeWithoutChangingFavoritesOrIds()
+    {
+        var image = Enumerable.Repeat((byte)7, 100).ToArray();
+        var legacyKey = $"img:{Convert.ToBase64String(image, 0, 64)}:{image.Length}";
+        var item = new ClipboardItem(Guid.NewGuid(), DateTime.UtcNow,
+            ClipboardContent.FromImage(image, null, image.Length, false), legacyKey, ClipboardSource.Local, null, true);
+        new ClipboardDatabase(_fixture.HistoryPath).Save(item, 20);
+
+        var database = new ClipboardDatabase(_fixture.HistoryPath);
+        var restored = Assert.Single(database.LoadVisibleItems(20));
+        Assert.Equal(item.Id, restored.Id);
+        Assert.True(restored.IsFavorite);
+        Assert.Equal(Fingerprint.ForImage(image), restored.Fingerprint);
+        Assert.Equal(image, restored.Content.ImageData);
+    }
 
     [Fact]
     public void SaveAndLoadRoundTrip()

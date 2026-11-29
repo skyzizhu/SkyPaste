@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Interop;
 using System.Runtime.InteropServices;
@@ -432,6 +433,12 @@ public sealed class AppCoordinator
         {
             clipboardSequence = _app.Monitor.WriteWithoutCapture(write);
             return true;
+        }
+        catch (FileNotFoundException error) when (!string.IsNullOrWhiteSpace(error.FileName))
+        {
+            clipboardSequence = 0;
+            _app.Toast.Show(L10n.Format("menu.copy_missing_file", error.FileName));
+            return false;
         }
         catch (Exception error)
         {

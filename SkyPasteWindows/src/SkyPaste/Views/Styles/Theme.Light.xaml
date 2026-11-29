@@ -6,10 +6,12 @@
     <FontFamily x:Key="GlyphFont">Segoe MDL2 Assets</FontFamily>
 
     <SolidColorBrush x:Key="AccentBrush" Color="#146BF0" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#1254BC" />
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#29146BF0" />
     <SolidColorBrush x:Key="AccentBorderBrush" Color="#2E146BF0" />
 
     <SolidColorBrush x:Key="Window.Background" Color="#F3F6FB" />
+    <SolidColorBrush x:Key="TrayCaption.Background" Color="#FAFCFF" />
     <LinearGradientBrush x:Key="Header.Background" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#E4EEFF" Offset="0" />
         <GradientStop Color="#F9FCFF" Offset="1" />
@@ -29,7 +31,7 @@
     <SolidColorBrush x:Key="Chip.Unselected.Background" Color="#F0FFFFFF" />
     <SolidColorBrush x:Key="Chip.Unselected.Border" Color="#22000000" />
     <SolidColorBrush x:Key="Chip.Selected.Background" Color="#29146BF0" />
-    <SolidColorBrush x:Key="Chip.Selected.Foreground" Color="#146BF0" />
+    <SolidColorBrush x:Key="Chip.Selected.Foreground" Color="#1254BC" />
 
     <SolidColorBrush x:Key="Row.Hover" Color="#EAF1FB" />
     <SolidColorBrush x:Key="Row.Selected.Background" Color="#1C146BF0" />
@@ -40,7 +42,7 @@
 
     <SolidColorBrush x:Key="Button.Secondary.Background" Color="#24FFFFFF" />
     <SolidColorBrush x:Key="Button.Secondary.Border" Color="#24101018" />
-    <SolidColorBrush x:Key="Danger" Color="#E0453A" />
+    <SolidColorBrush x:Key="Danger" Color="#BD302A" />
     <SolidColorBrush x:Key="Favorite" Color="#F5B825" />
     <SolidColorBrush x:Key="Overlay.Scrim" Color="#1E000000" />
     <SolidColorBrush x:Key="Dialog.Background" Color="#FBFBFD" />

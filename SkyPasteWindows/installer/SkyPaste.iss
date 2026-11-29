@@ -64,6 +64,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; \
     Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--set-launch-at-login=on"; Tasks: autostart; Flags: runhidden
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--set-launch-at-login=off"; Tasks: not autostart; Flags: runhidden
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--show-panel"; Description: "{cm:LaunchProgram,{#MyAppName}}"; \
     Flags: nowait postinstall skipifsilent
 

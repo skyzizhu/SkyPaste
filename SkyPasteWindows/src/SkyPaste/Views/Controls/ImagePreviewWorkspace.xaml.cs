@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Ink;
 using System.Windows.Input;
@@ -61,24 +62,12 @@ public partial class ImagePreviewWorkspace : UserControl
             }
             AnnotateButton.Margin = new Thickness(0);
         }
-        PreviewTitle.Text = L10n.T("preview.title");
-        if (fileItem is null)
+        AutomationProperties.SetLabeledBy(PenWidthSlider, PenWidthLabel);
+        foreach (var choice in ColorHost.Children.OfType<RadioButton>())
         {
-            PreviewSubtitle.Text = $"{Math.Max(1, _item.Content.OriginalByteCount / 1024)} KB ·";
-            PreviewSource.Content = SourceIcon.CreatePreviewLabel(_item);
+            choice.IsChecked = Equals(choice.Tag, _color.ToString());
+            choice.Checked += OnPickColor;
         }
-        CopyButtonLabel.Text = L10n.T("menu.copy");
-        ShareLabel.Text = L10n.T("menu.share");
-        OpenImageLabel.Text = L10n.T("preview.open_image");
-        SaveAsButtonLabel.Text = L10n.T("menu.save_as");
-        AnnotateButtonLabel.Text = L10n.T("preview.annotate");
-        FavoriteButtonLabel.Text = _favoriteTarget.IsFavorite ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
-        UndoLabel.Text = L10n.T("preview.annotation_undo");
-        ClearLabel.Text = L10n.T("preview.annotation_clear");
-        DragHint.Text = L10n.T("preview.drag_hint");
-
-        AnnotationHintLabel.Text = L10n.T("preview.annotation_hint");
-        PenWidthLabel.Text = L10n.T("preview.annotation_width");
         AnnotationCanvas.DefaultDrawingAttributes.IgnorePressure = true;
         AnnotationCanvas.Strokes.StrokesChanged += (_, _) =>
         {
@@ -88,6 +77,13 @@ public partial class ImagePreviewWorkspace : UserControl
             ClearButton.IsEnabled = hasStrokes;
         };
         LoadImage(bitmap ?? ClipboardWriter.DecodeBitmap(_item.Content.ImageData ?? Array.Empty<byte>()));
+        ApplyLocalization();
+        Loaded += (_, _) =>
+        {
+            L10n.LanguageChanged += ApplyLocalization;
+            ApplyLocalization();
+        };
+        Unloaded += (_, _) => L10n.LanguageChanged -= ApplyLocalization;
         PreviewScroll.ScrollChanged += (_, args) =>
         {
             if (args.ViewportWidthChange != 0 || args.ViewportHeightChange != 0)
@@ -97,11 +93,47 @@ public partial class ImagePreviewWorkspace : UserControl
         };
     }
 
+    private void ApplyLocalization()
+    {
+        PreviewTitle.Text = L10n.T("preview.title");
+        if (WorkspaceHeading.Visibility == Visibility.Visible)
+        {
+            PreviewSubtitle.Text = $"{Math.Max(1, _item.Content.OriginalByteCount / 1024).ToString("N0", L10n.Culture)} KB ·";
+            PreviewSource.Content = SourceIcon.CreatePreviewLabel(_item);
+        }
+        CopyButtonLabel.Text = L10n.T("menu.copy");
+        ShareLabel.Text = L10n.T("menu.share");
+        OpenImageLabel.Text = L10n.T("preview.open_image");
+        SaveAsButtonLabel.Text = L10n.T("menu.save_as");
+        AnnotateButtonLabel.Text = L10n.T(_annotating ? "preview.annotation_done" : "preview.annotate");
+        FavoriteButtonLabel.Text = L10n.T(_app.Store.IsFavorite(_favoriteTarget) ? "menu.unfavorite" : "menu.favorite");
+        UndoLabel.Text = L10n.T("preview.annotation_undo");
+        ClearLabel.Text = L10n.T("preview.annotation_clear");
+        AnnotationHintLabel.Text = L10n.T("preview.annotation_hint");
+        PenWidthLabel.Text = L10n.T("preview.annotation_width");
+        PreviewText.Text = L10n.T("preview.unavailable");
+        SetControlLabel(ZoomOutButton, "preview.zoom_out");
+        SetControlLabel(ZoomResetButton, "preview.zoom_reset");
+        SetControlLabel(ZoomInButton, "preview.zoom_in");
+        foreach (var choice in ColorHost.Children.OfType<RadioButton>())
+        {
+            SetControlLabel(choice, $"preview.annotation_color_{((string)choice.Tag).ToLowerInvariant()}");
+        }
+        UpdateZoomLabel();
+        UpdateDragHint();
+    }
+
+    private static void SetControlLabel(FrameworkElement element, string key)
+    {
+        var text = L10n.T(key);
+        element.ToolTip = text;
+        AutomationProperties.SetName(element, text);
+    }
+
     private void LoadImage(BitmapSource? bitmap)
     {
         if (bitmap is null)
         {
-            PreviewText.Text = L10n.T("preview.unavailable");
             PreviewText.Visibility = Visibility.Visible;
             AnnotateButton.IsEnabled = false;
             return;
@@ -113,8 +145,6 @@ public partial class ImagePreviewWorkspace : UserControl
         AnnotationHost.Width = bitmap.PixelWidth;
         AnnotationHost.Height = bitmap.PixelHeight;
         FitImageToViewport();
-        ZoomText.Text = L10n.T("preview.fit");
-
     }
 
     // ---- zoom & pan ------------------------------------------------------------------
@@ -143,7 +173,7 @@ public partial class ImagePreviewWorkspace : UserControl
             : (Point?)null;
         _zoom = Math.Clamp(newZoom, 0.4, 5.0);
         UpdateImageScale();
-        ZoomText.Text = Math.Abs(_zoom - 1.0) < 0.01 ? L10n.T("preview.fit") : $"{(int)Math.Round(_zoom * 100)}%";
+        UpdateZoomLabel();
         UpdateDragHint();
         if (before is Point imagePoint && anchor is Point target)
         {
@@ -153,6 +183,10 @@ public partial class ImagePreviewWorkspace : UserControl
             PreviewScroll.ScrollToVerticalOffset(PreviewScroll.VerticalOffset + current.Y - target.Y);
         }
     }
+
+    private void UpdateZoomLabel() => ZoomText.Text = Math.Abs(_zoom - 1.0) < 0.01
+        ? L10n.T("preview.fit")
+        : _zoom.ToString("P0", L10n.Culture);
 
     private void OnZoomOut(object sender, RoutedEventArgs e) => ApplyZoom(_zoom - 0.2);
     private void OnZoomIn(object sender, RoutedEventArgs e) => ApplyZoom(_zoom + 0.2);
@@ -268,14 +302,10 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private void OnPickColor(object sender, RoutedEventArgs e)
     {
-        if (sender is System.Windows.Controls.Border { Tag: string raw } && Enum.TryParse(raw, out AnnotationColor color))
+        if (sender is RadioButton { Tag: string raw } && Enum.TryParse(raw, out AnnotationColor color))
         {
             _color = color;
             UpdatePen();
-            foreach (var child in ColorHost.Children.OfType<System.Windows.Controls.Border>())
-            {
-                child.Opacity = child.Tag as string == raw ? 1.0 : 0.45;
-            }
         }
     }
 

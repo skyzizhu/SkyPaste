@@ -23,9 +23,6 @@ public sealed class ClipboardStore
     /// <summary>Set by the WPF layer to swap full images for memory-friendly thumbnails.</summary>
     public Func<ClipboardItem, ClipboardItem>? MemoryOptimizer { get; set; }
 
-    /// <summary>Raised for each newly captured LOCAL item (used for LAN upload).</summary>
-    public event Action<ClipboardItem>? OnLocalItemAdded;
-
     /// <summary>Raised after any list mutation; the UI re-renders.</summary>
     public event Action? ItemsChanged;
 
@@ -83,13 +80,24 @@ public sealed class ClipboardStore
 
     // ---- adding ------------------------------------------------------------
 
-    /// <summary>Port of macOS add(): privacy filter, favorite inheritance, top-dedupe, insert at head, trim.</summary>
-    public void Add(ClipboardItem rawItem)
+    /// <summary>Fresh text copied on this computer that is eligible for desktop sync.</summary>
+    public event Action<string>? LocalTextCopied;
+
+    /// <summary>Records a clipboard item and optionally publishes a fresh local copy.</summary>
+    public void Add(ClipboardItem rawItem, bool publishLocalCopy = false)
     {
+        if (!_settings.CapturePhoneClipboard && rawItem.SourceApp?.IsPhoneClipboard == true)
+        {
+            return;
+        }
+
         if (SensitiveContentFilter.ShouldExclude(rawItem.TextValue, rawItem.SourceApp, _settings.PrivacyFilteringEnabled))
         {
             return;
         }
+
+        var outgoingText = publishLocalCopy && rawItem.Source == ClipboardSource.Local && !rawItem.IsDeviceContent
+            ? rawItem.TextValue : null;
 
         // Inherit favorite state from an existing item with the same fingerprint.
         var existingFavorite = Items.FirstOrDefault(i => i.Fingerprint == rawItem.Fingerprint)?.IsFavorite
@@ -104,15 +112,19 @@ public sealed class ClipboardStore
         {
             if (!ShouldRefreshTopItem(Items[0], rawItem))
             {
+                if (outgoingText is not null)
+                {
+                    LocalTextCopied?.Invoke(outgoingText);
+                }
                 return;
             }
             // Mac semantics: the refreshed copy is a NEW item (new id) persisted
-            // WITHOUT recording statistics again, and it still notifies upload.
+            // without recording statistics again.
             var refreshed = RecreateWithTimestamp(rawItem, DateTime.UtcNow);
             ReplaceTop(OptimizePersistedItem(refreshed, PersistWithoutStatistic(refreshed)));
-            if (refreshed.Source == ClipboardSource.Local)
+            if (outgoingText is not null)
             {
-                OnLocalItemAdded?.Invoke(refreshed);
+                LocalTextCopied?.Invoke(outgoingText);
             }
             return;
         }
@@ -124,47 +136,21 @@ public sealed class ClipboardStore
         Items.Insert(0, memoryItem);
         EnforceHistoryLimit();
         UpdateFilteredItemsSync();
-        if (memoryItem.Source == ClipboardSource.Local)
+        if (outgoingText is not null)
         {
-            OnLocalItemAdded?.Invoke(rawItem);
+            LocalTextCopied?.Invoke(outgoingText);
         }
     }
 
-    /// <summary>Device/phone ingest: last-write-wins by createdAt, inserted chronologically.</summary>
-    public void AddDeviceSyncedItem(ClipboardItem incoming)
+    public void AddDesktopText(Guid id, string text, string deviceName)
     {
-        if (SensitiveContentFilter.ShouldExclude(incoming.TextValue, null, _settings.PrivacyFilteringEnabled))
+        var fingerprint = Fingerprint.ForText(text);
+        if (Items.Any(item => item.Id == id || item.Fingerprint == fingerprint))
         {
             return;
         }
-        var existing = Items.FirstOrDefault(i => i.Fingerprint == incoming.Fingerprint);
-        if (existing is not null && incoming.CreatedAt <= existing.CreatedAt)
-        {
-            return; // incoming is not newer -> ignore
-        }
-        var existingFavorite = existing?.IsFavorite
-                               ?? ReadStoredFavorite(incoming.Fingerprint);
-        if (existingFavorite is not null)
-        {
-            incoming.IsFavorite = existingFavorite.Value;
-        }
-        var item = OptimizePersistedItem(incoming, Persist(incoming));
-        if (existing is not null)
-        {
-            Items.Remove(existing);
-        }
-
-        var index = Items.FindIndex(i => i.CreatedAt < item.CreatedAt);
-        if (index < 0)
-        {
-            Items.Add(item);
-        }
-        else
-        {
-            Items.Insert(index, item);
-        }
-        EnforceHistoryLimit();
-        UpdateFilteredItemsSync();
+        Add(new ClipboardItem(id, DateTime.UtcNow, ClipboardContent.FromText(text), fingerprint,
+            ClipboardSource.DesktopDevice, new ClipboardSourceApp("desktop", deviceName)));
     }
 
     private static bool ShouldRefreshTopItem(ClipboardItem oldItem, ClipboardItem newItem) =>
@@ -353,7 +339,7 @@ public sealed class ClipboardStore
         foreach (var (filter, items) in buckets)
         {
             var options = items
-                .Where(i => i.SourceApp is not null)
+                .Where(i => !i.IsDeviceContent && i.SourceApp is not null)
                 .Select(i => i.SourceApp!)
                 .GroupBy(app => app.ProcessId, StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.FirstOrDefault(app => app.ExecutablePath is not null) ?? group.First())
@@ -432,8 +418,19 @@ public sealed class ClipboardStore
         UpdateFilteredItemsSync();
     }
 
-    public void SetFavorites(IReadOnlyCollection<Guid> ids, bool favorite)
+    public bool SetFavorites(IReadOnlyCollection<Guid> ids, bool favorite)
     {
+        try
+        {
+            // Mac: trimming happens only when UN-favoriting.
+            ClipboardDatabase.SetFavorites(_database.DatabasePath, ids, favorite,
+                favorite ? null : _settings.HistoryLimit);
+        }
+        catch (SqliteException error)
+        {
+            Debug.WriteLine($"Clipboard favorites write failed: {error.SqliteErrorCode}");
+            return false;
+        }
         foreach (var item in Items)
         {
             if (ids.Contains(item.Id))
@@ -441,75 +438,42 @@ public sealed class ClipboardStore
                 item.IsFavorite = favorite;
             }
         }
-        try
-        {
-            // Mac: trimming happens only when UN-favoriting.
-            ClipboardDatabase.SetFavorites(_database.DatabasePath, ids, favorite,
-                favorite ? null : _settings.HistoryLimit);
-        }
-        catch (Exception)
-        {
-        }
         Items = ApplyingHistoryLimit(Items, _settings.HistoryLimit).ToList();
         UpdateFilteredItemsSync();
+        return true;
     }
 
     // ---- deletion -------------------------------------------------------------
 
-    public void DeleteItem(ClipboardItem item)
-    {
-        try
-        {
-            _database.DeleteItem(item.Id);
-        }
-        catch (Exception)
-        {
-        }
-        Items.Remove(item);
-        UpdateFilteredItemsSync();
-    }
+    public bool DeleteItem(ClipboardItem item) => DeleteItems([item.Id]);
 
-    public void DeleteItems(IReadOnlyCollection<Guid> ids)
+    public bool DeleteItems(IReadOnlyCollection<Guid> ids)
     {
-        Items.RemoveAll(i => ids.Contains(i.Id));
         try
         {
             ClipboardDatabase.DeleteItems(_database.DatabasePath, ids);
         }
-        catch (Exception)
+        catch (SqliteException error)
         {
+            Debug.WriteLine($"Clipboard history delete failed: {error.SqliteErrorCode}");
+            return false;
         }
+        Items.RemoveAll(i => ids.Contains(i.Id));
         UpdateFilteredItemsSync();
+        return true;
     }
 
-    public void DeleteAllItemsOnDay(DateTime localDay)
+    public int? DeleteAllItemsOnDay(DateTime localDay)
     {
         var fromUtc = DateTime.SpecifyKind(localDay.Date, DateTimeKind.Local).ToUniversalTime();
-        var toUtc = fromUtc.AddDays(1);
+        var toUtc = DateTime.SpecifyKind(localDay.Date.AddDays(1), DateTimeKind.Local).ToUniversalTime();
         // Mac deletes exactly the VISIBLE day's items by id; rows beyond the
         // history limit must survive.
         var ids = Items
             .Where(i => i.CreatedAt >= fromUtc && i.CreatedAt < toUtc)
             .Select(i => i.Id)
             .ToList();
-        try
-        {
-            ClipboardDatabase.DeleteItems(_database.DatabasePath, ids);
-        }
-        catch (Exception)
-        {
-        }
-        Items.RemoveAll(i => ids.Contains(i.Id));
-        UpdateFilteredItemsSync();
+        return DeleteItems(ids) ? ids.Count : null;
     }
 
-    // ---- lan sync upload helper -------------------------------------------------
-
-    public IReadOnlyList<ClipboardItem> ItemsEligibleForDeviceSync() =>
-        Items
-            .Where(i => i.Source == ClipboardSource.Local
-                        && i.Content.Kind == ClipboardContentKind.Text
-                        && !string.IsNullOrWhiteSpace(i.Content.Text))
-            .OrderBy(i => i.CreatedAt)
-            .ToList();
 }

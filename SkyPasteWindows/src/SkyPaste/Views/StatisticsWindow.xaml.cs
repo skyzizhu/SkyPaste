@@ -24,7 +24,7 @@ namespace SkyPaste;
 public partial class StatisticsWindow : Window
 {
     private readonly App _app;
-    private StatisticsPeriod _period = StatisticsPeriod.Week;
+    private StatisticsPeriod _period = StatisticsPeriod.Today;
     private int _reloadGeneration;
     private DateTime _requestedDay;
     private readonly DispatcherTimer _dayTimer = new() { Interval = TimeSpan.FromMinutes(1) };
@@ -33,7 +33,7 @@ public partial class StatisticsWindow : Window
 
     private sealed record Snapshot(long Total, Dictionary<StatisticsCategory, long> Categories,
         IReadOnlyList<(DateTime Bucket, long Count)> Trend,
-        IReadOnlyList<StatisticsAppEntry> Apps, StatisticsCategory? LeadingCategory);
+        IReadOnlyList<StatisticsAppEntry> Apps, StatisticsCategory? LeadingCategory, StatisticsPeriod Period);
 
     private static readonly IReadOnlyDictionary<StatisticsCategory, Color> CategoryColors =
         new Dictionary<StatisticsCategory, Color>
@@ -53,9 +53,9 @@ public partial class StatisticsWindow : Window
         _app = app;
         Title = L10n.T("stats.title");
         Width = 820;
-        Height = 640;
         MinWidth = 700;
         MinHeight = 520;
+        Height = Math.Clamp(SystemParameters.WorkArea.Height, MinHeight, 760);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowInTaskbar = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
@@ -111,7 +111,9 @@ public partial class StatisticsWindow : Window
         TitleLabel.Text = L10n.T("stats.title");
         SubtitleLabel.Text = L10n.T("stats.subtitle");
         TrendHeader.Text = L10n.T("stats.trend");
+        TrendDetails.Header = L10n.T("stats.trend_values");
         BreakdownHeader.Text = L10n.T("stats.breakdown");
+        BreakdownEmpty.Text = L10n.T("stats.no_data");
         AppsHeader.Text = L10n.T("stats.apps.title");
         NoteText.Text = L10n.T("stats.note");
         TotalHeader.Text = L10n.T("stats.total");
@@ -157,7 +159,7 @@ public partial class StatisticsWindow : Window
                 return;
             }
             _lastSnapshot = snapshot;
-            TotalValue.Text = snapshot.Total.ToString("N0", CultureInfo.CurrentCulture);
+            TotalValue.Text = snapshot.Total.ToString("N0", L10n.Culture);
             TopCategory.Text = snapshot.LeadingCategory is { } leading
                 ? L10n.T(leading.LabelKey())
                 : L10n.T("stats.no_data");
@@ -177,6 +179,10 @@ public partial class StatisticsWindow : Window
             return;
         }
         DrawTrend(snapshot);
+        TrendDetails.Visibility = snapshot.Total > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TrendValues.ItemsSource = snapshot.Trend.Select(entry =>
+            string.Create(L10n.Culture, $"{entry.Item1.ToString(snapshot.Period == StatisticsPeriod.Today ? "HH:mm" : "d", L10n.Culture)} · {entry.Item2:N0}"))
+            .ToArray();
         DrawDonut(snapshot);
         DrawApps(snapshot);
     }
@@ -219,7 +225,7 @@ public partial class StatisticsWindow : Window
         var total = categories.Values.Sum();
         var leading = categories.OrderByDescending(kv => kv.Value).FirstOrDefault();
         return new Snapshot(total, categories, trend, apps,
-            total > 0 ? leading.Key : null);
+            total > 0 ? leading.Key : null, period);
     }
 
     private static DateTime TrendBucket(DateTime dateTime, string mode) =>
@@ -266,14 +272,46 @@ public partial class StatisticsWindow : Window
             return;
         }
 
-        var barSlot = width / snapshot.Trend.Count;
+        const double topPadding = 7;
+        var plotHeightWithPadding = plotHeight - topPadding;
+        var labelBrush = (Brush)FindResource("Text.Secondary");
+        var gridBrush = (Brush)FindResource("Divider");
+        var ticks = new[] { 0L, axisMaximum / 2, axisMaximum }.Distinct()
+            .Select(value => (Value: value, Label: new TextBlock
+            {
+                Text = value.ToString("N0", L10n.Culture),
+                FontSize = 9,
+                Foreground = labelBrush,
+            })).ToList();
+        foreach (var (_, label) in ticks)
+        {
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        }
+        var plotLeft = ticks.Max(tick => tick.Label.DesiredSize.Width) + 8;
+        var plotWidth = width - plotLeft;
+        if (plotWidth <= 0)
+        {
+            return;
+        }
+        foreach (var (value, label) in ticks)
+        {
+            var y = plotHeight - plotHeightWithPadding * value / axisMaximum;
+            Canvas.SetTop(label, y - label.DesiredSize.Height / 2);
+            TrendCanvas.Children.Add(label);
+            TrendCanvas.Children.Add(new Line
+            {
+                X1 = plotLeft, X2 = width, Y1 = y, Y2 = y,
+                Stroke = gridBrush, StrokeThickness = 1, IsHitTestVisible = false,
+            });
+        }
+        var barSlot = plotWidth / snapshot.Trend.Count;
         var barWidth = Math.Clamp(barSlot * (snapshot.Trend.Count > 35 ? 0.5 : 0.68), 2, 26);
 
         for (var i = 0; i < snapshot.Trend.Count; i++)
         {
             var (bucket, count) = snapshot.Trend[i];
-            var barHeight = Math.Max(3, plotHeight * count / (double)axisMaximum);
-            var x = i * barSlot + (barSlot - barWidth) / 2;
+            var barHeight = Math.Max(3, plotHeightWithPadding * count / (double)axisMaximum);
+            var x = plotLeft + i * barSlot + (barSlot - barWidth) / 2;
             var bar = new Rectangle
             {
                 Width = barWidth,
@@ -283,33 +321,35 @@ public partial class StatisticsWindow : Window
                 Fill = new SolidColorBrush(count == 0
                     ? Color.FromArgb(31, 0x14, 0x6B, 0xF0)
                     : Color.FromRgb(0x14, 0x6B, 0xF0)),
-                ToolTip = $"{bucket:yyyy-MM-dd HH:mm} · {count}",
+                ToolTip = string.Create(L10n.Culture, $"{bucket:yyyy-MM-dd HH:mm} · {count:N0}"),
             };
             Canvas.SetLeft(bar, x);
             Canvas.SetTop(bar, plotHeight - barHeight);
             TrendCanvas.Children.Add(bar);
         }
 
-        var firstLabel = new TextBlock
+        var labelFormat = snapshot.Period == StatisticsPeriod.Today ? "HH:mm" : "MM-dd";
+        AddAxisLabel(snapshot.Trend[0].Item1, plotLeft + barSlot / 2);
+        if (snapshot.Trend.Count > 1)
         {
-            Text = snapshot.Trend[0].Item1.ToString("MM-dd", CultureInfo.CurrentCulture),
-            FontSize = 9,
-            Foreground = (Brush)FindResource("Text.Secondary"),
-        };
-        Canvas.SetLeft(firstLabel, 0);
-        Canvas.SetTop(firstLabel, plotHeight + 2);
-        TrendCanvas.Children.Add(firstLabel);
-
-        var lastLabel = new TextBlock
-        {
-            Text = snapshot.Trend[^1].Item1.ToString("MM-dd", CultureInfo.CurrentCulture),
-            FontSize = 9,
-            Foreground = (Brush)FindResource("Text.Secondary"),
-        };
-        Canvas.SetLeft(lastLabel, width - 34);
-        Canvas.SetTop(lastLabel, plotHeight + 2);
-        TrendCanvas.Children.Add(lastLabel);
+            AddAxisLabel(snapshot.Trend[^1].Item1, width - barSlot / 2);
+        }
         TrendCanvas.Height = plotHeight + 18;
+
+        void AddAxisLabel(DateTime time, double center)
+        {
+            var label = new TextBlock
+            {
+                Text = time.ToString(labelFormat, L10n.Culture),
+                FontSize = 9,
+                Foreground = (Brush)FindResource("Text.Secondary"),
+            };
+            label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var labelWidth = label.DesiredSize.Width;
+            Canvas.SetLeft(label, Math.Clamp(center - labelWidth / 2, 0, Math.Max(0, width - labelWidth)));
+            Canvas.SetTop(label, plotHeight + 2);
+            TrendCanvas.Children.Add(label);
+        }
     }
 
     private static long AxisMaximum(long max)
@@ -333,7 +373,11 @@ public partial class StatisticsWindow : Window
     private void DrawDonut(Snapshot snapshot)
     {
         DonutCanvas.Children.Clear();
-        if (snapshot.Total == 0)
+        DonutLegendHost.Children.Clear();
+        var hasData = snapshot.Total > 0;
+        BreakdownChart.Visibility = hasData ? Visibility.Visible : Visibility.Collapsed;
+        BreakdownEmpty.Visibility = hasData ? Visibility.Collapsed : Visibility.Visible;
+        if (!hasData)
         {
             return;
         }
@@ -349,25 +393,14 @@ public partial class StatisticsWindow : Window
         {
             var fraction = count / (double)snapshot.Total;
             var angle = 360.0 * fraction;
-            var arc = CreateArc(center, radius, startAngle, Math.Max(angle, 0.5), thickness);
+            var arc = CreateArc(center, radius, startAngle, Math.Clamp(angle, 0.5, 359.99), thickness);
             arc.Stroke = new SolidColorBrush(CategoryColors[category]);
-            arc.ToolTip = $"{L10n.T(category.LabelKey())} · {count} ({fraction:P1})";
+            arc.ToolTip = string.Create(L10n.Culture, $"{L10n.T(category.LabelKey())} · {count:N0} ({fraction:P1})");
             DonutCanvas.Children.Add(arc);
             startAngle += angle;
         }
 
-        DonutCanvas.Children.Add(new TextBlock
-        {
-            Text = snapshot.Total.ToString("N0", CultureInfo.CurrentCulture),
-            FontSize = 18,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = (Brush)FindResource("Text.Primary"),
-        });
-        Canvas.SetLeft(DonutCanvas.Children[^1], size / 2 - 18);
-        Canvas.SetTop(DonutCanvas.Children[^1], size / 2 - 18);
-
-        var legendHost = (StackPanel)DonutLegendHost;
-        legendHost.Children.Clear();
+        DonutTotal.Text = snapshot.Total.ToString("N0", L10n.Culture);
         foreach (var (category, count) in ordered)
         {
             var fraction = count / (double)snapshot.Total;
@@ -381,12 +414,12 @@ public partial class StatisticsWindow : Window
             });
             row.Children.Add(new TextBlock
             {
-                Text = $" {L10n.T(category.LabelKey())}  {fraction * 100:0.0}%",
+                Text = string.Create(L10n.Culture, $" {L10n.T(category.LabelKey())}  {fraction:P1}"),
                 FontSize = 11,
                 Foreground = (Brush)FindResource("Text.Primary"),
                 VerticalAlignment = VerticalAlignment.Center,
             });
-            legendHost.Children.Add(row);
+            DonutLegendHost.Children.Add(row);
         }
     }
 
@@ -437,32 +470,34 @@ public partial class StatisticsWindow : Window
         foreach (var app in snapshot.Apps)
         {
             var fraction = totalAppCopies > 0 ? app.Count / (double)totalAppCopies : 0;
-            var grid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+            var grid = new Grid { Margin = new Thickness(6, 4, 6, 4) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var isDevice = string.Equals(app.ProcessId, "device", StringComparison.OrdinalIgnoreCase)
                 || app.ProcessId.StartsWith("device:", StringComparison.OrdinalIgnoreCase);
-            var icon = SourceIcon.Create(isDevice ? null : new ClipboardSourceAppOption(app.ProcessId, app.Name,
-                app.ExecutablePath ?? retainedPaths.GetValueOrDefault(app.ProcessId)),
-                18, isDevice ? SourceIcon.DeviceGlyph : "\uE7F4");
+            var source = new ClipboardSourceAppOption(app.ProcessId, app.Name,
+                app.ExecutablePath ?? retainedPaths.GetValueOrDefault(app.ProcessId));
+            var icon = SourceIcon.Create(isDevice ? null : source, 18, isDevice ? SourceIcon.DeviceGlyph : "\uE7F4");
             icon.Margin = new Thickness(0, 0, 8, 0);
             grid.Children.Add(icon);
 
             var name = new TextBlock
             {
-                Text = app.Name,
+                Text = source.DisplayName,
                 FontSize = 12,
                 Foreground = (Brush)FindResource("Text.Primary"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                ToolTip = source.DisplayName,
             };
             Grid.SetColumn(name, 1);
             grid.Children.Add(name);
 
             var count = new TextBlock
             {
-                Text = $"{app.Count} · {fraction * 100:0.0}%",
+                Text = string.Create(L10n.Culture, $"{app.Count:N0} · {fraction:P1}"),
                 FontSize = 11,
                 Foreground = (Brush)FindResource("Text.Secondary"),
                 VerticalAlignment = VerticalAlignment.Center,

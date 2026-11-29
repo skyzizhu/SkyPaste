@@ -16,18 +16,15 @@ public partial class DebugWindow : Window
     {
         InitializeComponent();
         _app = app;
-        Title = L10n.T("debug.title");
         Width = 620;
         Height = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowInTaskbar = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
-        TitleLabel.Text = L10n.T("debug.title");
-        RefreshLabel.Text = L10n.T("debug.refresh");
-        Loaded += (_, _) =>
-        {
-                Refresh();
-        };
+        ApplyLocalization();
+        Loaded += (_, _) => Refresh();
+        L10n.LanguageChanged += ApplyLocalizationAndRefresh;
+        Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalizationAndRefresh;
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
@@ -39,9 +36,25 @@ public partial class DebugWindow : Window
 
     private void OnRefresh(object sender, RoutedEventArgs e) => Refresh();
 
+    private void ApplyLocalization()
+    {
+        Title = L10n.T("debug.title");
+        TitleLabel.Text = Title;
+        RefreshLabel.Text = L10n.T("debug.refresh");
+        RawTypesHeader.Text = L10n.T("debug.raw_types");
+    }
+
+    private void ApplyLocalizationAndRefresh()
+    {
+        ApplyLocalization();
+        Refresh();
+    }
+
     private void Refresh()
     {
         RawTypes.Items.Clear();
+        DecodedText.Text = string.Empty;
+        PreviewBox.Text = string.Empty;
         try
         {
             var dataObject = System.Windows.Clipboard.GetDataObject();
@@ -64,16 +77,16 @@ public partial class DebugWindow : Window
             var summary = decoded switch
             {
                 null => L10n.T("debug.none"),
-                _ when decoded.IsImage => $"image · {decoded.Content.ImageName ?? "-"} · {decoded.Content.OriginalByteCount / 1024} KB",
-                _ when decoded.IsFileCollection => "fileURLs · " + string.Join(", ", decoded.Content.FilePaths ?? Array.Empty<string>()),
-                _ => "text · " + PreviewText(decoded.TextValue ?? string.Empty),
+                _ when decoded.IsImage => $"{L10n.T("debug.image")} · {decoded.Content.ImageName ?? "-"} · {decoded.Content.OriginalByteCount / 1024} KB",
+                _ when decoded.IsFileCollection => L10n.T("debug.file_urls") + " · " + string.Join(", ", decoded.Content.FilePaths ?? Array.Empty<string>()),
+                _ => L10n.T("debug.text") + " · " + PreviewText(decoded.TextValue ?? string.Empty),
             };
             DecodedText.Text = L10n.Format("debug.decoded", summary);
             PreviewBox.Text = decoded?.TextValue ?? string.Empty;
         }
         catch (Exception exception)
         {
-            ChangeCountText.Text = "error: " + exception.Message;
+            ChangeCountText.Text = L10n.Format("debug.error", exception.Message);
         }
     }
 

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using SkyPaste.Core.Core;
 using SkyPaste.Core.Models;
 
 namespace SkyPaste.Core.Data;
@@ -77,6 +78,31 @@ public sealed class ClipboardDatabase
         {
             command.CommandText = "ALTER TABLE clipboard_items ADD COLUMN source_app_executable_path TEXT";
             command.ExecuteNonQuery();
+        }
+        command.CommandText = """
+            SELECT id, blob_value FROM clipboard_items
+            WHERE kind = 1 AND blob_value IS NOT NULL
+              AND fingerprint LIKE 'img:%:%' AND fingerprint NOT LIKE 'img:sha256:%'
+            """;
+        var imageFingerprints = new List<(string Id, string Fingerprint)>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                imageFingerprints.Add((reader.GetString(0), Fingerprint.ForImage(reader.GetFieldValue<byte[]>(1))));
+            }
+        }
+        if (imageFingerprints.Count > 0)
+        {
+            command.CommandText = "UPDATE OR IGNORE clipboard_items SET fingerprint = $fingerprint WHERE id = $id";
+            var idParameter = command.Parameters.Add("$id", SqliteType.Text);
+            var fingerprintParameter = command.Parameters.Add("$fingerprint", SqliteType.Text);
+            foreach (var (id, fingerprint) in imageFingerprints)
+            {
+                idParameter.Value = id;
+                fingerprintParameter.Value = fingerprint;
+                command.ExecuteNonQuery();
+            }
         }
         migration.Commit();
     }
@@ -201,6 +227,10 @@ public sealed class ClipboardDatabase
             var executablePath = reader.IsDBNull(pathColumn) ? null : reader.GetString(pathColumn);
             sourceApp = new ClipboardSourceApp(bundleId, appName, executablePath);
         }
+        else if (sourceKind == ClipboardSource.DesktopDevice && !string.IsNullOrEmpty(appName))
+        {
+            sourceApp = new ClipboardSourceApp("desktop", appName);
+        }
 
         return new ClipboardItem(guid, createdAt, content, fingerprint, sourceKind, sourceApp, favorite);
     }
@@ -287,7 +317,7 @@ public sealed class ClipboardDatabase
         else
         {
             command.Parameters.AddWithValue("$source_app_bundle_id", DBNull.Value);
-            command.Parameters.AddWithValue("$source_app_name", DBNull.Value);
+            command.Parameters.AddWithValue("$source_app_name", (object?)item.DeviceName ?? DBNull.Value);
         }
 
         command.ExecuteNonQuery();

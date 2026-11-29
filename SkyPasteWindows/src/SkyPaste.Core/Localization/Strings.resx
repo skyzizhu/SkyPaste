@@ -29,8 +29,8 @@
   <data name="settings.appearance_hint" xml:space="preserve"><value>Follow the system by default, or force Light or Dark mode.</value></data>
   <data name="settings.hotkey" xml:space="preserve"><value>Hotkey</value></data>
   <data name="settings.language" xml:space="preserve"><value>Language</value></data>
-  <data name="settings.language_hint" xml:space="preserve"><value>Choose System to follow macOS, or pick a fixed app language.</value></data>
-  <data name="settings.key" xml:space="preserve"><value>Key</value></data>
+  <data name="settings.language_hint" xml:space="preserve"><value>Choose System to use the Windows display language, or set a language for SkyPaste.</value></data>
+  <data name="settings.key" xml:space="preserve"><value>Main panel key</value></data>
   <data name="settings.ctrl" xml:space="preserve"><value>Ctrl</value></data>
   <data name="settings.shift" xml:space="preserve"><value>Shift</value></data>
   <data name="settings.alt" xml:space="preserve"><value>Alt</value></data>
@@ -45,29 +45,18 @@
   <data name="settings.launch_at_login_hint" xml:space="preserve"><value>Runs automatically when you sign in to Windows.</value></data>
   <data name="settings.clipboard" xml:space="preserve"><value>Clipboard</value></data>
   <data name="settings.sync" xml:space="preserve"><value>Sync &amp; Privacy</value></data>
-  <data name="settings.lan_sync" xml:space="preserve"><value>LAN Sync (Windows &amp; Phones)</value></data>
-  <data name="settings.lan_sync_hint" xml:space="preserve"><value>Runs a small LAN service so your phone or other PCs can send clipboard content to SkyPaste.</value></data>
-  <data name="settings.lan_sync_upload" xml:space="preserve"><value>Upload local text</value></data>
-  <data name="settings.lan_sync_receive" xml:space="preserve"><value>Receive iCloud content</value></data>
-  <data name="settings.lan_sync_hint2" xml:space="preserve"><value>Syncs clipboard text between this Mac and Windows PCs on the same network.</value></data>
-  <data name="settings.lan_sync_rules_hint" xml:space="preserve"><value>Control whether SkyPaste uploads text copied on this PC, receives content from devices, or both.</value></data>
-  <data name="settings.lan_sync_status_disabled" xml:space="preserve"><value>LAN Sync is off.</value></data>
-  <data name="settings.lan_sync_status_unavailable" xml:space="preserve"><value>LAN Sync could not start. Check the port setting.</value></data>
-  <data name="settings.lan_sync_status_syncing" xml:space="preserve"><value>Syncing over LAN...</value></data>
-  <data name="settings.lan_sync_status_synced" xml:space="preserve"><value>LAN Sync is on.</value></data>
-  <data name="settings.lan_sync_status_error" xml:space="preserve"><value>Sync failed: %@</value></data>
   <data name="settings.auto_paste" xml:space="preserve"><value>Auto copy on selection</value></data>
   <data name="settings.auto_paste_hint" xml:space="preserve"><value>Click an item to copy it. In the main panel, Enter pastes into the previous window.</value></data>
   <data name="hotkey.requires_modifier" xml:space="preserve"><value>Add at least one modifier key to the shortcut.</value></data>
   <data name="settings.privacy_filter" xml:space="preserve"><value>Privacy content filtering</value></data>
   <data name="settings.privacy_filter_hint" xml:space="preserve"><value>When enabled, SkyPaste tries to ignore passwords, verification codes, bank card numbers, and key or token-like sensitive text.</value></data>
   <data name="settings.ignore_apps" xml:space="preserve"><value>Ignore Apps</value></data>
-  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>Enter app names or bundle IDs, separated by commas or new lines.</value></data>
-  <data name="settings.ignore_apps_example" xml:space="preserve"><value>Example: Finder, Terminal, com.1password.1password.</value></data>
+  <data name="settings.ignore_apps_hint" xml:space="preserve"><value>Enter app names or executable names, separated by commas or line breaks.</value></data>
+  <data name="settings.ignore_apps_example" xml:space="preserve"><value>Examples: notepad.exe, explorer.exe, 1password.exe.</value></data>
   <data name="settings.ignore_apps_suggestions" xml:space="preserve"><value>Recent</value></data>
   <data name="settings.rate_app" xml:space="preserve"><value>Rate SkyPaste</value></data>
-  <data name="settings.rate_app_subtitle" xml:space="preserve"><value>If you enjoy SkyPaste, please rate and review it on the App Store.</value></data>
-  <data name="settings.rate_app_action" xml:space="preserve"><value>Rate on App Store</value></data>
+  <data name="settings.website_subtitle" xml:space="preserve"><value>Learn more on the official SkyPaste website.</value></data>
+  <data name="settings.website_action" xml:space="preserve"><value>Visit Website</value></data>
   <data name="settings.recommended_app" xml:space="preserve"><value>Recommended App</value></data>
   <data name="app.title" xml:space="preserve"><value>SkyPaste</value></data>
   <data name="app.debug_title" xml:space="preserve"><value>Pasteboard Debug</value></data>
@@ -144,7 +133,7 @@
   <data name="debug.none" xml:space="preserve"><value>none</value></data>
   <data name="debug.text" xml:space="preserve"><value>text</value></data>
   <data name="debug.image" xml:space="preserve"><value>image</value></data>
-  <data name="debug.file_urls" xml:space="preserve"><value>fileURLs</value></data>
+  <data name="debug.file_urls" xml:space="preserve"><value>Files</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>name: %@ • </value></data>
   <data name="debug.title" xml:space="preserve"><value>Pasteboard Debug</value></data>
   <data name="debug.refresh" xml:space="preserve"><value>Refresh</value></data>
@@ -261,22 +250,11 @@
   <data name="stats.note" xml:space="preserve"><value>Deleting clipboard history does not erase recorded statistics. Consecutive duplicates may merge; image files count as files. Earlier deleted entries cannot be backfilled.</value></data>
   <data name="stats.apps.title" xml:space="preserve"><value>By source app</value></data>
   <data name="stats.apps.empty" xml:space="preserve"><value>No source app data yet</value></data>
-  <data name="stats.apps.note" xml:space="preserve"><value>Only identifiable Mac apps are included. Percentages use app-attributed copies; previously deleted history cannot be recovered.</value></data>
-  <data name="settings.lan_sync_token" xml:space="preserve"><value>Pairing token</value></data>
-  <data name="settings.lan_sync_token_hint" xml:space="preserve"><value>Send clipboard from your phone with the X-SkyPaste-Token header. See README for iOS Shortcuts and Android steps.</value></data>
-  <data name="settings.lan_sync_qr" xml:space="preserve"><value>Web clipboard QR code</value></data>
-  <data name="settings.lan_sync_qr_hint" xml:space="preserve"><value>Scan with your phone camera to open the web clipboard (no app needed).</value></data>
-  <data name="settings.lan_sync_qr_generated" xml:space="preserve"><value>QR generated at %@</value></data>
-  <data name="settings.lan_sync_ip_changed_toast" xml:space="preserve"><value>LAN IP changed to %@ — re-scan the pairing QR</value></data>
-  <data name="clipboard.source.lan" xml:space="preserve"><value>LAN Sync</value></data>
-  <data name="settings.lan_sync_device_name" xml:space="preserve"><value>Device name</value></data>
-  <data name="settings.lan_sync_port" xml:space="preserve"><value>Port</value></data>
-  <data name="sync.received_from" xml:space="preserve"><value>Received from %@</value></data>
+  <data name="stats.apps.note" xml:space="preserve"><value>Only identified source apps are included. Percentages are based on copies with a known source.</value></data>
   <data name="about.title" xml:space="preserve"><value>About SkyPaste</value></data>
   <data name="about.subtitle" xml:space="preserve"><value>MIT license · Built for Windows 10 and 11</value></data>
   <data name="about.open_license" xml:space="preserve"><value>View License</value></data>
   <data name="paste.foreground_failed" xml:space="preserve"><value>Copied. The previous window could not be focused automatically — press Ctrl+V to paste.</value></data>
-  <data name="settings.lan_sync_firewall_hint" xml:space="preserve"><value>If Windows Firewall asks for permission, choose &quot;Allow&quot; — otherwise your phone cannot send clipboard content to this PC.</value></data>
   <data name="settings.panel_position" xml:space="preserve"><value>Panel position</value></data>
   <data name="settings.win" xml:space="preserve"><value>Win</value></data>
   <data name="panel_position.center" xml:space="preserve"><value>Centered on screen</value></data>
@@ -287,4 +265,32 @@
   <data name="menu.share_failed" xml:space="preserve"><value>Sharing is unavailable.</value></data>
   <data name="menu.translate_paste" xml:space="preserve"><value>Paste the copied text into Microsoft Translator.</value></data>
   <data name="settings.windows_clipboard" xml:space="preserve"><value>Windows clipboard settings</value></data>
+  <data name="menu.copy_and_close" xml:space="preserve"><value>Copy and Close</value></data>
+  <data name="menu.delete_failed" xml:space="preserve"><value>Could not delete the clipboard record. Try again.</value></data>
+  <data name="menu.favorite_failed" xml:space="preserve"><value>Could not update favorites. Try again.</value></data>
+  <data name="menu.copy_missing_file" xml:space="preserve"><value>Copy canceled. This path no longer exists: %@</value></data>
+  <data name="stats.trend_values" xml:space="preserve"><value>Trend values</value></data>
+  <data name="preview.annotation_color_red" xml:space="preserve"><value>Red</value></data>
+  <data name="preview.annotation_color_yellow" xml:space="preserve"><value>Yellow</value></data>
+  <data name="preview.annotation_color_blue" xml:space="preserve"><value>Blue</value></data>
+  <data name="preview.annotation_color_black" xml:space="preserve"><value>Black</value></data>
+  <data name="preview.annotation_color_green" xml:space="preserve"><value>Green</value></data>
+  <data name="preview.zoom_out" xml:space="preserve"><value>Zoom out</value></data>
+  <data name="preview.zoom_reset" xml:space="preserve"><value>Reset zoom</value></data>
+  <data name="preview.zoom_in" xml:space="preserve"><value>Zoom in</value></data>
+  <data name="debug.error" xml:space="preserve"><value>Error: %@</value></data>
+  <data name="clipboard.source.phone_link" xml:space="preserve"><value>Phone clipboard</value></data>
+  <data name="settings.capture_phone_clipboard" xml:space="preserve"><value>Record phone clipboard</value></data>
+  <data name="settings.capture_phone_clipboard_hint" xml:space="preserve"><value>Save content from Windows Phone Link to SkyPaste history.</value></data>
+  <data name="settings.windows_clipboard_hint" xml:space="preserve"><value>Manage Windows clipboard history (Win+V) and system clipboard sync.</value></data>
+  <data name="settings.desktop_sync" xml:space="preserve"><value>Computer sync</value></data>
+  <data name="settings.desktop_sync_hint" xml:space="preserve"><value>On the same network, turn on sync and trust the other computer on both devices. Match the device IDs before trusting.</value></data>
+  <data name="settings.desktop_sync_this_device" xml:space="preserve"><value>This computer: %@</value></data>
+  <data name="settings.desktop_sync_searching" xml:space="preserve"><value>Looking for computers on the local network…</value></data>
+  <data name="settings.desktop_sync_unavailable" xml:space="preserve"><value>Sync could not start. Turn it off and back on to retry.</value></data>
+  <data name="settings.desktop_sync_nearby" xml:space="preserve"><value>Nearby</value></data>
+  <data name="settings.desktop_sync_offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="settings.desktop_sync_trust" xml:space="preserve"><value>Trust</value></data>
+  <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Remove trust</value></data>
+  <data name="clipboard.source.desktop" xml:space="preserve"><value>Computer clipboard</value></data>
 </root>

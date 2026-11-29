@@ -42,8 +42,7 @@ extension AppDelegate {
 
         NSApp.setActivationPolicy(.accessory)
 
-        // Single-instance guard: multiple instances would fight over the LAN
-        // sync port (intermittent 401s) and double-capture the pasteboard.
+        // Multiple instances would capture the same pasteboard changes.
         let bundleID = Bundle.main.bundleIdentifier ?? "com.huaibor.skypaste"
         let duplicates = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
             .filter { $0 != NSRunningApplication.current }
@@ -54,7 +53,7 @@ extension AppDelegate {
             NSLog("SkyPaste terminated \(duplicates.count) duplicate instance(s)")
         }
 
-        coordinator.store.captureCurrentPasteboardIfNeeded()
+        coordinator.store.captureCurrentPasteboardIfNeeded(publishLocalCopy: false)
 
         monitor = ClipboardMonitor { [weak coordinator] acceptsLocalContent in
             Task { @MainActor in
@@ -63,7 +62,7 @@ extension AppDelegate {
         }
         monitor?.start()
         coordinator.cloudSync.applyCurrentSetting()
-        coordinator.applyLanSyncSetting()
+        coordinator.desktopSync.applySetting()
 
         applyHotKeyRegistration()
         observeSettingsChanges()
@@ -72,7 +71,7 @@ extension AppDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        LanClipboardSync.stop()
+        coordinator.desktopSync.stop()
         monitor?.stop()
         coordinator.cloudSync.stop()
         hotKeyManager.unregister()
@@ -155,7 +154,6 @@ private extension AppDelegate {
         ) { [weak self] _ in
             Task { @MainActor in
                 self?.coordinator.cloudSync.applyCurrentSetting()
-                self?.coordinator.applyLanSyncSetting()
             }
         }
 
@@ -178,6 +176,7 @@ private extension AppDelegate {
         ) { [weak self] _ in
             Task { @MainActor in
                 self?.coordinator.invalidatePanelRendering()
+                self?.coordinator.desktopSync.applySetting()
             }
         }
 

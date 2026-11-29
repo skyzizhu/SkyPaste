@@ -1,6 +1,34 @@
 <UserControl x:Class="SkyPaste.Views.Controls.ImagePreviewWorkspace"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="AnnotationColorChoice" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="AnnotationColor" />
+            <Setter Property="Width" Value="25" />
+            <Setter Property="Height" Value="25" />
+            <Setter Property="Margin" Value="0,0,3,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Background="Transparent">
+                            <Ellipse x:Name="FocusRing" StrokeThickness="1.5" Stroke="Transparent" />
+                            <Ellipse x:Name="Swatch" Margin="4" Fill="{TemplateBinding Background}" Opacity="0.65" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Swatch" Property="Opacity" Value="1" />
+                                <Setter TargetName="FocusRing" Property="Stroke" Value="{DynamicResource Text.Secondary}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="FocusRing" Property="Stroke" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -61,17 +89,12 @@
                     HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed">
             <TextBlock x:Name="AnnotationHintLabel" FontSize="11"
                        Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <StackPanel x:Name="ColorHost" Orientation="Horizontal">
-                <Border Width="18" Height="18" CornerRadius="9" Tag="Red" Opacity="1" Margin="0,0,6,0"
-                        Background="#E0453A" Cursor="Hand" MouseLeftButtonDown="OnPickColor" />
-                <Border Width="18" Height="18" CornerRadius="9" Tag="Yellow" Opacity="0.45" Margin="0,0,6,0"
-                        Background="#F5B825" Cursor="Hand" MouseLeftButtonDown="OnPickColor" />
-                <Border Width="18" Height="18" CornerRadius="9" Tag="Blue" Opacity="0.45" Margin="0,0,6,0"
-                        Background="#146BF0" Cursor="Hand" MouseLeftButtonDown="OnPickColor" />
-                <Border Width="18" Height="18" CornerRadius="9" Tag="Black" Opacity="0.45" Margin="0,0,6,0"
-                        Background="#111111" Cursor="Hand" MouseLeftButtonDown="OnPickColor" />
-                <Border Width="18" Height="18" CornerRadius="9" Tag="Green" Opacity="0.45" Margin="0,0,10,0"
-                        Background="#1F9E8C" Cursor="Hand" MouseLeftButtonDown="OnPickColor" />
+            <StackPanel x:Name="ColorHost" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,7,0">
+                <RadioButton Tag="Red" Style="{StaticResource AnnotationColorChoice}" Background="#E0453A" />
+                <RadioButton Tag="Yellow" Style="{StaticResource AnnotationColorChoice}" Background="#F5B825" />
+                <RadioButton Tag="Blue" Style="{StaticResource AnnotationColorChoice}" Background="#146BF0" />
+                <RadioButton Tag="Black" Style="{StaticResource AnnotationColorChoice}" Background="#111111" />
+                <RadioButton Tag="Green" Style="{StaticResource AnnotationColorChoice}" Background="#1F9E8C" />
             </StackPanel>
             <TextBlock x:Name="PenWidthLabel" FontSize="11" Foreground="{DynamicResource Text.Secondary}"
                        VerticalAlignment="Center" Margin="0,0,6,0" />
@@ -95,9 +118,15 @@
                 <TextBlock x:Name="ZoomText" Text="Fit" FontSize="11" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center"
                            Margin="0,0,10,0" />
-                <Button Style="{DynamicResource IconIconButton}" Click="OnZoomOut" Content="&#xE738;" FontFamily="{DynamicResource GlyphFont}" />
-                <Button Style="{DynamicResource IconIconButton}" Click="OnZoomReset" Content="&#xE7A7;" FontFamily="{DynamicResource GlyphFont}" />
-                <Button Style="{DynamicResource IconIconButton}" Click="OnZoomIn" Content="&#xE710;" FontFamily="{DynamicResource GlyphFont}" />
+                <Button x:Name="ZoomOutButton" Style="{DynamicResource IconIconButton}" Click="OnZoomOut">
+                    <TextBlock Text="&#xE738;" FontFamily="{DynamicResource GlyphFont}" />
+                </Button>
+                <Button x:Name="ZoomResetButton" Style="{DynamicResource IconIconButton}" Click="OnZoomReset">
+                    <TextBlock Text="&#xE7A7;" FontFamily="{DynamicResource GlyphFont}" />
+                </Button>
+                <Button x:Name="ZoomInButton" Style="{DynamicResource IconIconButton}" Click="OnZoomIn">
+                    <TextBlock Text="&#xE710;" FontFamily="{DynamicResource GlyphFont}" />
+                </Button>
             </StackPanel>
         </Grid>
 

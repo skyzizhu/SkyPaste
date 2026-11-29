@@ -5,10 +5,12 @@
     <FontFamily x:Key="GlyphFont">Segoe MDL2 Assets</FontFamily>
 
     <SolidColorBrush x:Key="AccentBrush" Color="#146BF0" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#A0C5FF" />
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#29146BF0" />
     <SolidColorBrush x:Key="AccentBorderBrush" Color="#52146BF0" />
 
     <SolidColorBrush x:Key="Window.Background" Color="#161B24" />
+    <SolidColorBrush x:Key="TrayCaption.Background" Color="#202735" />
     <LinearGradientBrush x:Key="Header.Background" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#253957" Offset="0" />
         <GradientStop Color="#1C2637" Offset="1" />
@@ -22,13 +24,13 @@
     <SolidColorBrush x:Key="Divider" Color="#22FFFFFF" />
 
     <SolidColorBrush x:Key="Text.Primary" Color="#F2F2F4" />
-    <SolidColorBrush x:Key="Text.Secondary" Color="#98989F" />
+    <SolidColorBrush x:Key="Text.Secondary" Color="#ADB6C6" />
     <SolidColorBrush x:Key="Text.OnAccent" Color="#FFFFFF" />
 
     <SolidColorBrush x:Key="Chip.Unselected.Background" Color="#3A3B3F" />
     <SolidColorBrush x:Key="Chip.Unselected.Border" Color="#33FFFFFF" />
-    <SolidColorBrush x:Key="Chip.Selected.Background" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="Chip.Selected.Foreground" Color="#111111" />
+    <SolidColorBrush x:Key="Chip.Selected.Background" Color="#273E63" />
+    <SolidColorBrush x:Key="Chip.Selected.Foreground" Color="#A0C5FF" />
 
     <SolidColorBrush x:Key="Row.Hover" Color="#303D52" />
     <SolidColorBrush x:Key="Row.Selected.Background" Color="#38146BF0" />
@@ -51,7 +53,7 @@
 
     <DropShadowEffect x:Key="Card.Shadow" BlurRadius="18" ShadowDepth="2" Opacity="0.35" Color="#000000" />
 
-    <Style x:Key="CapsuleButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Style x:Key="CapsuleButton" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource Button.Secondary.Background}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Button.Secondary.Border}" />
         <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />

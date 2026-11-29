@@ -1,6 +1,7 @@
 <Window x:Class="SkyPaste.FilePreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="{StaticResource SkyPasteIcon}"
         Title="Item Details" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
         <DataTemplate x:Key="FileEntryTemplate">

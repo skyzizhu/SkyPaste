@@ -261,20 +261,15 @@
 "stats.apps.empty" = "暂无来源应用数据";
 "stats.apps.note" = "仅统计可识别的 Mac 应用；占比以有来源应用的记录为基数。之前已删除的历史无法补算。";
 
-"settings.lan_sync" = "局域网同步（Windows 与手机）";
-
-"settings.lan_sync_token" = "配对令牌";
-
-"settings.lan_sync_token_hint" = "Windows 端 SkyPaste 通过此令牌与这台 Mac 在局域网内配对。";
-
-"settings.lan_sync_hint2" = "在同一局域网内的这台 Mac 与 Windows 电脑之间同步剪贴板文本。";
-
-"settings.lan_sync_qr" = "手机网页剪贴板二维码";
-
-"settings.lan_sync_qr_hint" = "用手机相机扫码打开网页剪贴板，无需安装任何应用。";
-
-"settings.lan_sync_qr_generated" = "二维码生成于 %@";
-
-"settings.lan_sync_ip_changed_toast" = "局域网 IP 已变更为 %@，请重新扫码配对";
+"settings.desktop_sync" = "电脑间同步";
+"settings.desktop_sync_hint" = "两台电脑连接同一局域网后，在两端开启同步并信任对方。信任前可核对设备标识。";
+"settings.desktop_sync_this_device" = "本机标识：%@";
+"settings.desktop_sync_searching" = "正在查找同一局域网内的电脑…";
+"settings.desktop_sync_unavailable" = "同步暂时无法启动。关闭后重新开启即可重试。";
+"settings.desktop_sync_nearby" = "附近";
+"settings.desktop_sync_offline" = "离线";
+"settings.desktop_sync_trust" = "信任";
+"settings.desktop_sync_forget" = "取消信任";
+"clipboard.source.desktop" = "电脑端内容";
 
 "clipboard.source.lan" = "局域网同步";

@@ -18,7 +18,7 @@
   <a href="https://github.com/skyzizhu/SkyPaste/releases/latest">Windows Releases (x64 / x86 / installer)</a>
 </p>
 
-SkyPaste records clipboard history, keeps content searchable, groups items by type, supports quick access from the menu bar (macOS) or system tray (Windows), and syncs clipboard text across devices over the local network — including **Mac ↔ Windows ↔ phone**.
+SkyPaste records searchable clipboard history, groups items by type, and provides quick access from the menu bar on macOS or the system tray on Windows.
 
 ## Downloads
 
@@ -46,9 +46,8 @@ SkyPaste records clipboard history, keeps content searchable, groups items by ty
 ### Sync
 
 - **macOS ↔ macOS**: iCloud (CloudKit) text sync, plus Universal Clipboard receive from iPhone.
-- **macOS ↔ Windows ↔ phone**: optional **LAN sync** (token-protected local HTTP + UDP discovery; nothing leaves your network). Phones push via iOS Shortcuts / Android HTTP — see the [Windows README](SkyPasteWindows/README.md) for step-by-step pairing.
-
-> Note: your computer's LAN IP may change (DHCP). SkyPaste detects the change, refreshes the pairing QR in Preferences and notifies you; consider a DHCP static reservation for the desktop on your router for a permanent fix.
+- **Windows ↔ macOS**: Connect both computers to the same local network, enable **Computer sync** in **Sync & Privacy**, and match the device IDs before trusting the other computer on both sides. New text copies are encrypted in transit and appear in the other computer's SkyPaste history while both devices are online.
+- **Phone → Windows**: SkyPaste records items that Windows Phone Link delivers to the Windows clipboard. See the [Windows setup guide](SkyPasteWindows/README.md#手机剪贴板).
 
 ## Screenshots
 
@@ -69,7 +68,7 @@ SkyPaste records clipboard history, keeps content searchable, groups items by ty
 - macOS: `~/Library/Application Support/SkyPaste/history.sqlite`
 - Windows: `%APPDATA%\SkyPaste\history.sqlite`
 
-Data stays local by default. iCloud and LAN sync are optional and off by default.
+SkyPaste stores clipboard history locally by default. macOS can optionally sync text through iCloud.
 
 ## Building
 
@@ -99,7 +98,7 @@ website/             landing page
 ## Permissions
 
 - macOS: paste-back may request Accessibility; App Sandbox with iCloud + local network.
-- Windows: paste-back uses SendInput; LAN sync asks for firewall permission once (local networks only).
+- Windows uses SendInput to paste back into the previous app.
 
 ## License
 

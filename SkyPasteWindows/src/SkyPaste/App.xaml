@@ -12,6 +12,7 @@
                 <!-- App-specific brushes/styles; swapped at runtime by ThemeService. -->
                 <ResourceDictionary Source="pack://application:,,,/SkyPaste;component/Views/Styles/Theme.Light.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <BitmapImage x:Key="SkyPasteIcon" UriSource="pack://application:,,,/SkyPaste;component/Assets/icon.png" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

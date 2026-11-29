@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Media;
 using SkyPaste.Core.Core;
 using SkyPaste.Core.Localization;
 using SkyPaste.Core.Models;
@@ -13,10 +14,37 @@ internal static class SourceIcon
 {
     internal const string AllAppsGlyph = "\uE8A9";
     internal const string DeviceGlyph = "\uE717";
+    internal const string DesktopGlyph = "\uE7F4";
+
+    private static readonly Geometry PhoneOutline = Geometry.Parse(
+        "M4,1 H10 A1.5,1.5 0 0 1 11.5,2.5 V11.5 A1.5,1.5 0 0 1 10,13 H4 A1.5,1.5 0 0 1 2.5,11.5 V2.5 A1.5,1.5 0 0 1 4,1 Z M6,11 H8");
 
     internal static FrameworkElement Create(ClipboardSourceAppOption? app, double size, string fallbackGlyph)
     {
+        if (app?.IsPhoneClipboard == true)
+        {
+            app = null;
+            fallbackGlyph = DeviceGlyph;
+        }
         var host = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        if (app is null && fallbackGlyph == DeviceGlyph)
+        {
+            var phone = new System.Windows.Shapes.Path
+            {
+                Data = PhoneOutline,
+                StrokeThickness = 1.2,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+            };
+            phone.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Text.Secondary");
+            host.Children.Add(new Viewbox
+            {
+                Stretch = Stretch.Uniform,
+                Margin = new Thickness(1),
+                Child = phone,
+            });
+            return host;
+        }
         var fallback = new TextBlock
         {
             FontSize = size - 2,
@@ -53,7 +81,15 @@ internal static class SourceIcon
                 if (icon is not null)
                 {
                     host.Children.Clear();
-                    host.Children.Add(new Image { Source = icon, Stretch = System.Windows.Media.Stretch.Uniform });
+                    var cornerRadius = size * 0.22;
+                    host.Children.Add(new Image
+                    {
+                        Source = icon,
+                        Width = size,
+                        Height = size,
+                        Stretch = Stretch.Uniform,
+                        Clip = new RectangleGeometry(new Rect(0, 0, size, size), cornerRadius, cornerRadius),
+                    });
                 }
             }
             catch (Exception error)
@@ -69,11 +105,11 @@ internal static class SourceIcon
             ? new ClipboardSourceAppOption(source.ProcessId, source.Name, source.ExecutablePath)
             : null;
         var label = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
-        var icon = Create(app, 14, item.Source.IsDeviceSynced() ? DeviceGlyph : "\uE7F4");
+        var icon = Create(app, 14, item.Source.IsDeviceSynced() ? DeviceGlyph : DesktopGlyph);
         icon.Margin = new Thickness(0, 0, 5, 0);
         label.Children.Add(icon);
 
-        var sourceName = item.SourceApp?.Name ?? item.DeviceName ?? item.Source.BadgeText();
+        var sourceName = item.SourceApp?.DisplayName ?? item.DeviceName ?? item.Source.BadgeText();
         var text = new TextBlock
         {
             Text = $"{L10n.T("preview.source_label")} {sourceName}",

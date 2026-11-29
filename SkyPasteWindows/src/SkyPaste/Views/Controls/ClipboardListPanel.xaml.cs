@@ -3,8 +3,10 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -37,6 +39,8 @@ public partial class ClipboardListPanel : UserControl
     private SearchQuery _query = new(string.Empty);
     private DispatcherTimer? _searchDebounce;
     private DispatcherTimer? _pendingPrimaryAction;
+    private IInputElement? _focusBeforeOverlay;
+    private ContextMenu? _sourceMenu;
     private bool _suppressSearchCallback;
     [DllImport("user32.dll")]
     private static extern uint GetDoubleClickTime();
@@ -57,10 +61,6 @@ public partial class ClipboardListPanel : UserControl
         _app = app;
         _popoverMode = popoverMode;
 
-        // Both windows provide the system close button in the title bar.
-        BatchToggle.Visibility = popoverMode ? Visibility.Collapsed : Visibility.Visible;
-        CloseToggle.Visibility = Visibility.Collapsed;
-        StatsToggle.Visibility = popoverMode ? Visibility.Visible : Visibility.Collapsed;
         if (popoverMode)
         {
             PanelHeader.Visibility = Visibility.Collapsed;
@@ -71,7 +71,11 @@ public partial class ClipboardListPanel : UserControl
         L10n.LanguageChanged += RefreshLocalization;
         _app.Theme.ThemeChanged += RefreshTheme;
         Loaded += (_, _) => { RefreshLocalization(); ShowStartupNotice(); };
-        Unloaded += (_, _) => CancelPendingPrimaryAction();
+        Unloaded += (_, _) =>
+        {
+            CancelPendingPrimaryAction();
+            CloseSourceMenu();
+        };
     }
 
     // ---- public API -------------------------------------------------------------
@@ -79,12 +83,7 @@ public partial class ClipboardListPanel : UserControl
     public void OnStoreChanged() => Dispatcher.BeginInvoke(Rebuild);
 
     internal bool IsSearchFocused => SearchBox.IsKeyboardFocusWithin;
-
-    internal StackPanel DetachHeaderActions()
-    {
-        PanelHeader.Children.Remove(HeaderActions);
-        return HeaderActions;
-    }
+    internal bool IsConfirmationOpen => OverlayHost.Visibility == Visibility.Visible;
 
     internal void ReleaseSubscriptions()
     {
@@ -93,6 +92,7 @@ public partial class ClipboardListPanel : UserControl
         L10n.LanguageChanged -= RefreshLocalization;
         _app.Theme.ThemeChanged -= RefreshTheme;
         CancelPendingPrimaryAction();
+        CloseSourceMenu();
         _searchDebounce?.Stop();
         _batchBannerTimer?.Stop();
         _rebuildGeneration++;
@@ -103,7 +103,6 @@ public partial class ClipboardListPanel : UserControl
         HeaderTitle.Text = "SkyPaste";
         SetIconLabel(SearchToggle, "menu.search");
         SetIconLabel(BatchToggle, "panel.batch_select");
-        SetIconLabel(StatsToggle, "stats.title");
         SetIconLabel(SearchClear, "panel.clear_search");
         UpdateSourceMenuLabel();
         UpdateShortcutHint();
@@ -149,6 +148,15 @@ public partial class ClipboardListPanel : UserControl
     /// <summary>Central keyboard handler; returns true when the key was consumed.</summary>
     public bool HandleKeyDown(Key key, ModifierKeys modifiers)
     {
+        if (IsConfirmationOpen)
+        {
+            if (key == Key.Escape)
+            {
+                HideOverlay();
+                return true;
+            }
+            return false;
+        }
         if (IsSearchFocused)
         {
             return false;
@@ -215,9 +223,6 @@ public partial class ClipboardListPanel : UserControl
         public bool IsFavorite => Item.IsFavorite;
         public bool ShowThumbnail => Item.IsImage || Item.IsSingleImageFile;
         public byte[]? ThumbBytes;
-        public string? SourceBadge => Item.SourceApp?.Name;
-        public string? DeviceBadge => Item.DeviceName;
-        public bool IsDevice => Item.Source.IsDeviceSynced();
     }
 
     private RowModel? SelectedRow =>
@@ -414,7 +419,7 @@ public partial class ClipboardListPanel : UserControl
         var border = new Border
         {
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(9, 8, 9, 8),
+            Padding = _popoverMode ? new Thickness(9, 6, 9, 6) : new Thickness(9, 8, 9, 8),
             Tag = (row, index),
             Cursor = Cursors.Hand,
             ContextMenu = BuildRowContextMenu(item),
@@ -497,18 +502,16 @@ public partial class ClipboardListPanel : UserControl
             Foreground = (Brush)FindResource("Text.Secondary"),
             VerticalAlignment = VerticalAlignment.Center,
         });
-        var badgeName = row.SourceBadge ?? row.DeviceBadge;
-        if (badgeName is not null)
+        if (item.IsDeviceContent || item.Source == ClipboardSource.DesktopDevice || item.SourceApp is not null)
         {
-            metaStack.Children.Add(new TextBlock
-            {
-                Text = "  ·  " + (row.IsDevice ? "\uD83D\uDCF1 " : string.Empty) + badgeName,
-                FontSize = 10,
-                Foreground = (Brush)FindResource("Text.Secondary"),
-                VerticalAlignment = VerticalAlignment.Center,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = 140,
-            });
+            var sourceApp = !item.IsDeviceContent && item.SourceApp is { } app
+                ? new ClipboardSourceAppOption(app.ProcessId, app.Name, app.ExecutablePath)
+                : null;
+            var icon = SourceIcon.Create(sourceApp, 14, item.IsDeviceContent ? SourceIcon.DeviceGlyph : SourceIcon.DesktopGlyph);
+            icon.Margin = new Thickness(6, 0, 0, 0);
+            icon.SetResourceReference(TextElement.ForegroundProperty, "Text.Secondary");
+            AutomationProperties.SetName(icon, item.SourceApp?.DisplayName ?? item.DeviceName ?? item.Source.BadgeText());
+            metaStack.Children.Add(icon);
         }
         textStack.Children.Add(metaStack);
         Grid.SetColumn(textStack, 1);
@@ -551,7 +554,7 @@ public partial class ClipboardListPanel : UserControl
                 FontSize = 13,
                 FontFamily = GlyphFont,
                 Foreground = _batchSelection.Contains(item.Id)
-                    ? (Brush)FindResource("AccentBrush")
+                    ? (Brush)FindResource("AccentTextBrush")
                     : (Brush)FindResource("Text.Secondary"),
             });
         }
@@ -766,7 +769,7 @@ public partial class ClipboardListPanel : UserControl
                 {
                     glyph.Text = _batchSelection.Contains(batchId) ? "\uE73E" : "\uE739";
                     glyph.Foreground = _batchSelection.Contains(batchId)
-                        ? (System.Windows.Media.Brush)FindResource("AccentBrush")
+                        ? (System.Windows.Media.Brush)FindResource("AccentTextBrush")
                         : (System.Windows.Media.Brush)FindResource("Text.Secondary");
                 }
             }
@@ -941,8 +944,10 @@ public partial class ClipboardListPanel : UserControl
             confirmText: L10n.T("menu.delete"),
             onConfirm: () =>
             {
-                _app.Store.DeleteAllItemsOnDay(day);
-                _app.Toast.Show(L10n.Format("panel.batch_delete_success", items.Count));
+                var deleted = _app.Store.DeleteAllItemsOnDay(day);
+                _app.Toast.Show(deleted is { } count
+                    ? L10n.Format("panel.batch_delete_success", count)
+                    : L10n.T("menu.delete_failed"));
             });
         ShowOverlay(overlay);
     }
@@ -950,6 +955,10 @@ public partial class ClipboardListPanel : UserControl
     private FrameworkElement BuildConfirmDialog(string title, string message, string confirmText, Action onConfirm)
     {
         var root = new Grid { UseLayoutRounding = true, SnapsToDevicePixels = true };
+        KeyboardNavigation.SetTabNavigation(root, KeyboardNavigationMode.Cycle);
+        KeyboardNavigation.SetControlTabNavigation(root, KeyboardNavigationMode.Cycle);
+        var cancelButton = NewFooterButton(L10n.T("menu.cancel"), HideOverlay);
+        root.Loaded += (_, _) => Keyboard.Focus(cancelButton);
         var scrim = new Border { Background = (Brush)FindResource("Overlay.Scrim") };
         scrim.MouseLeftButtonDown += (_, _) => HideOverlay();
 
@@ -991,7 +1000,7 @@ public partial class ClipboardListPanel : UserControl
                         Margin = new Thickness(0, 16, 0, 0),
                         Children =
                         {
-                            NewFooterButton(L10n.T("menu.cancel"), () => HideOverlay()),
+                            cancelButton,
                             NewFooterButton(confirmText, () =>
                             {
                                 HideOverlay();
@@ -1011,6 +1020,8 @@ public partial class ClipboardListPanel : UserControl
 
     private void ShowOverlay(FrameworkElement overlay)
     {
+        CancelPendingPrimaryAction();
+        _focusBeforeOverlay = Keyboard.FocusedElement;
         OverlayHost.Content = overlay;
         OverlayHost.Visibility = Visibility.Visible;
     }
@@ -1019,6 +1030,15 @@ public partial class ClipboardListPanel : UserControl
     {
         OverlayHost.Content = null;
         OverlayHost.Visibility = Visibility.Collapsed;
+        if (_focusBeforeOverlay is UIElement { IsVisible: true, IsEnabled: true } previous)
+        {
+            Keyboard.Focus(previous);
+        }
+        else
+        {
+            Focus();
+        }
+        _focusBeforeOverlay = null;
     }
 
     // ---- filter chips -------------------------------------------------------------------
@@ -1225,6 +1245,7 @@ public partial class ClipboardListPanel : UserControl
         var label = _sourceSelection.Kind switch
         {
             ClipboardSourceSelection.SelectionKind.Device => L10n.T("filter.source_device"),
+            ClipboardSourceSelection.SelectionKind.Desktop => L10n.T("clipboard.source.desktop"),
             ClipboardSourceSelection.SelectionKind.App => app?.Name ?? L10n.T("filter.source_label"),
             _ => L10n.T("filter.source_all"),
         };
@@ -1233,6 +1254,7 @@ public partial class ClipboardListPanel : UserControl
         var glyph = _sourceSelection.Kind switch
         {
             ClipboardSourceSelection.SelectionKind.Device => SourceIcon.DeviceGlyph,
+            ClipboardSourceSelection.SelectionKind.Desktop => SourceIcon.DesktopGlyph,
             ClipboardSourceSelection.SelectionKind.App => "\uE7F4",
             _ => SourceIcon.AllAppsGlyph,
         };
@@ -1248,6 +1270,12 @@ public partial class ClipboardListPanel : UserControl
 
     private void OnSourceMenuClick(object sender, RoutedEventArgs e)
     {
+        if (_sourceMenu is { IsOpen: true })
+        {
+            CloseSourceMenu();
+            return;
+        }
+
         var menu = new ContextMenu
         {
             Style = (Style)FindResource("ListMenu"),
@@ -1261,21 +1289,59 @@ public partial class ClipboardListPanel : UserControl
             ClipboardSourceSelection.AllApps);
         var devices = NewSourceMenuItem(L10n.T("filter.source_device"), SourceIcon.DeviceGlyph,
             ClipboardSourceSelection.Device);
-        devices.IsEnabled = _app.Store.Items.Any(i => i.Source.IsDeviceSynced());
+        devices.IsEnabled = _app.Store.Items.Any(i => i.IsDeviceContent);
         menu.Items.Add(allApps);
         menu.Items.Add(new Separator { Style = separatorStyle });
         menu.Items.Add(devices);
+        if (_app.Store.Items.Any(i => i.Source == ClipboardSource.DesktopDevice))
+        {
+            menu.Items.Add(NewSourceMenuItem(L10n.T("clipboard.source.desktop"), SourceIcon.DesktopGlyph,
+                ClipboardSourceSelection.Desktop));
+        }
 
         if (_app.Store.SourceAppOptionsByFilter.TryGetValue(_selectedFilter, out var options) && options.Count > 0)
         {
             menu.Items.Add(new Separator { Style = separatorStyle });
             foreach (var option in options)
             {
-                menu.Items.Add(NewSourceMenuItem(option.Name, "\uE7F4",
+                menu.Items.Add(NewSourceMenuItem(option.DisplayName, "\uE7F4",
                     ClipboardSourceSelection.ForApp(option.ProcessId), option));
             }
         }
+        _sourceMenu = menu;
+        menu.Closed += (_, _) =>
+        {
+            if (_sourceMenu == menu)
+            {
+                CloseSourceMenu();
+            }
+        };
+        InputManager.Current.PreProcessInput += OnSourceMenuInput;
         menu.IsOpen = true;
+    }
+
+    private void OnSourceMenuInput(object sender, PreProcessInputEventArgs e)
+    {
+        if (_sourceMenu is { IsOpen: true }
+            && e.StagingItem.Input is MouseButtonEventArgs { ChangedButton: MouseButton.Left } mouse
+            && mouse.RoutedEvent == Mouse.PreviewMouseDownEvent
+            && new Rect(SourceMenuButton.RenderSize).Contains(mouse.GetPosition(SourceMenuButton)))
+        {
+            // Consume the press before the context menu dismisses and forwards it to the button.
+            e.Cancel();
+            CloseSourceMenu();
+        }
+    }
+
+    private void CloseSourceMenu()
+    {
+        if (_sourceMenu is not { } menu)
+        {
+            return;
+        }
+        _sourceMenu = null;
+        InputManager.Current.PreProcessInput -= OnSourceMenuInput;
+        menu.IsOpen = false;
     }
 
     private MenuItem NewSourceMenuItem(string header, string glyph, ClipboardSourceSelection selection,
@@ -1300,8 +1366,9 @@ public partial class ClipboardListPanel : UserControl
 
     // ---- search ------------------------------------------------------------------------------
 
-    private void OnSearchToggleClick(object sender, RoutedEventArgs e) =>
-        ToggleSearch(SearchBar.Visibility != Visibility.Visible);
+    private void OnSearchToggleClick(object sender, RoutedEventArgs e) => ToggleSearch();
+
+    internal void ToggleSearch() => ToggleSearch(SearchBar.Visibility != Visibility.Visible);
 
     private void ToggleSearch(bool open)
     {
@@ -1396,7 +1463,7 @@ public partial class ClipboardListPanel : UserControl
         {
             var allSelected = _flatRows.Count > 0
                               && _flatRows.All(r => _batchSelection.Contains(r.Item.Id));
-            FooterBatch.Children.Add(NewFooterButton(
+            var selectAllButton = NewFooterButton(
                 allSelected ? L10n.T("panel.batch_clear_selection") : L10n.T("panel.batch_select_all"),
                 () =>
                 {
@@ -1412,30 +1479,40 @@ public partial class ClipboardListPanel : UserControl
                         }
                     }
                     Rebuild();
-                }));
+                });
+            selectAllButton.IsEnabled = _flatRows.Count > 0;
+            FooterBatch.Children.Add(selectAllButton);
             var allFavorited = _batchSelection.Count > 0
                                && _flatRows.Where(r => _batchSelection.Contains(r.Item.Id)).All(r => r.Item.IsFavorite);
-            FooterBatch.Children.Add(NewFooterButton(
+            var favoriteButton = NewFooterButton(
                 allFavorited ? L10n.T("panel.batch_unfavorite_selected") : L10n.T("panel.batch_favorite_selected"),
                 () =>
                 {
                     var ids = _batchSelection.ToList();
                     var favorite = !allFavorited;
-                    _app.Store.SetFavorites(ids, favorite);
-                    ShowBatchBanner(L10n.Format(
-                        favorite ? "panel.batch_favorite_success" : "panel.batch_unfavorite_success", ids.Count));
-                }));
-            FooterBatch.Children.Add(NewFooterButton(L10n.T("panel.batch_delete_selected"), () =>
+                    ShowBatchBanner(_app.Store.SetFavorites(ids, favorite)
+                        ? L10n.Format(favorite ? "panel.batch_favorite_success" : "panel.batch_unfavorite_success", ids.Count)
+                        : L10n.T("menu.favorite_failed"));
+                });
+            favoriteButton.IsEnabled = _batchSelection.Count > 0;
+            FooterBatch.Children.Add(favoriteButton);
+            var deleteButton = NewFooterButton(L10n.T("panel.batch_delete_selected"), () =>
             {
                 var count = _batchSelection.Count;
-                _app.Store.DeleteItems(_batchSelection.ToList());
+                if (!_app.Store.DeleteItems(_batchSelection.ToList()))
+                {
+                    ShowBatchBanner(L10n.T("menu.delete_failed"));
+                    return;
+                }
                 _batchSelection.Clear();
                 ShowBatchBanner(L10n.Format("panel.batch_delete_success", count));
                 if (_flatRows.Count == 0)
                 {
                     _batchMode = false;
                 }
-            }, danger: true));
+            }, danger: true);
+            deleteButton.IsEnabled = _batchSelection.Count > 0;
+            FooterBatch.Children.Add(deleteButton);
             FooterBatch.Children.Add(NewFooterButton(L10n.T("panel.batch_done"), () =>
             {
                 _batchMode = false;
@@ -1449,7 +1526,7 @@ public partial class ClipboardListPanel : UserControl
                 ? L10n.T("menu.copy_selected")
                 : _app.Settings.AutoPasteEnabled
                     ? L10n.T("panel.paste_selected")
-                    : L10n.T("menu.copy_selected");
+                    : L10n.T("menu.copy_and_close");
             var primaryButton = NewFooterButton(primaryLabel, () =>
             {
                 if (SelectedRow is { } row)
@@ -1457,6 +1534,7 @@ public partial class ClipboardListPanel : UserControl
                     RunPrimaryAction(row.Item);
                 }
             });
+            primaryButton.IsEnabled = SelectedRow is not null;
             if (_popoverMode)
             {
                 TrayFooter.Children.Add(primaryButton);
@@ -1471,11 +1549,13 @@ public partial class ClipboardListPanel : UserControl
                     _app.Coordinator.ShowSettingsAfterMenu();
                 }));
                 TrayFooter.Children.Add(NewFooterButton(L10n.T("menu.quit"), () => _app.Quit()));
+                var trayButtonStyle = (Style)FindResource("TrayFooterButton");
                 for (var i = 0; i < TrayFooter.Children.Count; i++)
                 {
                     var button = (Button)TrayFooter.Children[i];
-                    button.Margin = new Thickness(0, 0, i == TrayFooter.Children.Count - 1 ? 0 : 6, 4);
-                    button.Padding = new Thickness(5, 6, 5, 6);
+                    button.Style = trayButtonStyle;
+                    button.ClearValue(MarginProperty);
+                    Grid.SetColumn(button, i * 2);
                     button.Content = new TextBlock
                     {
                         Text = (string)button.Content,
@@ -1487,13 +1567,15 @@ public partial class ClipboardListPanel : UserControl
             else
             {
                 FooterNormal.Children.Add(primaryButton);
-                FooterNormal.Children.Add(NewFooterButton(L10n.T("menu.copy"), () =>
+                var copyButton = NewFooterButton(L10n.T("menu.copy"), () =>
                 {
                     if (SelectedRow is { } row)
                     {
                         _app.Coordinator.CopyOnly(row.Item);
                     }
-                }));
+                });
+                copyButton.IsEnabled = SelectedRow is not null;
+                FooterNormal.Children.Add(copyButton);
             }
         }
     }
@@ -1512,22 +1594,6 @@ public partial class ClipboardListPanel : UserControl
         }
         button.Click += (_, _) => onClick();
         return button;
-    }
-
-    // ---- header buttons -------------------------------------------------------------------------
-
-    private void OnStatsClick(object sender, RoutedEventArgs e)
-    {
-        if (_popoverMode)
-        {
-            CloseRequested?.Invoke();
-        }
-        _app.Coordinator.ShowStatistics();
-    }
-    private void OnCloseClick(object sender, RoutedEventArgs e)
-    {
-        CancelPendingPrimaryAction();
-        CloseRequested?.Invoke();
     }
 
     // ---- context menu ------------------------------------------------------------------------------
@@ -1599,7 +1665,13 @@ public partial class ClipboardListPanel : UserControl
         {
             menu.Items.Add(new Separator { Style = (Style)FindResource("ListMenuSeparator") });
         }
-        AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () => _app.Store.DeleteItem(item), danger: true);
+        AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () =>
+        {
+            if (!_app.Store.DeleteItem(item))
+            {
+                _app.Toast.Show(L10n.T("menu.delete_failed"));
+            }
+        }, danger: true);
         return menu;
     }
 

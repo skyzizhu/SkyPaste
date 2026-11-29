@@ -2,8 +2,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using SkyPaste.Core.Core;
 using SkyPaste.Core.Localization;
+using SkyPaste.Core.Models;
 using SkyPaste.Services;
+using SkyPaste.Views.Controls;
 
 namespace SkyPaste;
 
@@ -16,6 +20,15 @@ public partial class SettingsWindow : Window
     private readonly App _app;
     private bool _loading = true;
     private bool _draggingHistoryLimit;
+
+    private sealed record SupportRecommendation(string Title, string Subtitle, string Action, Uri Destination,
+        BitmapImage Icon, int IconSize, bool HasDivider)
+    {
+        public static SupportRecommendation Localized(string title, string subtitle, string action, string destination,
+            string asset, int size, bool hasDivider = true) =>
+            new(L10n.T(title), L10n.T(subtitle), L10n.T(action), new Uri(destination),
+                new BitmapImage(new Uri($"pack://application:,,,/SkyPaste;component/Assets/{asset}")), size, hasDivider);
+    }
 
     public SettingsWindow(App app)
     {
@@ -42,18 +55,16 @@ public partial class SettingsWindow : Window
         BuildKeyOptions();
         ApplyLocalization();
         LoadSettings();
-        UpdateQrPanel();
+        GeneralNavigation.IsChecked = true;
         BuildRecentAppChips();
 
-        _app.LanSync.StatusChanged += UpdateLanSyncStatus;
-        _app.LanSync.IpChanged += OnLanIpChanged;
         _app.HotKeys.RegistrationChanged += UpdateHotKeyDisplay;
+        _app.DesktopSync.DevicesChanged += RefreshDesktopDevices;
         L10n.LanguageChanged += ApplyLocalization;
         Closed += (_, _) =>
         {
-            _app.LanSync.StatusChanged -= UpdateLanSyncStatus;
-            _app.LanSync.IpChanged -= OnLanIpChanged;
             _app.HotKeys.RegistrationChanged -= UpdateHotKeyDisplay;
+            _app.DesktopSync.DevicesChanged -= RefreshDesktopDevices;
             L10n.LanguageChanged -= ApplyLocalization;
         };
 
@@ -82,15 +93,13 @@ public partial class SettingsWindow : Window
         AltToggleLabel.Text = L10n.T("settings.alt");
         WinToggleLabel.Text = L10n.T("settings.win");
 
-        LanSyncLabel.Text = L10n.T("settings.lan_sync");
         WindowsClipboardSettingsButton.Content = L10n.T("settings.windows_clipboard");
-        LanSyncHint.Text = L10n.T("settings.lan_sync_hint");
-        LanSyncUploadLabel.Text = L10n.T("settings.lan_sync_upload");
-        LanSyncReceiveLabel.Text = L10n.T("settings.lan_sync_receive");
-        DeviceNameLabel.Text = L10n.T("settings.lan_sync_device_name");
-        PortLabel.Text = L10n.T("settings.lan_sync_port");
-        TokenLabel.Text = L10n.T("settings.lan_sync_token");
-        TokenHint.Text = L10n.T("settings.lan_sync_token_hint");
+        WindowsClipboardSettingsHint.Text = L10n.T("settings.windows_clipboard_hint");
+        DesktopSyncLabel.Text = L10n.T("settings.desktop_sync");
+        DesktopSyncHint.Text = L10n.T("settings.desktop_sync_hint");
+        RefreshDesktopDevices();
+        PhoneClipboardLabel.Text = L10n.T("settings.capture_phone_clipboard");
+        PhoneClipboardHint.Text = L10n.T("settings.capture_phone_clipboard_hint");
         PrivacyFilterLabel.Text = L10n.T("settings.privacy_filter");
         PrivacyFilterHint.Text = L10n.T("settings.privacy_filter_hint");
 
@@ -100,11 +109,15 @@ public partial class SettingsWindow : Window
         IgnoreAppsExample.Text = L10n.T("settings.ignore_apps_example");
         RecentLabel.Text = L10n.T("settings.ignore_apps_suggestions");
 
-        AboutSubtitle.Text = L10n.T("about.subtitle");
-        OpenLicenseLabel.Text = L10n.T("about.open_license");
-        WenPaiTitle.Text = L10n.T("wenpai.title");
-        WenPaiSubtitle.Text = L10n.T("wenpai.subtitle");
-        WenPaiButton.Content = L10n.T("wenpai.open");
+        SupportRecommendations.ItemsSource = new[]
+        {
+            SupportRecommendation.Localized("app.title", "settings.website_subtitle", "settings.website_action",
+                "https://skypaste.yourtools.xyz/", "icon.png", 58, hasDivider: false),
+            SupportRecommendation.Localized("yourtools.title", "yourtools.subtitle", "yourtools.open",
+                "https://apps.apple.com/us/app/your-tools-ai-toolbox/id6670400942", "yourtools-logo.jpg", 49),
+            SupportRecommendation.Localized("wenpai.title", "wenpai.subtitle", "wenpai.open",
+                "https://wol.yourtools.xyz/", "wenpai-icon.png", 49),
+        };
 
         SetComboItemsText(AppearanceMode,
             "appearance.system", "appearance.light", "appearance.dark");
@@ -115,10 +128,9 @@ public partial class SettingsWindow : Window
 
         var version = typeof(App).Assembly.GetName().Version;
         VersionText.Text = L10n.Format("settings.version_format",
-            version?.ToString() ?? "0.1.0", "Windows 10/11");
+            version?.ToString() ?? "0.1.0", "Windows\u00A010/11");
         MaxRecordsValue.Text = L10n.Format("settings.max_records", _app.Settings.HistoryLimit);
         UpdateHotKeyDisplay();
-        UpdateLanSyncStatus();
     }
 
     private static void SetComboItemsText(System.Windows.Controls.ComboBox combo, params string[] keys)
@@ -164,18 +176,13 @@ public partial class SettingsWindow : Window
         ShiftToggle.IsChecked = settings.HotKeyShift;
         AltToggle.IsChecked = settings.HotKeyAlt;
         WinToggle.IsChecked = settings.HotKeyWin;
-        LanSyncToggle.IsChecked = settings.LanSyncEnabled;
-        LanSyncUploadToggle.IsChecked = settings.LanSyncUploadEnabled;
-        LanSyncReceiveToggle.IsChecked = settings.LanSyncReceiveEnabled;
-        DeviceNameBox.Text = settings.DeviceName;
-        PortBox.Text = settings.LanSyncPort.ToString();
-        TokenBox.Text = settings.LanSyncToken;
         PrivacyFilterToggle.IsChecked = settings.PrivacyFilteringEnabled;
+        PhoneClipboardToggle.IsChecked = settings.CapturePhoneClipboard;
+        DesktopSyncToggle.IsChecked = _app.DesktopSync.Enabled;
         HistoryLimitSlider.Value = settings.HistoryLimit;
         MaxRecordsValue.Text = L10n.Format("settings.max_records", settings.HistoryLimit);
         IgnoreAppsBox.Text = settings.IgnoredAppsInput;
         UpdateHotKeyDisplay();
-        UpdateLanSyncStatus();
         _loading = false;
     }
 
@@ -198,30 +205,58 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void OnSectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { CommandParameter: GroupBox selected })
+        {
+            foreach (var section in SettingsSections.Children.OfType<GroupBox>())
+            {
+                section.Visibility = section == selected ? Visibility.Visible : Visibility.Collapsed;
+            }
+            SettingsScroll.ScrollToTop();
+        }
+    }
+
     private void BuildRecentAppChips()
     {
         RecentHost.Children.Clear();
         var ignored = _app.Settings.IgnoredApps;
         var recent = _app.Store.Items
-            .Select(i => i.SourceApp?.Name)
-            .Where(name => name is not null && !ignored.Contains(name!.ToLowerInvariant()))
-            .Distinct()
+            .Select(item => item.SourceApp)
+            .OfType<ClipboardSourceApp>()
+            .Where(app => !string.IsNullOrWhiteSpace(app.Name) && !ignored.Contains(app.Name.ToLowerInvariant()))
+            .GroupBy(app => app.Name, StringComparer.OrdinalIgnoreCase)
             .Take(8)
+            .Select(group => group.FirstOrDefault(app => app.ExecutablePath is not null) ?? group.First())
             .ToList();
-        foreach (var name in recent)
+        RecentLabel.Visibility = RecentHost.Visibility = recent.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var app in recent)
         {
+            var content = new DockPanel();
+            var icon = SourceIcon.Create(new ClipboardSourceAppOption(app.ProcessId, app.Name, app.ExecutablePath), 15, "\uE7F4");
+            icon.Margin = new Thickness(0, 0, 6, 0);
+            content.Children.Add(icon);
+            content.Children.Add(new TextBlock
+            {
+                Text = app.Name,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
             var chip = new Button
             {
                 Style = (Style)FindResource("CapsuleButton"),
-                Content = name,
-                Margin = new Thickness(0, 0, 6, 6),
+                Content = content,
+                Margin = new Thickness(0, 0, 7, 6),
+                MaxWidth = 264,
+                ToolTip = app.Name,
             };
+            System.Windows.Automation.AutomationProperties.SetName(chip, app.Name);
             chip.Click += (_, _) =>
             {
                 IgnoreAppsBox.Text = string.IsNullOrWhiteSpace(IgnoreAppsBox.Text)
-                    ? name
-                    : IgnoreAppsBox.Text.TrimEnd() + ", " + name;
-                SaveIgnoreApps();
+                    ? app.Name
+                    : IgnoreAppsBox.Text.TrimEnd() + ", " + app.Name;
             };
             RecentHost.Children.Add(chip);
         }
@@ -280,8 +315,13 @@ public partial class SettingsWindow : Window
         await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:clipboard"));
     }
 
-    private void OnOpenWenPai(object sender, RoutedEventArgs e) =>
-        _app.Coordinator.OpenInBrowser(new Uri("https://wol.yourtools.xyz/"));
+    private void OnOpenRecommendation(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { CommandParameter: Uri destination })
+        {
+            _app.Coordinator.OpenInBrowser(destination);
+        }
+    }
 
     private void OnToggleChanged(object sender, RoutedEventArgs e)
     {
@@ -298,25 +338,13 @@ public partial class SettingsWindow : Window
         {
             settings.AutoPasteEnabled = AutoPasteToggle.IsChecked == true;
         }
-        else if (sender == LanSyncToggle)
+        else if (sender == DesktopSyncToggle)
         {
-            if (LanSyncToggle.IsChecked == true && !_app.Settings.LanSyncHintShown)
-            {
-                // Show before applying so the firewall prompt appears right after the user reads it.
-                MessageBox.Show(this, L10n.T("settings.lan_sync_firewall_hint"),
-                    L10n.T("settings.lan_sync"), MessageBoxButton.OK, MessageBoxImage.Information);
-                _app.Settings.LanSyncHintShown = true;
-            }
-            settings.LanSyncEnabled = LanSyncToggle.IsChecked == true;
-            UpdateQrPanel();
+            _app.DesktopSync.SetEnabled(DesktopSyncToggle.IsChecked == true);
         }
-        else if (sender == LanSyncUploadToggle)
+        else if (sender == PhoneClipboardToggle)
         {
-            settings.LanSyncUploadEnabled = LanSyncUploadToggle.IsChecked == true;
-        }
-        else if (sender == LanSyncReceiveToggle)
-        {
-            settings.LanSyncReceiveEnabled = LanSyncReceiveToggle.IsChecked == true;
+            settings.CapturePhoneClipboard = PhoneClipboardToggle.IsChecked == true;
         }
         else if (sender == PrivacyFilterToggle)
         {
@@ -329,6 +357,67 @@ public partial class SettingsWindow : Window
             settings.HotKeyAlt = AltToggle.IsChecked == true;
             settings.HotKeyWin = WinToggle.IsChecked == true;
             UpdateHotKeyDisplay();
+        }
+    }
+
+    private void RefreshDesktopDevices()
+    {
+        DesktopDevicesHost.Children.Clear();
+        var sync = _app.DesktopSync;
+        if (!sync.Enabled)
+        {
+            DesktopDevicesHost.Visibility = Visibility.Collapsed;
+            return;
+        }
+        DesktopDevicesHost.Visibility = Visibility.Visible;
+        var devices = sync.Devices;
+        if (sync.LocalIdentifier is { } identifier)
+        {
+            AddStatus(L10n.Format("settings.desktop_sync_this_device", identifier));
+        }
+        if (!sync.Running || devices.Count == 0)
+        {
+            AddStatus(L10n.T(sync.Running ? "settings.desktop_sync_searching" : "settings.desktop_sync_unavailable"));
+        }
+        foreach (var device in devices)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 2) };
+            var action = new Button
+            {
+                Style = (Style)FindResource("CapsuleButton"),
+                Content = L10n.T(device.IsTrusted ? "settings.desktop_sync_forget" : "settings.desktop_sync_trust"),
+                Margin = new Thickness(12, 0, 0, 0),
+            };
+            action.Click += (_, _) => sync.SetTrusted(device.Key, !device.IsTrusted);
+            DockPanel.SetDock(action, Dock.Right);
+            row.Children.Add(action);
+            var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            identity.Children.Add(new TextBlock
+            {
+                Text = device.Name,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = (Brush)FindResource("Text.Primary"),
+            });
+            identity.Children.Add(new TextBlock
+            {
+                Text = $"{device.Identifier} · {L10n.T(device.IsOnline ? "settings.desktop_sync_nearby" : "settings.desktop_sync_offline")}",
+                FontSize = 11,
+                Foreground = (Brush)FindResource("Text.Secondary"),
+            });
+            row.Children.Add(identity);
+            DesktopDevicesHost.Children.Add(row);
+        }
+
+        void AddStatus(string text)
+        {
+            DesktopDevicesHost.Children.Add(new TextBlock
+            {
+                Text = text,
+                FontSize = 12,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (Brush)FindResource("Text.Secondary"),
+                Margin = new Thickness(0, 2, 0, 0),
+            });
         }
     }
 
@@ -348,49 +437,7 @@ public partial class SettingsWindow : Window
         HotKeyWarning.Text = !_app.Settings.HasHotKeyModifier
             ? L10n.T("hotkey.requires_modifier")
             : _app.HotKeys.IsRegistered ? string.Empty : L10n.T("hotkey.register_failed");
-    }
-
-    private void OnDeviceNameFocusLost(object sender, KeyboardFocusChangedEventArgs e) => CommitDeviceName();
-
-    private void OnDeviceNameKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            CommitDeviceName();
-            e.Handled = true;
-        }
-    }
-
-    private void CommitDeviceName()
-    {
-        if (_loading)
-        {
-            return;
-        }
-        _app.Settings.DeviceName = DeviceNameBox.Text;
-        DeviceNameBox.Text = _app.Settings.DeviceName;
-    }
-
-    private void OnPortFocusLost(object sender, KeyboardFocusChangedEventArgs e) => CommitPort();
-
-    private void OnPortKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            CommitPort();
-            e.Handled = true;
-        }
-    }
-
-    private void CommitPort()
-    {
-        if (!_loading && int.TryParse(PortBox.Text, out var port) && port is >= 1024 and <= 65535
-            && port != _app.Settings.LanSyncPort)
-        {
-            _app.Settings.LanSyncPort = port;
-            UpdateQrPanel();
-        }
-        PortBox.Text = _app.Settings.LanSyncPort.ToString();
+        HotKeyWarning.Visibility = HotKeyWarning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnHistoryLimitChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -435,76 +482,5 @@ public partial class SettingsWindow : Window
             return;
         }
         SaveIgnoreApps();
-    }
-
-    private void UpdateQrPanel()
-    {
-        var enabled = _app.Settings.LanSyncEnabled;
-        QrPanel.Visibility = enabled ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
-        if (!enabled)
-        {
-            return;
-        }
-        QrLabel.Text = L10n.T("settings.lan_sync_qr");
-        QrHint.Text = L10n.T("settings.lan_sync_qr_hint");
-        var url = _app.LanSync.PairingUrl;
-        QrUrlText.Text = url;
-        QrMetaText.Text = "IP: " + (Core.Services.LanSyncService.LocalIPv4 ?? "-")
-            + " · " + L10n.Format("settings.lan_sync_qr_generated", DateTime.Now.ToString("HH:mm:ss"));
-        try
-        {
-            using var generator = new QRCoder.QRCodeGenerator();
-            var data = generator.CreateQrCode(url, QRCoder.QRCodeGenerator.ECCLevel.M);
-            var png = new QRCoder.PngByteQRCode(data).GetGraphic(10);
-            var image = System.Windows.Media.Imaging.BitmapFrame.Create(
-                new System.IO.MemoryStream(png), System.Windows.Media.Imaging.BitmapCreateOptions.None,
-                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
-            QrImage.Source = image;
-        }
-        catch (Exception)
-        {
-            QrImage.Source = null;
-        }
-    }
-
-    private void OnLanIpChanged(string ip)
-    {
-        Dispatcher.Invoke(() =>
-        {
-            UpdateQrPanel();
-            _app.Toast.Show(L10n.Format("settings.lan_sync_ip_changed_toast", ip));
-        });
-    }
-
-    private void UpdateLanSyncStatus()
-    {
-        var status = _app.LanSync.Status switch
-        {
-            Core.Services.LanSyncStatus.Synced => L10n.T("settings.lan_sync_status_synced"),
-            Core.Services.LanSyncStatus.Syncing => L10n.T("settings.lan_sync_status_syncing"),
-            Core.Services.LanSyncStatus.Unavailable => L10n.T("settings.lan_sync_status_unavailable"),
-            Core.Services.LanSyncStatus.Error => L10n.Format("settings.lan_sync_status_error", _app.LanSync.StatusError ?? ""),
-            _ => L10n.T("settings.lan_sync_status_disabled"),
-        };
-        LanSyncStatus.Text = status;
-    }
-
-    private void OnOpenLicense(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var license = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "LICENSE");
-            if (System.IO.File.Exists(license))
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = license,
-                    UseShellExecute = true,
-                });
-            }
-        }
-        catch (Exception)
-        {
-        }
     }
 }

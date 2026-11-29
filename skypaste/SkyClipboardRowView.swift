@@ -286,7 +286,12 @@ struct ClipboardRowView: View {
 
     @ViewBuilder
     private var sourceBadgeView: some View {
-        if let sourceApp = item.sourceApp {
+        if item.source == .desktopDevice {
+            Image(systemName: "desktopcomputer")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(Color.accentColor.opacity(0.9))
+                .help(item.sourceApp?.name ?? L10n.tr("clipboard.source.desktop"))
+        } else if let sourceApp = item.sourceApp {
             Group {
                 if let sourceBadgeIcon {
                     Image(nsImage: sourceBadgeIcon)

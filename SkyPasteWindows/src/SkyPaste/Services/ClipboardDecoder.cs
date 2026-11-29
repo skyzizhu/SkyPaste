@@ -338,6 +338,10 @@ public static class ClipboardWriter
         var files = new StringCollection();
         foreach (var path in paths)
         {
+            if (!DragOutService.PathExists(path))
+            {
+                throw new FileNotFoundException("A clipboard file or directory no longer exists.", path);
+            }
             files.Add(path);
         }
         var dataObject = new DataObject();

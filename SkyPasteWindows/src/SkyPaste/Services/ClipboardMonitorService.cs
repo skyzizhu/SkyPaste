@@ -55,7 +55,7 @@ public sealed class ClipboardMonitorService : IDisposable
         }
     }
 
-    public event Action<ClipboardItem>? ClipboardCaptured;
+    public event Action<ClipboardItem, bool>? ClipboardCaptured;
 
     public ClipboardMonitorService(AppSettingsService settings)
     {
@@ -139,9 +139,9 @@ public sealed class ClipboardMonitorService : IDisposable
     }
 
     /// <summary>Immediately records whatever is on the clipboard (mirrors macOS startup capture).</summary>
-    public void CaptureStartupClipboard() => CaptureClipboard();
+    public void CaptureStartupClipboard() => CaptureClipboard(isStartupCapture: true);
 
-    private void CaptureClipboard()
+    private void CaptureClipboard(bool isStartupCapture = false)
     {
         if (_writeDepth > 0)
         {
@@ -159,7 +159,7 @@ public sealed class ClipboardMonitorService : IDisposable
         }
         if (item is null)
         {
-            ScheduleDecodeRetry();
+            ScheduleDecodeRetry(isStartupCapture);
             return;
         }
         _decodeRetries = 0;
@@ -178,15 +178,15 @@ public sealed class ClipboardMonitorService : IDisposable
 
         if (_ui is not null)
         {
-            _ui.Post(_ => ClipboardCaptured?.Invoke(item!), null);
+            _ui.Post(_ => ClipboardCaptured?.Invoke(item, isStartupCapture), null);
         }
         else
         {
-            ClipboardCaptured?.Invoke(item);
+            ClipboardCaptured?.Invoke(item, isStartupCapture);
         }
     }
 
-    private void ScheduleDecodeRetry()
+    private void ScheduleDecodeRetry(bool isStartupCapture)
     {
         if (_decodeRetries >= MaxDecodeRetries)
         {
@@ -199,7 +199,7 @@ public sealed class ClipboardMonitorService : IDisposable
         _decodeRetryTimer.Tick += (_, _) =>
         {
             _decodeRetryTimer?.Stop();
-            CaptureClipboard();
+            CaptureClipboard(isStartupCapture);
         };
         _decodeRetryTimer.Start();
     }

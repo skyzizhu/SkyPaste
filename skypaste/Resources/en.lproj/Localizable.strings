@@ -261,20 +261,15 @@
 "stats.apps.empty" = "No source app data yet";
 "stats.apps.note" = "Only identifiable Mac apps are included. Percentages use app-attributed copies; previously deleted history cannot be recovered.";
 
-"settings.lan_sync" = "LAN Sync (Windows & Phones)";
-
-"settings.lan_sync_token" = "Pairing Token";
-
-"settings.lan_sync_token_hint" = "Windows SkyPaste uses this token to pair with this Mac over the local network.";
-
-"settings.lan_sync_hint2" = "Syncs clipboard text between this Mac and Windows PCs on the same network.";
-
-"settings.lan_sync_qr" = "Web clipboard QR code";
-
-"settings.lan_sync_qr_hint" = "Scan with your phone camera to open the web clipboard (no app needed).";
-
-"settings.lan_sync_qr_generated" = "QR generated at %@";
-
-"settings.lan_sync_ip_changed_toast" = "LAN IP changed to %@ — re-scan the pairing QR";
+"settings.desktop_sync" = "Computer sync";
+"settings.desktop_sync_hint" = "On the same network, turn on sync and trust the other computer on both devices. Match the device IDs before trusting.";
+"settings.desktop_sync_this_device" = "This computer: %@";
+"settings.desktop_sync_searching" = "Looking for computers on the local network…";
+"settings.desktop_sync_unavailable" = "Sync could not start. Turn it off and back on to retry.";
+"settings.desktop_sync_nearby" = "Nearby";
+"settings.desktop_sync_offline" = "Offline";
+"settings.desktop_sync_trust" = "Trust";
+"settings.desktop_sync_forget" = "Remove trust";
+"clipboard.source.desktop" = "Computer clipboard";
 
 "clipboard.source.lan" = "LAN Sync";

@@ -21,12 +21,6 @@ public partial class TextPreviewWindow : Window
         InitializeComponent();
         _app = app;
         _item = item;
-        Title = item.IsEmail ? L10n.T("preview.email_title")
-            : item.IsUrl ? L10n.T("preview.url_title")
-            : item.IsCode ? L10n.T("preview.code_title")
-            : L10n.T("preview.text_title");
-        PreviewTitle.Text = Title;
-        PreviewSource.Content = SourceIcon.CreatePreviewLabel(item);
         Width = 960;
         Height = 680;
         MinWidth = 700;
@@ -35,12 +29,9 @@ public partial class TextPreviewWindow : Window
         ShowInTaskbar = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
 
-        CopyLabel.Text = item.IsUrl ? L10n.T("menu.copy_link") : L10n.T("menu.copy");
-        FavoriteLabel.Text = item.IsFavorite ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
-        EmailLabel.Text = L10n.T("menu.open_email");
-        BrowserLabel.Text = L10n.T("menu.open_in_browser");
-        ShareLabel.Text = L10n.T("menu.share");
-        TranslateLabel.Text = L10n.T("menu.translate");
+        ApplyLocalization();
+        L10n.LanguageChanged += ApplyLocalization;
+        Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalization;
         TranslateButton.Visibility = AppCoordinator.CanTranslate(item) ? Visibility.Visible : Visibility.Collapsed;
 
         var text = item.TextValue ?? string.Empty;
@@ -63,6 +54,22 @@ public partial class TextPreviewWindow : Window
                 Close();
             }
         };
+    }
+
+    private void ApplyLocalization()
+    {
+        Title = _item.IsEmail ? L10n.T("preview.email_title")
+            : _item.IsUrl ? L10n.T("preview.url_title")
+            : _item.IsCode ? L10n.T("preview.code_title")
+            : L10n.T("preview.text_title");
+        PreviewTitle.Text = Title;
+        PreviewSource.Content = SourceIcon.CreatePreviewLabel(_item);
+        CopyLabel.Text = L10n.T(_item.IsUrl ? "menu.copy_link" : "menu.copy");
+        UpdateFavoriteLabel();
+        EmailLabel.Text = L10n.T("menu.open_email");
+        BrowserLabel.Text = L10n.T("menu.open_in_browser");
+        ShareLabel.Text = L10n.T("menu.share");
+        TranslateLabel.Text = L10n.T("menu.translate");
     }
 
     private void OnCopy(object sender, RoutedEventArgs e) => _app.Coordinator.CopyOnly(_item);
