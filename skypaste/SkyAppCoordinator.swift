@@ -12,6 +12,8 @@ final class AppCoordinator {
     private var panelWindow: NSWindow?
     private var debugWindow: NSWindow?
     private var settingsWindow: NSWindow?
+    let transfers: TransferCenter
+    private var transferWindow: NSWindow?
     private var statisticsWindow: NSWindow?
     private var imagePreviewWindow: NSWindow?
     private var textPreviewWindow: NSWindow?
@@ -31,6 +33,8 @@ final class AppCoordinator {
         self.cloudSync = cloudSync
         let desktopSync = DesktopClipboardSync.shared
         self.desktopSync = desktopSync
+        let transfers = TransferCenter(sync: desktopSync, store: store)
+        self.transfers = transfers
         desktopSync.onText = { [weak store] id, text, name, platform in
             store?.addDesktopText(id: id, text: text, deviceName: name, platform: platform)
         }
@@ -43,8 +47,11 @@ final class AppCoordinator {
         store.onFreshLocalImageCopied = { [weak desktopSync] data in
             desktopSync?.sendImage(data)
         }
-        desktopSync.onFileOffer = { [weak store] id, offer, name, platform in
+        desktopSync.onFileOffer = { [weak store, weak transfers] id, offer, name, platform in
             store?.addDesktopFileOffer(id: id, offer: offer, deviceName: name, platform: platform)
+            if let item = store?.items.first(where: { $0.id == id && $0.desktopFileOffer == offer }) {
+                transfers?.register(item, incoming: true)
+            }
         }
         store.onFreshLocalFilesCopied = { [weak desktopSync] urls in
             desktopSync?.offerFiles(urls)
@@ -95,7 +102,7 @@ extension AppCoordinator {
     }
 
     private func makePanelView() -> PanelView {
-        PanelView(store: store, settings: settings, onPick: { [weak self] item in
+        PanelView(store: store, settings: settings, transfers: transfers, onPick: { [weak self] item in
             self?.paste(item)
         }, onCopy: { [weak self] item in
             self?.copyOnly(item)
@@ -189,6 +196,26 @@ extension AppCoordinator {
 
     var isSettingsWindowVisible: Bool {
         settingsWindow?.isVisible == true
+    }
+
+    func showTransfers(focus: UUID? = nil) {
+        let window = transferWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 530),
+            styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+        if transferWindow == nil {
+            window.isReleasedWhenClosed = false
+            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            window.center()
+            transferWindow = window
+        }
+        window.title = L10n.tr("transfer.title")
+        window.contentView = NSHostingView(rootView: TransferCenterView(center: transfers, sync: desktopSync, focus: focus) { [weak self] item in
+            self?.showFileSystemPreview(for: self?.store.items.first { $0.id == item.id && $0.desktopFileOffer == nil } ?? item)
+        })
+        window.appearance = settings.appearanceMode.nsAppearance
+        NSApp.activate(ignoringOtherApps: true)
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
     }
 
     func showStatisticsWindow() {
@@ -381,13 +408,11 @@ extension AppCoordinator {
 
     func showFileSystemPreview(for item: ClipboardItem) {
         guard item.isFileCollection || item.desktopFileOffer != nil else { return }
-        let rootView: AnyView
-        if let offer = item.desktopFileOffer {
-            rootView = AnyView(DesktopFileOfferView(item: item, offer: offer, sync: desktopSync, store: store) { [weak self] completed in
-                self?.showFileSystemPreview(for: completed)
-            })
-        } else {
-            rootView = AnyView(FileSystemPreviewView(
+        if let job = transfers.register(item) {
+            showTransfers(focus: job.id)
+            return
+        }
+        let rootView = FileSystemPreviewView(
                 store: store,
                 item: item,
                 onCopy: { [weak self] in
@@ -405,8 +430,7 @@ extension AppCoordinator {
                 onSaveAs: { [weak self] in
                     self?.saveAs(item)
                 }
-            ))
-        }
+            )
 
         if fileSystemPreviewWindow == nil {
             let window = NSWindow(
@@ -590,9 +614,19 @@ extension AppCoordinator {
 
 @MainActor
 extension AppCoordinator {
+    func updateLocalizedWindowTitles() {
+        transferWindow?.title = L10n.tr("transfer.title")
+        statisticsWindow?.title = L10n.tr("stats.title")
+        fileSystemPreviewWindow?.title = L10n.tr("preview.file_system_title")
+        imagePreviewWindow?.title = L10n.tr("preview.title")
+        textPreviewWindow?.title = L10n.tr("preview.text_title")
+        settingsWindow?.title = L10n.tr("menu.preferences")
+        toastModel.message = L10n.tr("menu.copy_success")
+    }
+
     func applyAppearance() {
         let appearance = settings.appearanceMode.nsAppearance
-        [panelWindow, debugWindow, settingsWindow, statisticsWindow, imagePreviewWindow, textPreviewWindow, fileSystemPreviewWindow].forEach { window in
+        [panelWindow, debugWindow, settingsWindow, transferWindow, statisticsWindow, imagePreviewWindow, textPreviewWindow, fileSystemPreviewWindow].forEach { window in
             window?.appearance = appearance
         }
     }

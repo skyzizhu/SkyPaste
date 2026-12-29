@@ -53,11 +53,26 @@ final class DesktopClipboardSync: ObservableObject {
     private var pendingImages = 0
     private let imageQueue = DispatchQueue(label: "com.huaibor.skypaste.desktop-image", qos: .userInitiated)
     private var received: [UUID: Int64] = [:]
-    private struct OfferedFiles {
+    private struct OfferedFiles: Codable {
         let roots: [DesktopFileTransfer.Source]
+        let bookmarks: [Data]?
         let recipients: Set<String>
         let expires: Date
+
+        func resolved() -> [DesktopFileTransfer.Source]? {
+            guard let bookmarks else { return roots }
+            guard bookmarks.count == roots.count else { return nil }
+            var result: [DesktopFileTransfer.Source] = []
+            for (bookmark, source) in zip(bookmarks, roots) {
+                var stale = false
+                guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI, .withoutMounting],
+                                         bookmarkDataIsStale: &stale), !stale, url.path == source.url.path else { return nil }
+                result.append(.init(url: url, entry: source.entry, modified: source.modified))
+            }
+            return result
+        }
     }
+
     private var offeredFiles: [UUID: OfferedFiles] = [:]
     private var fileRequests: [UUID: Int64] = [:]
     private var servingFiles = 0
@@ -77,9 +92,23 @@ final class DesktopClipboardSync: ObservableObject {
         if !trusted.isEmpty, enablesFilesOnTrust {
             defaults.set(filesEnabled, forKey: "desktopSync.files")
         }
+        if enabled, filesEnabled, let data = defaults.data(forKey: "desktopSync.offers"),
+           let saved = try? PropertyListDecoder().decode([UUID: OfferedFiles].self, from: data) {
+            offeredFiles = saved.filter { $0.value.expires > Date() && $0.value.bookmarks != nil }
+            persistOffers()
+        }
         // Retire the previous web pairing preferences while keeping the clipboard database.
         for key in ["Id", "Token", "Port", "DeviceName", "Peers", "Enabled", "HintShown"] {
             defaults.removeObject(forKey: "settings.lanSync" + key)
+        }
+    }
+
+    private func persistOffers() {
+        let saved = offeredFiles.filter { $0.value.bookmarks != nil && $0.value.expires > Date() }
+        if saved.isEmpty {
+            defaults.removeObject(forKey: "desktopSync.offers")
+        } else {
+            defaults.set(try? PropertyListEncoder().encode(saved), forKey: "desktopSync.offers")
         }
     }
 
@@ -92,7 +121,7 @@ final class DesktopClipboardSync: ObservableObject {
     func setFilesEnabled(_ enabled: Bool) {
         let changed = filesEnabled != enabled
         defaults.set(enabled, forKey: "desktopSync.files")
-        if !enabled { offeredFiles.removeAll() }
+        if !enabled { offeredFiles.removeAll(); persistOffers() }
         filesEnabled = enabled
         if changed { broadcastAnnouncement() }
     }
@@ -113,6 +142,12 @@ final class DesktopClipboardSync: ObservableObject {
             trusted[key] = peer.name
         } else if !allowed {
             trusted.removeValue(forKey: key)
+            for (id, offer) in offeredFiles where offer.recipients.contains(key) {
+                let others = offer.recipients.subtracting([key])
+                offeredFiles[id] = others.isEmpty ? nil : OfferedFiles(roots: offer.roots, bookmarks: offer.bookmarks,
+                    recipients: others, expires: offer.expires)
+            }
+            persistOffers()
         }
         defaults.set(trusted, forKey: "desktopSync.trusted")
         if enableFiles { setFilesEnabled(true) }
@@ -172,7 +207,7 @@ final class DesktopClipboardSync: ObservableObject {
         identity = nil
         nearby.removeAll()
         received.removeAll()
-        offeredFiles.removeAll()
+        if !enabled { offeredFiles.removeAll(); persistOffers() }
         fileRequests.removeAll()
         running = false
         refreshDevices()
@@ -453,6 +488,10 @@ extension DesktopClipboardSync {
             let access = urls.filter { $0.startAccessingSecurityScopedResource() }
             defer { access.forEach { $0.stopAccessingSecurityScopedResource() } }
             let roots = try? DesktopFileTransfer.roots(urls)
+            let bookmarks = try? urls.map {
+                try $0.bookmarkData(options: [.withSecurityScope, .securityScopeAllowOnlyReadAccess],
+                                    includingResourceValuesForKeys: nil, relativeTo: nil)
+            }
             DispatchQueue.main.async { [weak self, weak listener] in
                 guard let self else { return }
                 self.preparingOffers -= 1
@@ -464,8 +503,10 @@ extension DesktopClipboardSync {
                 if self.offeredFiles.count >= 256, let oldest = self.offeredFiles.min(by: { $0.value.expires < $1.value.expires }) {
                     self.offeredFiles.removeValue(forKey: oldest.key)
                 }
-                self.offeredFiles[id] = OfferedFiles(roots: roots, recipients: Set(peers.map(\.key)),
+                self.offeredFiles[id] = OfferedFiles(roots: roots, bookmarks: bookmarks,
+                                                     recipients: Set(peers.map(\.key)).intersection(self.trusted.keys),
                                                      expires: Date().addingTimeInterval(24 * 3600))
+                self.persistOffers()
                 for (key, peer) in peers where self.trusted[key] != nil {
                     guard let recipient = DesktopClipboardProtocol.readPublicKey(key),
                           let frame = try? DesktopClipboardProtocol.encrypt(copy, identity: identity, recipient: recipient)
@@ -478,20 +519,28 @@ extension DesktopClipboardSync {
 
     private func startServingFiles(_ request: DesktopClipboardProtocol.Copy, from key: String, connection: NWConnection) -> Bool {
         let now = Int64(Date().timeIntervalSince1970)
-        guard filesEnabled, servingFiles < 2, trusted[key] != nil, let identity,
+        guard filesEnabled, trusted[key] != nil, let identity,
               let remote = DesktopClipboardProtocol.readPublicKey(key),
               request.sentAt >= now - 180, request.sentAt <= now + 180 else { return false }
         fileRequests = fileRequests.filter { $0.value >= now - 180 }
         guard fileRequests.count < 4096, fileRequests[request.id] == nil else { return false }
         fileRequests[request.id] = request.sentAt
         let offer = request.file?.offer.flatMap { offeredFiles[$0] }
-        let roots = offer.flatMap { $0.expires > Date() && $0.recipients.contains(key) ? $0.roots : nil }
+        let allowedOffer = offer.flatMap { $0.expires > Date() && $0.recipients.contains(key) ? $0 : nil }
         let channel = DesktopFileChannel(connection, identity: identity, remote: remote)
-        expire(connection, after: 30 * 60)
+        if servingFiles >= 2 {
+            Task { [weak self] in
+                try? await channel.send(request.id, .init(kind: "error", sequence: 0, error: "busy"))
+                self?.finish(connection)
+            }
+            return true
+        }
+        let paged = request.file?.paged == true
+        expire(connection, after: paged ? DesktopFileTransfer.transferLifetime : 30 * 60)
         servingFiles += 1
         let allowed = fileTransferAuthorization(with: key, on: connection)
         Task.detached { [weak self] in
-            await DesktopFileTransfer.serve(channel, request: request.id, roots: roots, allowed: allowed)
+            await DesktopFileTransfer.serve(channel, request: request.id, roots: allowedOffer?.resolved(), paged: paged, resume: request.file, allowed: allowed)
             await self?.endFileService(connection)
         }
         return true
@@ -512,21 +561,22 @@ extension DesktopClipboardSync {
         }
     }
 
-    func receiveFiles(id: UUID, offer: DesktopFileOffer,
-                      progress: @escaping @MainActor (Double) -> Void) async throws -> [URL] {
-        guard filesEnabled, let identity, trusted[offer.peerKey] != nil,
+    func receiveFiles(id: UUID, offer: DesktopFileOffer, checkpoint: DesktopFileCheckpoint? = nil,
+                      progress: @escaping @MainActor (DesktopFileProgress) -> Void) async throws -> [URL] {
+        guard filesEnabled, enabled else { throw DesktopFileError.disabled }
+        guard let identity, trusted[offer.peerKey] != nil,
               let peer = nearby[offer.peerKey], Date().timeIntervalSince(peer.lastSeen) <= Self.timeout,
               let port = NWEndpoint.Port(rawValue: peer.port),
               let remote = DesktopClipboardProtocol.readPublicKey(offer.peerKey) else { throw DesktopFileError.offline }
         guard peer.supportsFiles else { throw DesktopFileError.disabled }
         let connection = NWConnection(host: .init(peer.address), port: port, using: .tcp)
-        guard track(connection, timeout: 30 * 60) else { throw DesktopFileError.limit }
+        guard track(connection, timeout: DesktopFileTransfer.transferLifetime) else { throw DesktopFileError.busy }
         connection.start(queue: .global(qos: .userInitiated))
         defer { finish(connection) }
         let channel = DesktopFileChannel(connection, identity: identity, remote: remote)
         let allowed = fileTransferAuthorization(with: offer.peerKey, on: connection)
         let worker = Task.detached {
-            try await DesktopFileTransfer.download(channel, offerID: id, offer: offer, progress: progress, allowed: allowed)
+            try await DesktopFileTransfer.download(channel, offerID: id, offer: offer, progress: progress, allowed: allowed, checkpoint: checkpoint)
         }
         return try await withTaskCancellationHandler {
             try await worker.value

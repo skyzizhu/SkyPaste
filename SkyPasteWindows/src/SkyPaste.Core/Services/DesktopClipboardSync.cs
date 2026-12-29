@@ -102,6 +102,7 @@ public sealed partial class DesktopClipboardSync : IDisposable
     {
         if (!Enabled)
         {
+            PersistOffers(_session);
             Stop();
         }
         else if (_session is null)
@@ -128,6 +129,7 @@ public sealed partial class DesktopClipboardSync : IDisposable
         else if (!trusted)
         {
             _trusted.TryRemove(key, out _);
+            PersistOffers(session, key);
         }
         _config.Trusted = _trusted.ToDictionary();
         SaveConfig();
@@ -216,6 +218,7 @@ public sealed partial class DesktopClipboardSync : IDisposable
             };
             var session = new Session(listener, discovery, _config.PrivateKey!, DesktopClipboardProtocol.PublicKey(identity));
             _session = session;
+            RestoreOffers(session);
             _ = ListenForAnnouncementsAsync(session);
             _ = AdvertiseAsync(session);
             _ = AcceptAsync(session);
@@ -465,6 +468,11 @@ public sealed partial class DesktopClipboardSync : IDisposable
                     {
                         session.FileSlots.Release();
                     }
+                }
+                else if (FilesEnabled && _trusted.ContainsKey(key))
+                {
+                    await WriteFileFrameAsync(stream, identity, session.PublicKey, senderKey,
+                        FileCopy(copy.Id, new("error", Sequence: 0, Error: "busy")), deadline.Token).ConfigureAwait(false);
                 }
                 return;
             }

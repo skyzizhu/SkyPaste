@@ -69,4 +69,23 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <DataTemplate x:Key="PreviewActionContent">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock FontFamily="{DynamicResource GlyphFont}" FontSize="13" Margin="0,0,5,0" VerticalAlignment="Center"
+                       Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" />
+            <TextBlock Text="{Binding}" VerticalAlignment="Center" />
+        </StackPanel>
+    </DataTemplate>
+    <Style x:Key="PreviewAction" TargetType="Button" BasedOn="{StaticResource CapsuleButton}">
+        <Setter Property="ContentTemplate" Value="{StaticResource PreviewActionContent}" />
+        <Setter Property="Margin" Value="0,0,6,5" />
+        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="MinHeight" Value="30" />
+    </Style>
+    <Style x:Key="PreviewPrimaryAction" TargetType="Button" BasedOn="{StaticResource PreviewAction}">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource Text.OnAccent}" />
+    </Style>
 </ResourceDictionary>

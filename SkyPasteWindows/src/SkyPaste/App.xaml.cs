@@ -23,6 +23,7 @@ public partial class App : Application
     public GlobalHotKeyService HotKeys { get; private set; } = null!;
     public ThemeService Theme { get; private set; } = null!;
     public ToastService Toast { get; private set; } = null!;
+    public TransferCenter Transfers { get; private set; } = null!;
     public DesktopClipboardSync DesktopSync { get; private set; } = null!;
     public AppCoordinator Coordinator { get; private set; } = null!;
     public TrayIconService TrayIcon { get; private set; } = null!;
@@ -86,7 +87,13 @@ public partial class App : Application
             new System.Windows.Threading.DispatcherSynchronizationContext(Dispatcher));
         DesktopSync.Received += Store.AddDesktopText;
         DesktopSync.ImageReceived += Store.AddDesktopImage;
-        DesktopSync.FileOffered += Store.AddDesktopFileOffer;
+        Transfers = new TransferCenter(DesktopSync, Store, AppSettingsService.DefaultDirectory);
+        DesktopSync.FileOffered += (id, offer, device, platform) =>
+        {
+            Store.AddDesktopFileOffer(id, offer, device, platform);
+            if (Store.Items.FirstOrDefault(i => i.Id == id && i.Content.FileOffer == offer) is { } item)
+                Transfers.Register(item, incoming: true);
+        };
         DesktopSync.CanDecodeImage = png => ClipboardWriter.DecodeBitmap(png) is not null;
         Store.LocalTextCopied += DesktopSync.SendText;
         Store.LocalImageCopied += DesktopSync.SendImage;
@@ -98,6 +105,7 @@ public partial class App : Application
         HotKeys = new GlobalHotKeyService(Settings);
         Coordinator = new AppCoordinator(this);
         TrayIcon = new TrayIconService(this);
+        Transfers.Completed += job => TrayIcon.NotifyTransfer(job.Record.AsItem().Title);
 
         Theme.ApplyCurrentSetting();
 
@@ -115,7 +123,8 @@ public partial class App : Application
         };
         Monitor.Start();
         DesktopSync.ApplySetting();
-        DesktopSync.CleanReceivedFiles(Store.Items.SelectMany(item => item.FilePaths ?? Array.Empty<string>()).ToArray());
+        DesktopSync.CleanReceivedFiles(Store.Items.SelectMany(item => item.FilePaths ?? Array.Empty<string>())
+            .Concat(Transfers.Jobs.SelectMany(job => job.Record.Paths)).ToArray());
 
         ApplyLaunchAtLogin();
         Settings.PropertyChanged += (_, args) =>
@@ -228,6 +237,7 @@ public partial class App : Application
         Monitor?.Dispose();
         HotKeys?.Dispose();
         DesktopSync?.Dispose();
+        Transfers?.Flush();
         Theme?.Dispose();
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();

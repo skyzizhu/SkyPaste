@@ -37,7 +37,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="20,18,20,0">
+        <StackPanel x:Name="WorkspaceHeader" Grid.Row="0" Margin="16,12,16,0">
             <DockPanel x:Name="WorkspaceHeading">
                 <TextBlock x:Name="PreviewTitle" DockPanel.Dock="Left" Text="Image Preview" FontSize="20" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
@@ -45,29 +45,21 @@
                            Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
                 <ContentControl x:Name="PreviewSource" Margin="0,2,0,0" HorizontalContentAlignment="Stretch" />
             </DockPanel>
-            <WrapPanel x:Name="ImageActions" Margin="0,12,0,0">
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnOpenImage" Margin="0,0,8,4">
-                    <TextBlock x:Name="OpenImageLabel" />
-                </Button>
-                <Button x:Name="FavoriteButton" Style="{DynamicResource CapsuleButton}" Click="OnFavorite">
-                    <TextBlock x:Name="FavoriteButtonLabel" Text="Favorite" />
-                </Button>
-                <Button Style="{DynamicResource PrimaryButton}" Click="OnCopy" Margin="8,0,0,0">
-                    <TextBlock x:Name="CopyButtonLabel" Text="Copy" />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnSaveAs" Margin="8,0,0,0">
-                    <TextBlock x:Name="SaveAsButtonLabel" Text="Save As..." />
-                </Button>
-                <Button x:Name="AnnotateButton" Style="{DynamicResource CapsuleButton}" Click="OnToggleAnnotate" Margin="8,0,0,0">
-                    <TextBlock x:Name="AnnotateButtonLabel" Text="Annotate" />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnShare" Margin="8,0,0,0">
-                    <TextBlock x:Name="ShareLabel" />
-                </Button>
+            <WrapPanel x:Name="ImageActions" Margin="0,9,0,0">
+                <Button x:Name="OpenImageButton" Style="{DynamicResource PreviewAction}" Tag="&#xE91B;"
+                        Click="OnOpenImage" />
+                <Button x:Name="FavoriteButton" Style="{DynamicResource PreviewAction}" Tag="&#xE734;"
+                        Click="OnFavorite" />
+                <Button x:Name="CopyButton" Style="{DynamicResource PreviewPrimaryAction}" Tag="&#xE8C8;"
+                        Click="OnCopy" />
+                <Button x:Name="SaveAsButton" Style="{DynamicResource PreviewAction}" Tag="&#xE74E;"
+                        Click="OnSaveAs" />
+                <Button x:Name="ShareButton" Style="{DynamicResource PreviewAction}" Tag="&#xE72D;"
+                        Click="OnShare" />
             </WrapPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PreviewScroll" Grid.Row="1" Margin="14,10,14,0"
+        <ScrollViewer x:Name="PreviewScroll" Grid.Row="1" Margin="0,6,0,0"
                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                       Background="Transparent"
                       PreviewMouseWheel="OnPreviewMouseWheel"
@@ -111,24 +103,32 @@
             </Button>
         </WrapPanel>
 
-        <Grid Grid.Row="3" Margin="14,10,14,12">
-            <TextBlock x:Name="DragHint" Text="Drag image out" FontSize="10"
+        <DockPanel Grid.Row="3" Margin="14,8,14,10">
+            <Border CornerRadius="16" BorderThickness="1" BorderBrush="{DynamicResource Card.Border}"
+                    Background="{DynamicResource SectionCard.Background}" Padding="2,0">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ZoomOutButton" Style="{DynamicResource IconIconButton}" Click="OnZoomOut">
+                        <TextBlock Text="&#xE738;" FontFamily="{DynamicResource GlyphFont}" />
+                    </Button>
+                    <Button x:Name="ZoomResetButton" Style="{DynamicResource CapsuleButton}" Click="OnZoomReset"
+                            Background="Transparent" BorderThickness="0" MinWidth="58" MinHeight="28" Padding="6,2">
+                        <TextBlock x:Name="ZoomText" FontSize="12" FontWeight="SemiBold" />
+                    </Button>
+                    <Button x:Name="ZoomInButton" Style="{DynamicResource IconIconButton}" Click="OnZoomIn">
+                        <TextBlock Text="&#xE710;" FontFamily="{DynamicResource GlyphFont}" />
+                    </Button>
+                </StackPanel>
+            </Border>
+            <Button x:Name="AnnotateButton" Style="{DynamicResource PrimaryButton}" Click="OnToggleAnnotate" Margin="10,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="AnnotateGlyph" Text="&#xE70F;" FontFamily="{DynamicResource GlyphFont}"
+                               VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBlock x:Name="AnnotateButtonLabel" />
+                </StackPanel>
+            </Button>
+            <TextBlock x:Name="DragHint" FontSize="11" TextAlignment="Right" TextWrapping="Wrap" Margin="12,0,0,0"
                        Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <TextBlock x:Name="ZoomText" Text="Fit" FontSize="11" FontWeight="SemiBold"
-                           Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center"
-                           Margin="0,0,10,0" />
-                <Button x:Name="ZoomOutButton" Style="{DynamicResource IconIconButton}" Click="OnZoomOut">
-                    <TextBlock Text="&#xE738;" FontFamily="{DynamicResource GlyphFont}" />
-                </Button>
-                <Button x:Name="ZoomResetButton" Style="{DynamicResource IconIconButton}" Click="OnZoomReset">
-                    <TextBlock Text="&#xE7A7;" FontFamily="{DynamicResource GlyphFont}" />
-                </Button>
-                <Button x:Name="ZoomInButton" Style="{DynamicResource IconIconButton}" Click="OnZoomIn">
-                    <TextBlock Text="&#xE710;" FontFamily="{DynamicResource GlyphFont}" />
-                </Button>
-            </StackPanel>
-        </Grid>
+        </DockPanel>
 
         <TextBlock x:Name="PreviewText" Grid.Row="1" Text="Preview unavailable" Visibility="Collapsed"
                    HorizontalAlignment="Center" VerticalAlignment="Center"

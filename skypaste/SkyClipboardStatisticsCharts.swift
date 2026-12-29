@@ -52,7 +52,7 @@ struct ClipboardTrendChart: View {
                     HStack(spacing: 6) {
                         Text(dateLabel(for: hoveredPoint.date))
                             .foregroundStyle(.secondary)
-                        Text(hoveredPoint.count.formatted())
+                        Text(hoveredPoint.count.formatted(.number.locale(L10n.locale)))
                             .fontWeight(.semibold)
                             .monospacedDigit()
                             .foregroundStyle(.primary)
@@ -70,10 +70,10 @@ struct ClipboardTrendChart: View {
 
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(axisMaximum.formatted())
+                    Text(axisMaximum.formatted(.number.locale(L10n.locale)))
                     Spacer(minLength: 0)
                     if axisMaximum > 1 {
-                        Text((axisMaximum / 2).formatted())
+                        Text((axisMaximum / 2).formatted(.number.locale(L10n.locale)))
                         Spacer(minLength: 0)
                     }
                     Text("0")
@@ -112,10 +112,10 @@ struct ClipboardTrendChart: View {
                                         hoveredDate = nil
                                     }
                                 }
-                                .help("\(dateLabel(for: point.date)) · \(point.count.formatted())")
+                                .help("\(dateLabel(for: point.date)) · \(point.count.formatted(.number.locale(L10n.locale)))")
                                 .accessibilityElement(children: .ignore)
                                 .accessibilityLabel(dateLabel(for: point.date))
-                                .accessibilityValue(point.count.formatted())
+                                .accessibilityValue(point.count.formatted(.number.locale(L10n.locale)))
                             }
                         }
                         .padding(.horizontal, 2)
@@ -131,6 +131,7 @@ struct ClipboardTrendChart: View {
 
     private var axisLabels: some View {
         let formatter = DateFormatter()
+        formatter.locale = L10n.locale
         formatter.setLocalizedDateFormatFromTemplate(isHourly ? "HHmm" : "Md")
         return GeometryReader { geometry in
             let labelCapacity = max(1, Int(geometry.size.width / 56))
@@ -161,7 +162,8 @@ struct ClipboardTrendChart: View {
     }
 
     private func dateLabel(for date: Date) -> String {
-        date.formatted(date: isHourly ? .omitted : .abbreviated, time: isHourly ? .shortened : .omitted)
+        date.formatted(Date.FormatStyle(date: isHourly ? .omitted : .abbreviated,
+                                        time: isHourly ? .shortened : .omitted).locale(L10n.locale))
     }
 }
 
@@ -210,7 +212,7 @@ struct ClipboardCategoryDonut: View {
                         .rotationEffect(.degrees(-90))
                 }
                 VStack(spacing: 3) {
-                    Text(total.formatted())
+                    Text(total.formatted(.number.locale(L10n.locale)))
                         .font(.system(size: 27, weight: .bold, design: .rounded))
                         .monospacedDigit()
                     Text(L10n.tr("stats.total"))
@@ -221,7 +223,7 @@ struct ClipboardCategoryDonut: View {
             .frame(width: 166, height: 166)
             .padding(12)
             .accessibilityLabel(L10n.tr("stats.breakdown"))
-            .accessibilityValue(total.formatted())
+            .accessibilityValue(total.formatted(.number.locale(L10n.locale)))
 
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(orderedCategories) { category in
@@ -235,10 +237,10 @@ struct ClipboardCategoryDonut: View {
                         Text(category.filter.title)
                             .foregroundStyle(count > 0 ? .primary : .secondary)
                         Spacer(minLength: 8)
-                        Text(count.formatted())
+                        Text(count.formatted(.number.locale(L10n.locale)))
                             .fontWeight(.semibold)
                             .monospacedDigit()
-                        Text(share.formatted(.percent.precision(.fractionLength(0...1))))
+                        Text(share.formatted(.percent.locale(L10n.locale).precision(.fractionLength(0...1))))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .frame(minWidth: 64, alignment: .trailing)

@@ -17,11 +17,8 @@ namespace SkyPaste;
 public partial class FilePreviewWindow : Window
 {
     private readonly App _app;
-    private ClipboardItem _item;
+    private readonly ClipboardItem _item;
     private readonly CancellationTokenSource _detailsCancellation = new();
-    private CancellationTokenSource? _download;
-    private string _transferStatus = "file_sync.pending";
-    private ProgressBar? _transferProgress;
     private FilePreviewSnapshot? _snapshot;
     private bool _loadingDetails;
     private bool _loadingImage;
@@ -55,7 +52,6 @@ public partial class FilePreviewWindow : Window
             _closed = true;
             _detailsCancellation.Cancel();
             _detailsCancellation.Dispose();
-            _download?.Cancel();
             _app.Theme.ThemeChanged -= BuildDetails;
             L10n.LanguageChanged -= ApplyLocalization;
         };
@@ -66,12 +62,12 @@ public partial class FilePreviewWindow : Window
         Title = L10n.T("preview.file_system_title");
         PreviewTitle.Text = Title;
         PreviewSource.Content = SourceIcon.CreatePreviewLabel(_item);
-        CopyLabel.Text = L10n.T("menu.copy");
-        ShareLabel.Text = L10n.T("menu.share");
-        SaveAsLabel.Text = L10n.T("menu.save_as");
-        CopyPathLabel.Text = L10n.T("menu.copy_path");
-        RevealLabel.Text = L10n.T("menu.reveal_in_explorer");
-        OpenLabel.Text = _item.OpenActionTitle;
+        CopyButton.Content = L10n.T("menu.copy");
+        ShareButton.Content = L10n.T("menu.share");
+        SaveAsButton.Content = L10n.T("menu.save_as");
+        CopyPathButton.Content = L10n.T("menu.copy_path");
+        RevealButton.Content = L10n.T("menu.reveal_in_explorer");
+        OpenButton.Content = _item.OpenActionTitle;
         UpdateFavoriteLabel();
         LoadingDetails.Text = L10n.T("preview.file_system_loading");
         UpdatePreviewModeLabel();
@@ -111,11 +107,6 @@ public partial class FilePreviewWindow : Window
 
     private void BuildDetails()
     {
-        if (_item.Content.FileOffer is { } offer)
-        {
-            BuildOffer(offer);
-            return;
-        }
         FileActions.Visibility = Visibility.Visible;
         if (_snapshot is not { } snapshot)
         {
@@ -171,85 +162,6 @@ public partial class FilePreviewWindow : Window
         if (single is { IsFolder: true } || snapshot.Selection.Count > 1)
         {
             InfoHost.Children.Add(BuildContentsCard(snapshot.Contents));
-        }
-    }
-
-    private void BuildOffer(DesktopFileOffer offer)
-    {
-        FileActions.Visibility = Visibility.Collapsed;
-        InfoHost.Children.Clear();
-        var panel = new StackPanel { Margin = new Thickness(12) };
-        var status = new TextBlock { Text = L10n.T(_transferStatus), TextWrapping = TextWrapping.Wrap };
-        status.SetResourceReference(TextBlock.ForegroundProperty, "Text.Secondary");
-        panel.Children.Add(status);
-        foreach (var entry in offer.Entries)
-        {
-            var title = new TextBlock
-            {
-                Text = entry.Directory ? entry.Path + "/" : entry.Path + "   " + FilePreviewSnapshot.FormatSize(entry.Size),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 8, 0, 0),
-            };
-            title.SetResourceReference(TextBlock.ForegroundProperty, "Text.Primary");
-            panel.Children.Add(title);
-        }
-        var button = new Button { Content = L10n.T(_download is null ? "file_sync.receive" : "file_sync.cancel"),
-            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 14, 0, 0) };
-        button.SetResourceReference(StyleProperty, "CapsuleButton");
-        button.Click += async (_, _) =>
-        {
-            if (_download is { } active) active.Cancel();
-            else await ReceiveOfferAsync(offer);
-        };
-        panel.Children.Add(button);
-        if (_download is not null)
-        {
-            _transferProgress = new ProgressBar { Height = 5, Maximum = 1, Margin = new Thickness(0, 10, 0, 0) };
-            panel.Children.Add(_transferProgress);
-        }
-        else _transferProgress = null;
-        InfoHost.Children.Add(WrapCard(panel));
-    }
-
-    private async Task ReceiveOfferAsync(DesktopFileOffer offer)
-    {
-        using var download = new CancellationTokenSource();
-        _download = download;
-        _transferStatus = "file_sync.receiving";
-        BuildDetails();
-        try
-        {
-            var paths = await _app.DesktopSync.ReceiveFilesAsync(_item.Id, offer,
-                new Progress<double>(value => { if (_transferProgress is { } bar) bar.Value = value; }), download.Token);
-            var item = _app.Store.CompleteDesktopFileOffer(_item.Id, paths);
-            if (item is null)
-            {
-                _app.DesktopSync.DiscardReceivedFiles(paths);
-                throw new IOException("missing");
-            }
-            _item = item;
-            if (!_closed)
-            {
-                SelectDefaultPreviewMode();
-                ApplyLocalization();
-                await LoadPreviewModeAsync();
-            }
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException
-            or System.Net.Sockets.SocketException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException)
-        {
-            _transferStatus = download.IsCancellationRequested ? "file_sync.pending" : error.Message switch
-            {
-                "offline" or "disabled" => "file_sync.offline",
-                "missing" => "file_sync.missing",
-                "name" or "limit" => "file_sync.unsupported",
-                _ => "file_sync.failed",
-            };
-        }
-        finally
-        {
-            _download = null;
-            if (!_closed) BuildDetails();
         }
     }
 
@@ -372,8 +284,8 @@ public partial class FilePreviewWindow : Window
 
     private void UpdatePreviewModeLabel()
     {
-        PreviewModeLabel.Text = L10n.T(ShowsImage ? "preview.title" : "preview.file_system_show_info");
         var targetLabel = L10n.T(ShowsImage ? "preview.file_system_show_info" : "preview.file_system_show_image");
+        PreviewModeLabel.Text = targetLabel;
         TogglePreviewMode.ToolTip = targetLabel;
         AutomationProperties.SetName(TogglePreviewMode, PreviewModeLabel.Text);
         AutomationProperties.SetHelpText(TogglePreviewMode, targetLabel);
@@ -444,13 +356,29 @@ public partial class FilePreviewWindow : Window
 
     // ---- actions -------------------------------------------------------------------------
 
-    private void OnCopy(object sender, RoutedEventArgs e) => _app.Coordinator.CopyOnly(_item);
+    private ClipboardItem? ExportItem() =>
+        ShowsImage && ImageModeHost.Content is ImagePreviewWorkspace { HasAnnotations: true } workspace
+            ? workspace.ImageForExport() : _item;
 
-    private void OnShare(object sender, RoutedEventArgs e) => _app.Coordinator.Share(this, _item);
+    private void OnCopy(object sender, RoutedEventArgs e)
+    {
+        if (ExportItem() is { } item) _app.Coordinator.CopyOnly(item);
+    }
+
+    private void OnShare(object sender, RoutedEventArgs e)
+    {
+        if (ExportItem() is { } item) _app.Coordinator.Share(this, item);
+    }
 
     private void OnSaveAs(object sender, RoutedEventArgs e)
     {
-        var paths = _item.Content.FilePaths ?? Array.Empty<string>();
+        if (ExportItem() is not { } item) return;
+        if (item.IsImage)
+        {
+            SaveAsService.SaveImage(this, item);
+            return;
+        }
+        var paths = item.Content.FilePaths ?? Array.Empty<string>();
         switch (paths.Count)
         {
             case 0:
@@ -480,5 +408,5 @@ public partial class FilePreviewWindow : Window
     }
 
     private void UpdateFavoriteLabel() =>
-        FavoriteLabel.Text = _app.Store.IsFavorite(_item) ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
+        FavoriteButton.Content = _app.Store.IsFavorite(_item) ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
 }

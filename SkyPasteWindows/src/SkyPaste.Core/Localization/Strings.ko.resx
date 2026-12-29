@@ -131,6 +131,7 @@
   <data name="debug.no_data" xml:space="preserve"><value>데이터 없음</value></data>
   <data name="debug.none" xml:space="preserve"><value>없음</value></data>
   <data name="debug.text" xml:space="preserve"><value>텍스트</value></data>
+  <data name="debug.image_sizes" xml:space="preserve"><value>미리보기: %@ / 원본: %@</value></data>
   <data name="debug.image" xml:space="preserve"><value>이미지</value></data>
   <data name="debug.file_urls" xml:space="preserve"><value>파일</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>이름: %@ • </value></data>
@@ -233,6 +234,9 @@
   <data name="wenpai.title" xml:space="preserve"><value>WenPai</value></data>
   <data name="wenpai.subtitle" xml:space="preserve"><value>WeChat 게시글 편집 도구 · 일반 텍스트를 클릭 한 번으로 꾸미기</value></data>
   <data name="wenpai.open" xml:space="preserve"><value>웹사이트 방문</value></data>
+  <data name="launchspace.title" xml:space="preserve"><value>LaunchSpace</value></data>
+  <data name="launchspace.subtitle" xml:space="preserve"><value>macOS Tahoe 26용 기본 Launchpad 대체 앱.</value></data>
+  <data name="launchspace.open" xml:space="preserve"><value>웹사이트 방문</value></data>
   <data name="stats.title" xml:space="preserve"><value>클립보드 통계</value></data>
   <data name="stats.subtitle" xml:space="preserve"><value>복사 습관을 한눈에 확인하세요.</value></data>
   <data name="stats.period.today" xml:space="preserve"><value>오늘</value></data>
@@ -293,7 +297,51 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>신뢰 취소</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>컴퓨터 클립보드</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>파일 및 폴더 이름 동기화</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>두 컴퓨터에서 모두 켜면 신뢰한 컴퓨터에서 복사한 이름을 볼 수 있습니다. ‘받기’를 눌러야 내용이 다운로드됩니다.</value></data>
+  <data name="menu.open_in_editor" xml:space="preserve"><value>편집기에서 열기</value></data>
+  <data name="open.code_editor_error" xml:space="preserve"><value>편집기에서 코드를 열 수 없습니다.</value></data>
+  <data name="transfer.rate" xml:space="preserve"><value>%@/초</value></data>
+  <data name="transfer.remaining" xml:space="preserve"><value>%@ 남음</value></data>
+  <data name="transfer.title" xml:space="preserve"><value>파일 전송</value></data>
+  <data name="transfer.mode" xml:space="preserve"><value>수신 방식</value></data>
+  <data name="transfer.manual" xml:space="preserve"><value>수동</value></data>
+  <data name="transfer.askMode" xml:space="preserve"><value>저장 위치 묻기</value></data>
+  <data name="transfer.autoMode" xml:space="preserve"><value>자동</value></data>
+  <data name="transfer.location" xml:space="preserve"><value>저장 위치</value></data>
+  <data name="transfer.change" xml:space="preserve"><value>변경…</value></data>
+  <data name="transfer.deviceHint" xml:space="preserve"><value>같은 네트워크에서 기기 ID를 확인하고 두 컴퓨터에서 서로 신뢰하도록 설정하세요.</value></data>
+  <data name="transfer.syncHint" xml:space="preserve"><value>신뢰하는 컴퓨터 간에 복사한 파일과 폴더 이름을 동기화합니다.</value></data>
+  <data name="transfer.requiresSync" xml:space="preserve"><value>컴퓨터 간 동기화를 켜면 신뢰하는 컴퓨터 간에 파일을 전송할 수 있습니다.</value></data>
+  <data name="transfer.autoHint" xml:space="preserve"><value>신뢰하는 컴퓨터에서 복사한 파일을 자동으로 다운로드합니다.</value></data>
+  <data name="transfer.ask" xml:space="preserve"><value>수신 전에 저장 위치 묻기</value></data>
+  <data name="transfer.all" xml:space="preserve"><value>전체</value></data>
+  <data name="transfer.active" xml:space="preserve"><value>전송 중</value></data>
+  <data name="transfer.empty" xml:space="preserve"><value>전송 항목 없음</value></data>
+  <data name="transfer.queued" xml:space="preserve"><value>대기 중</value></data>
+  <data name="transfer.done" xml:space="preserve"><value>완료</value></data>
+  <data name="transfer.pause" xml:space="preserve"><value>일시 정지</value></data>
+  <data name="transfer.paused" xml:space="preserve"><value>일시 정지됨</value></data>
+  <data name="transfer.resume" xml:space="preserve"><value>계속</value></data>
+  <data name="transfer.preview" xml:space="preserve"><value>상세 정보</value></data>
+  <data name="transfer.choose" xml:space="preserve"><value>저장 위치 선택…</value></data>
+  <data name="transfer.reset" xml:space="preserve"><value>기본값</value></data>
+  <data name="transfer.default" xml:space="preserve"><value>SkyPaste에 저장</value></data>
+  <data name="transfer.contents" xml:space="preserve"><value>내용</value></data>
+  <data name="transfer.dismiss" xml:space="preserve"><value>기록 삭제</value></data>
+  <data name="transfer.auto" xml:space="preserve"><value>신뢰하는 기기에서 파일 자동 수신</value></data>
+  <data name="transfer.notify" xml:space="preserve"><value>수신 완료 시 알림</value></data>
+  <data name="transfer.parallel" xml:space="preserve"><value>동시 다운로드 수</value></data>
+  <data name="transfer.online" xml:space="preserve"><value>온라인</value></data>
+  <data name="transfer.disabled" xml:space="preserve"><value>두 기기에서 파일 동기화를 켜세요.</value></data>
+  <data name="transfer.fallback" xml:space="preserve"><value>SkyPaste에 저장했습니다. 대상 폴더를 확인하세요.</value></data>
+  <data name="transfer.name" xml:space="preserve"><value>지원되지 않는 이름이나 링크를 수정한 후 다시 복사하세요.</value></data>
+  <data name="transfer.limit" xml:space="preserve"><value>전송 한도를 초과했습니다. 나눠서 복사하세요.</value></data>
+  <data name="transfer.expired" xml:space="preserve"><value>만료되었습니다. 원본 기기에서 다시 복사하세요.</value></data>
+  <data name="transfer.changed" xml:space="preserve"><value>파일이 변경되었습니다. 전송을 다시 시작하세요.</value></data>
+  <data name="transfer.busy" xml:space="preserve"><value>연결이 너무 많습니다. 잠시 후 다시 시도하세요.</value></data>
+  <data name="transfer.noSpace" xml:space="preserve"><value>디스크 공간을 확보하고 다시 시도하세요.</value></data>
+  <data name="file_sync.preparing" xml:space="preserve"><value>파일 준비 중…</value></data>
+  <data name="file_sync.retry" xml:space="preserve"><value>다시 시도</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>신뢰하는 기기 간에 이름을 먼저 동기화합니다. 수신을 누르거나 자동 수신을 켜세요.</value></data>
   <data name="file_sync.trust_hint" xml:space="preserve"><value>컴퓨터를 신뢰하면 파일 및 폴더 이름 동기화가 켜집니다.</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>받기 대기 중</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>받기</value></data>

@@ -1,11 +1,116 @@
 import CryptoKit
 import Foundation
 import AppKit
+import Network
 import Testing
 @testable import SkyPaste
 
 @Suite("Desktop clipboard protocol")
 struct SkyDesktopClipboardProtocolTests {
+    @Test func validatesLargeFilesAndRejectsOverflowingSizes() throws {
+        let entry = DesktopFileEntry(path: "large.bin", directory: false, size: 3 * 1024 * 1024 * 1024)
+        try DesktopFileTransfer.validate([entry], roots: nil)
+        #expect(throws: DesktopFileError.limit) {
+            try DesktopFileTransfer.validate([entry, .init(path: "overflow.bin", directory: false, size: .max)], roots: nil)
+        }
+    }
+
+    @Test func filenameValidationAllowsEmojiJoinersButRejectsControlCharacters() throws {
+        try DesktopFileTransfer.validate([.init(path: "team-\u{1f469}\u{200d}\u{1f4bb}.png", directory: false, size: 1)], roots: nil)
+        #expect(throws: DesktopFileError.name) {
+            try DesktopFileTransfer.validate([.init(path: "bad\u{0001}.png", directory: false, size: 1)], roots: nil)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func downloadsPagedDirectoryBetweenMacPeers(resumable: Bool) async throws {
+        let workspace = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let source = workspace.appendingPathComponent("folder", isDirectory: true)
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: workspace) }
+        for index in 0..<1_050 {
+            try Data().write(to: source.appendingPathComponent("empty-\(index)"))
+        }
+        let payload = Data(repeating: 42, count: DesktopFileTransfer.chunkSize * 2 + 1)
+        try payload.write(to: source.appendingPathComponent("data.bin"))
+        let roots = try DesktopFileTransfer.roots([source])
+        let sender = P256.KeyAgreement.PrivateKey()
+        let receiver = P256.KeyAgreement.PrivateKey()
+        let listener = try NWListener(using: .tcp, on: .any)
+        defer { listener.cancel() }
+        let (ports, portEvents) = AsyncStream<NWEndpoint.Port>.makeStream()
+        listener.stateUpdateHandler = { [weak listener] state in
+            if case .ready = state, let port = listener?.port { portEvents.yield(port) }
+            if case .failed = state { portEvents.finish() }
+        }
+        let (connections, arrivals) = AsyncStream<NWConnection>.makeStream()
+        listener.newConnectionHandler = { arrivals.yield($0) }
+        listener.start(queue: .global())
+        var portIterator = ports.makeAsyncIterator()
+        let port = try #require(await portIterator.next())
+        func open() -> NWConnection {
+            let connection = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
+            connection.start(queue: .global())
+            return connection
+        }
+        let offerID = UUID()
+
+        async let serve: Void = {
+            var iterator = connections.makeAsyncIterator()
+            for attempt in 0..<(resumable ? 2 : 1) {
+                let inbound = try #require(await iterator.next())
+                inbound.start(queue: .global())
+                defer { inbound.cancel() }
+                let channel = DesktopFileChannel(inbound, identity: sender, remote: receiver.publicKey.x963Representation)
+                let request = try await channel.receive()
+                #expect(request.file?.paged == true)
+                #expect(request.file?.offer == offerID)
+                #expect(request.file?.offset == (attempt == 0 ? 0 : Int64(DesktopFileTransfer.chunkSize)))
+                if !resumable {
+                    // Original peers ignore resume fields and do not include a final checksum.
+                    let entries = try DesktopFileTransfer.enumerate(roots).map(\.entry)
+                    try await channel.send(request.id, .init(kind: "manifest", sequence: 0, entries: entries))
+                    let size = DesktopFileTransfer.chunkSize
+                    for i in 0..<3 {
+                        try await channel.send(request.id, .init(kind: "chunk", sequence: i + 1,
+                            data: Data(payload.dropFirst(i * size).prefix(size))))
+                    }
+                    try await channel.send(request.id, .init(kind: "done", sequence: 4))
+                    continue
+                }
+                await DesktopFileTransfer.serve(channel, request: request.id, roots: roots,
+                    paged: true, resume: request.file) { true }
+            }
+        }()
+        let offer = DesktopFileOffer(peerKey: "", entries: roots.map(\.entry))
+        let checkpoint = DesktopFileCheckpoint()
+        let destination = workspace.appendingPathComponent("received")
+        if resumable {
+            let first = open()
+            let partial = Task {
+                try await DesktopFileTransfer.download(
+                    DesktopFileChannel(first, identity: receiver, remote: sender.publicKey.x963Representation),
+                    offerID: offerID, offer: offer, progress: { update in
+                        if update.received > 0 { withUnsafeCurrentTask { $0?.cancel() } }
+                    }, allowed: { true }, destinationRoot: destination, checkpoint: checkpoint)
+            }
+            _ = try? await partial.value
+            first.cancel()
+            #expect(checkpoint.received == Int64(DesktopFileTransfer.chunkSize))
+            #expect(checkpoint.revision != nil)
+        }
+        let connection = open()
+        defer { connection.cancel() }
+        let channel = DesktopFileChannel(connection, identity: receiver, remote: sender.publicKey.x963Representation)
+        let urls = try await DesktopFileTransfer.download(channel, offerID: offerID, offer: offer,
+            progress: { _ in }, allowed: { true }, destinationRoot: destination, checkpoint: checkpoint)
+        try await serve
+        #expect(checkpoint.staging == nil)
+        let folder = try #require(urls.first)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1_051)
+        #expect(try Data(contentsOf: folder.appendingPathComponent("data.bin")) == payload)
+    }
+
     @Test func fileControlFramesAndManifestUseRelativePaths() throws {
         let sender = P256.KeyAgreement.PrivateKey()
         let receiver = P256.KeyAgreement.PrivateKey()

@@ -1,4 +1,19 @@
 import Foundation
+import Observation
+
+// Register SwiftUI reads without rebuilding windows or resetting in-progress edits.
+private final class LanguageSelection: Observable, Sendable {
+    let registrar = ObservationRegistrar()
+
+    var code: String {
+        registrar.access(self, keyPath: \.code)
+        return UserDefaults.standard.string(forKey: LanguageCatalog.defaultsKey) ?? LanguageCatalog.system
+    }
+
+    func changed() {
+        registrar.withMutation(of: self, keyPath: \.code) {}
+    }
+}
 
 enum L10n {
     private static var resourceBundle: Bundle {
@@ -9,8 +24,14 @@ enum L10n {
         #endif
     }
 
-    private static var currentLanguageCode: String {
-        let stored = UserDefaults.standard.string(forKey: LanguageCatalog.defaultsKey) ?? LanguageCatalog.system
+    private static let selection = LanguageSelection()
+
+    static func languageDidChange() {
+        selection.changed()
+    }
+
+    static var currentLanguageCode: String {
+        let stored = selection.code
         if stored != LanguageCatalog.system, LanguageCatalog.isSupported(stored) {
             return stored
         }
@@ -29,7 +50,7 @@ enum L10n {
         return resourceBundle
     }
 
-    private static var locale: Locale {
+    static var locale: Locale {
         let languageCode = currentLanguageCode
         return languageCode == LanguageCatalog.system ? .current : Locale(identifier: languageCode)
     }
@@ -41,6 +62,10 @@ enum L10n {
     static func format(_ key: String, _ arguments: CVarArg...) -> String {
         let format = tr(key)
         return String(format: format, locale: locale, arguments: arguments)
+    }
+
+    static func fileSize(_ bytes: Int64) -> String {
+        bytes.formatted(.byteCount(style: .file, spellsOutZero: false).locale(locale))
     }
 
     static func sectionTitle(for day: Date) -> String {
@@ -81,19 +106,13 @@ enum L10n {
         return LanguageCatalog.system
     }
 
-    private static func normalizedSupportedLanguage(from identifier: String) -> String? {
-        if LanguageCatalog.isSupported(identifier) {
-            return identifier
+    static func normalizedSupportedLanguage(from identifier: String) -> String? {
+        let language = Locale.Language(identifier: identifier)
+        guard let code = language.languageCode?.identifier else { return nil }
+        if code == "zh" || code == "yue" {
+            return language.script?.identifier == "Hant" ? "zh-Hant" : "zh-Hans"
         }
-
-        let lowercased = identifier.lowercased()
-        if lowercased.hasPrefix("zh-hans") { return "zh-Hans" }
-        if lowercased.hasPrefix("zh-hant") { return "zh-Hant" }
-        if lowercased.hasPrefix("en") { return "en" }
-        if lowercased.hasPrefix("ja") { return "ja" }
-        if lowercased.hasPrefix("ko") { return "ko" }
-        if lowercased.hasPrefix("fr") { return "fr" }
-        return nil
+        return LanguageCatalog.isSupported(code) ? code : nil
     }
 
     private static func resourceFolderName(for languageCode: String) -> String {

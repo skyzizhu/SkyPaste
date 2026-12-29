@@ -298,36 +298,78 @@
 
                     <GroupBox x:Name="SectionSync" Header="Sync &amp; Privacy" Visibility="Collapsed">
                         <StackPanel Margin="4,6,4,4">
-                            <Grid Margin="0,7">
+                            <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock x:Name="DesktopSyncLabel" Foreground="{DynamicResource Text.Primary}" />
-                                    <TextBlock x:Name="DesktopSyncHint" FontSize="12" Margin="0,3,0,0" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource Text.Secondary}" />
-                                </StackPanel>
-                                <CheckBox x:Name="DesktopSyncToggle" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                          Style="{StaticResource SettingSwitch}"
-                                          AutomationProperties.LabeledBy="{Binding ElementName=DesktopSyncLabel}"
+                                <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccentSoftBrush}">
+                                    <TextBlock Text="&#xE7F4;" FontFamily="{DynamicResource GlyphFont}" FontSize="16"
+                                               Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock x:Name="DesktopSyncLabel" Grid.Column="1" Margin="10,0" FontSize="15" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary}" />
+                                <CheckBox x:Name="DesktopSyncToggle" Grid.Column="2" VerticalAlignment="Center"
+                                          Style="{StaticResource SettingSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=DesktopSyncLabel}"
                                           Checked="OnToggleChanged" Unchecked="OnToggleChanged" />
                             </Grid>
-                            <StackPanel x:Name="DesktopDevicesHost" Margin="0,4,0,2" />
-                            <Grid Margin="0,6">
+                            <TextBlock x:Name="DesktopSyncHint" FontSize="12" Margin="0,2,0,4" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Text.Secondary}" />
+                            <StackPanel x:Name="DesktopDevicesHost" Margin="0,5,0,0" />
+                            <Border Height="1" Margin="0,14,0,8" Background="{DynamicResource Divider}" />
+                            <Grid Margin="0,6,0,4">
                                 <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
-                                    <TextBlock x:Name="FileSyncLabel" Foreground="{DynamicResource Text.Primary}" />
-                                    <TextBlock x:Name="FileSyncHint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary}" />
-                                </StackPanel>
-                                <CheckBox x:Name="FileSyncToggle" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
-                                          Style="{StaticResource SettingSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=FileSyncLabel}"
+                                <Border Width="30" Height="30" CornerRadius="8" Background="{DynamicResource AccentSoftBrush}">
+                                    <TextBlock Text="&#xE896;" FontFamily="{DynamicResource GlyphFont}" FontSize="16"
+                                               Foreground="{DynamicResource AccentTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock x:Name="TransferHeading" Grid.Column="1" Margin="10,0" FontSize="15" FontWeight="SemiBold"
+                                           VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary}" />
+                                <CheckBox x:Name="FileSyncToggle" Grid.Column="2" VerticalAlignment="Center"
+                                          Style="{StaticResource SettingSwitch}" AutomationProperties.LabeledBy="{Binding ElementName=TransferHeading}"
                                           Checked="OnToggleChanged" Unchecked="OnToggleChanged" />
                             </Grid>
-                            <Border Height="1" Margin="0,9" Background="{DynamicResource Divider}" />
+                            <TextBlock x:Name="FileSyncHint" FontSize="12" Margin="0,2,0,4" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Text.Secondary}" />
+                            <StackPanel x:Name="TransferOptions" Visibility="Collapsed" Margin="0,4,0,0">
+                                <DockPanel Margin="0,5">
+                                    <ComboBox x:Name="TransferMode" DockPanel.Dock="Right" MinWidth="154" Margin="12,0,0,0"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=TransferModeLabel}" SelectionChanged="OnTransferSettings">
+                                        <ComboBoxItem x:Name="ManualMode" />
+                                        <ComboBoxItem x:Name="AskMode" />
+                                        <ComboBoxItem x:Name="AutomaticMode" />
+                                    </ComboBox>
+                                    <TextBlock x:Name="TransferModeLabel" Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <TextBlock x:Name="AutoHint" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary}" />
+                                <DockPanel x:Name="DestinationRow" Margin="0,5">
+                                    <TextBlock x:Name="LocationLabel" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource Text.Primary}" />
+                                    <Button x:Name="ChooseDirectory" DockPanel.Dock="Right" Style="{DynamicResource CapsuleButton}" Click="OnPickDirectory" />
+                                    <Button x:Name="ResetDirectory" DockPanel.Dock="Right" Margin="0,0,6,0" Style="{DynamicResource CapsuleButton}" Click="OnResetDirectory">
+                                        <TextBlock FontFamily="{DynamicResource GlyphFont}" Text="&#xE7A7;" />
+                                    </Button>
+                                    <TextBlock x:Name="DestinationPath" Margin="0,0,8,0" TextAlignment="Right" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text.Secondary}" />
+                                </DockPanel>
+                                <DockPanel Margin="0,5">
+                                    <ComboBox x:Name="TransferLimit" DockPanel.Dock="Right" Width="70" Margin="12,0,0,0"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=TransferLimitLabel}" SelectionChanged="OnTransferSettings">
+                                        <ComboBoxItem Content="1" /><ComboBoxItem Content="2" />
+                                    </ComboBox>
+                                    <TextBlock x:Name="TransferLimitLabel" Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <DockPanel Margin="0,5">
+                                    <CheckBox x:Name="TransferNotify" DockPanel.Dock="Right" Style="{StaticResource SettingSwitch}"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=TransferNotifyLabel}" Click="OnTransferSettings" />
+                                    <TextBlock x:Name="TransferNotifyLabel" Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </StackPanel>
+                            <Border Height="1" Margin="0,12,0,9" Background="{DynamicResource Divider}" />
                             <Grid Margin="0,7">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -405,7 +447,7 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <Grid Height="64">
-                                                <Border Width="52" Height="52" CornerRadius="13"
+                                                <Border Width="{Binding IconSize}" Height="{Binding IconSize}" CornerRadius="13"
                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
                                                         SnapsToDevicePixels="True"
                                                         RenderOptions.BitmapScalingMode="HighQuality">

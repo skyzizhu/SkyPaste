@@ -17,11 +17,16 @@ final class FileSystemPreviewModel: ObservableObject {
         load()
     }
 
-    private func load() {
+    private var generation = 0
+
+    func load() {
+        generation += 1
+        let request = generation
         let item = item
         Task.detached(priority: .userInitiated) {
             let snapshot = FileSystemPreviewSnapshot.build(for: item)
             await MainActor.run {
+                guard request == self.generation else { return }
                 self.state = .loaded(snapshot)
             }
         }
@@ -363,7 +368,7 @@ struct FileSystemPreviewSnapshot: Equatable {
     }
 
     private static func formatByteCount(_ byteCount: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file)
+        L10n.fileSize(byteCount)
     }
 
     private static func withSecurityScopedAccess<T>(to url: URL, _ work: () -> T) -> T {
@@ -480,12 +485,14 @@ struct FileSystemPreviewView: View {
                 }
                 .opacity(showsImagePreview ? 0 : 1)
                 .allowsHitTesting(!showsImagePreview)
+                .accessibilityHidden(showsImagePreview)
 
                 switch imagePreviewModel.state {
                 case .loaded(let image):
                     ImageFilePreviewWorkspace(item: item, image: image)
                         .opacity(showsImagePreview ? 1 : 0)
                         .allowsHitTesting(showsImagePreview)
+                        .accessibilityHidden(!showsImagePreview)
                 case .idle, .loading, .unavailable:
                     if showsImagePreview {
                         imagePreviewStatusView
@@ -505,6 +512,7 @@ struct FileSystemPreviewView: View {
         }
         .frame(minWidth: 760, minHeight: 560)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: L10n.currentLanguageCode) { _, _ in model.load() }
         .task(id: showsImagePreview) {
             guard showsImagePreview, let url = item.singleFileURL else { return }
             imagePreviewModel.loadIfNeeded(from: url)
@@ -524,12 +532,12 @@ struct FileSystemPreviewView: View {
                 )
                 : nil
         ) {
-            HStack(spacing: 8) {
+            Group {
                 PreviewHeaderFavoriteButton(isFavorite: currentItem.isFavorite) {
                     store.toggleFavorite(for: item.id)
                 }
 
-                PreviewHeaderActionBar(actions: headerActions)
+                ForEach(headerActions) { PreviewHeaderActionButton(action: $0) }
 
                 if currentItem.supportsSharing {
                     PreviewHeaderShareButton(item: currentItem)
@@ -572,7 +580,7 @@ struct FileSystemPreviewView: View {
 
     private func contentView(for snapshot: FileSystemPreviewSnapshot) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 14) {
                 if !snapshot.missingURLs.isEmpty {
                     missingItemsBanner(snapshot.missingURLs)
                 }
@@ -583,7 +591,7 @@ struct FileSystemPreviewView: View {
                     contentsSection(snapshot)
                 }
             }
-            .padding(24)
+            .padding(18)
         }
     }
 
@@ -621,7 +629,7 @@ struct FileSystemPreviewView: View {
             Text(L10n.tr("preview.file_system_section_info"))
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
 
-            VStack(spacing: 12) {
+            Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 10) {
                 infoRow(label: L10n.tr("preview.file_system_label_name"), value: snapshot.displayName)
                 infoRow(label: L10n.tr("preview.file_system_label_type"), value: snapshot.typeDescription)
                 if let fileExtensionText = snapshot.fileExtensionText {
@@ -656,18 +664,19 @@ struct FileSystemPreviewView: View {
     }
 
     private func infoRow(label: String, value: String, monospaced: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        GridRow(alignment: .firstTextBaseline) {
             Text(label)
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(.secondary)
+                .fixedSize()
 
             Text(value)
-                .font(.system(size: 13, weight: .medium, design: monospaced ? .monospaced : .default))
+                .font(.system(size: monospaced ? 12 : 13, design: monospaced ? .monospaced : .default))
                 .foregroundStyle(.primary)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func contentsSection(_ snapshot: FileSystemPreviewSnapshot) -> some View {
@@ -725,6 +734,8 @@ private struct FileSystemPreviewEntryRow: View {
                 Text(entry.name)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(entry.name)
 
                 Text(entry.detailText)
                     .font(.system(size: 11.5, weight: .medium, design: .rounded))
@@ -739,6 +750,7 @@ private struct FileSystemPreviewEntryRow: View {
                     .font(.system(size: 11.5, weight: .medium, design: .rounded))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                    .fixedSize()
             }
         }
         .padding(.vertical, 10)

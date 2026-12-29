@@ -564,7 +564,7 @@ public partial class StatisticsWindow : Window
             grid.Children.Add(icon);
 
             var displayName = app.IsDesktopDevice
-                ? app.DesktopPlatformLabel is { } platform ? $"{app.Name} · {platform}" : app.Name
+                ? app.DesktopPlatformLabel is { } platform ? $"{platform} · {app.Name}" : app.Name
                 : source.DisplayName;
             var name = new TextBlock
             {

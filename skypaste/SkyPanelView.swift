@@ -22,6 +22,7 @@ struct PanelView: View {
 
     @ObservedObject var store: ClipboardStore
     @ObservedObject var settings: AppSettings
+    @ObservedObject var transfers: TransferCenter
     let onPick: (ClipboardItem) -> Void
     let onCopy: (ClipboardItem) -> Void
     let onPreview: (ClipboardItem) -> Void
@@ -1139,17 +1140,20 @@ struct PanelView: View {
     }
 
     private var defaultFooter: some View {
-        HStack(spacing: 10) {
-            actionButton(title: settings.autoPasteEnabled ? L10n.tr("panel.paste_selected") : L10n.tr("menu.copy_selected")) {
+        let incoming = presentation.orderedItems.first { $0.id == selectedID }?.desktopFileOffer != nil
+        return HStack(spacing: 10) {
+            actionButton(title: incoming ? L10n.tr("transfer.title") : settings.autoPasteEnabled ? L10n.tr("panel.paste_selected") : L10n.tr("menu.copy_selected")) {
                 performPrimaryAction()
             }
             .keyboardShortcut(.return, modifiers: [])
             .disabled(selectedID == nil)
 
-            actionButton(title: L10n.tr("menu.copy")) {
-                copySelected()
+            if !incoming {
+                actionButton(title: L10n.tr("menu.copy")) {
+                    copySelected()
+                }
+                .disabled(selectedID == nil)
             }
-            .disabled(selectedID == nil)
 
             Spacer(minLength: 0)
         }
@@ -1288,6 +1292,7 @@ struct PanelView: View {
         ClipboardRowView(
             item: item,
             timeText: copyTimeText(item.createdAt),
+            transfer: item.desktopFileOffer == nil ? nil : transfers.jobs.first { $0.id == item.id },
             isSelected: isBatchSelectionMode ? batchSelection.contains(item.id) : selectedID == item.id,
             showsSelectionIndicator: isBatchSelectionMode,
             style: .popover,

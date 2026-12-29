@@ -41,6 +41,8 @@ public partial class TrayPopoverWindow : Window
     {
         InitializeComponent();
         _app = app;
+        app.Transfers.Changed += RefreshBadge;
+        Closed += (_, _) => app.Transfers.Changed -= RefreshBadge;
         _trayMonitor = trayMonitor;
         Title = "SkyPaste";
         Width = DefaultWidth;
@@ -115,7 +117,7 @@ public partial class TrayPopoverWindow : Window
 
         var topLeft = PopoverLayout.PointFromScreen(new Point(closeBounds.Left, closeBounds.Top));
         var bottomRight = PopoverLayout.PointFromScreen(new Point(closeBounds.Right, closeBounds.Bottom));
-        CaptionActions.Width = 2 * (bottomRight.X - topLeft.X);
+        CaptionActions.Width = 3 * (bottomRight.X - topLeft.X);
         CaptionBar.Height = bottomRight.Y - topLeft.Y;
         CaptionBar.Margin = new Thickness(CaptionBar.Margin.Left, topLeft.Y,
             PopoverLayout.ActualWidth - topLeft.X, 0);
@@ -124,6 +126,8 @@ public partial class TrayPopoverWindow : Window
     private void UpdateCaptionLabels()
     {
         SetCaptionLabel(CaptionSearch, "menu.search");
+        SetCaptionLabel(CaptionTransfers, "transfer.title");
+        RefreshBadge();
         SetCaptionLabel(CaptionStatistics, "stats.title");
     }
 
@@ -141,7 +145,7 @@ public partial class TrayPopoverWindow : Window
             highContrast ? null : background.Color, highContrast ? null : foreground.Color);
         var text = highContrast ? SystemColors.ActiveCaptionTextBrush
             : applied ? foreground : SystemColors.WindowTextBrush;
-        CaptionTitle.Foreground = CaptionSearch.Foreground = CaptionStatistics.Foreground = text;
+        CaptionTitle.Foreground = CaptionSearch.Foreground = CaptionTransfers.Foreground = CaptionStatistics.Foreground = text;
     }
 
     private static void SetCaptionLabel(Button button, string key)
@@ -157,6 +161,20 @@ public partial class TrayPopoverWindow : Window
         {
             _panel.ToggleSearch();
         }
+    }
+
+    private void RefreshBadge()
+    {
+        var count = _app.Transfers.Jobs.Count(j => !j.Expired && j.Record.Paths.Length == 0);
+        TransferCount.Text = count > 99 ? "99+" : count.ToString();
+        TransferBadge.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnTransfers(object sender, RoutedEventArgs e)
+    {
+        if (_panel.IsConfirmationOpen) return;
+        Close();
+        Dispatcher.InvokeAsync(() => _app.Coordinator.ShowTransfers(), DispatcherPriority.Background);
     }
 
     private void OnCaptionStatisticsClick(object sender, RoutedEventArgs e)

@@ -36,9 +36,10 @@ final class PasteboardDebugModel: ObservableObject {
                 } else {
                     namePart = ""
                 }
-                let currentKB = max(1, data.count / 1024)
-                let originalKB = max(1, originalByteCount / 1024)
-                preview = previewOnly ? "\(namePart)\(currentKB) KB preview / \(originalKB) KB original" : "\(namePart)\(originalKB) KB"
+                let original = L10n.fileSize(Int64(originalByteCount))
+                preview = namePart + (previewOnly
+                    ? L10n.format("debug.image_sizes", L10n.fileSize(Int64(data.count)), original)
+                    : original)
 
             case .fileURLs(let urls, _):
                 decodedSummary = debugSummary(for: item, base: L10n.tr("debug.file_urls"))

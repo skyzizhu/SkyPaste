@@ -9,29 +9,27 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="20,18,20,0">
-            <TextBlock x:Name="PreviewTitle" Text="Text Preview" FontSize="20" FontWeight="SemiBold"
-                       Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
-            <ContentControl x:Name="PreviewSource" Margin="0,4,0,0" HorizontalContentAlignment="Stretch" />
-            <WrapPanel Margin="0,12,0,0">
-                <Button x:Name="TranslateButton" Style="{DynamicResource CapsuleButton}" Click="OnTranslate" Margin="0,0,8,4">
-                    <TextBlock x:Name="TranslateLabel" />
-                </Button>
-                <Button x:Name="FavoriteButton" Style="{DynamicResource CapsuleButton}" Click="OnFavorite">
-                    <TextBlock x:Name="FavoriteLabel" Text="Favorite" />
-                </Button>
-                <Button x:Name="EmailButton" Style="{DynamicResource CapsuleButton}" Click="OnOpenEmail" Margin="8,0,0,0" Visibility="Collapsed">
-                    <TextBlock x:Name="EmailLabel" Text="Send Email" />
-                </Button>
-                <Button x:Name="BrowserButton" Style="{DynamicResource CapsuleButton}" Click="OnOpenBrowser" Margin="8,0,0,0" Visibility="Collapsed">
-                    <TextBlock x:Name="BrowserLabel" Text="Open in Browser" />
-                </Button>
-                <Button Style="{DynamicResource PrimaryButton}" Click="OnCopy" Margin="8,0,0,0">
-                    <TextBlock x:Name="CopyLabel" Text="Copy" />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnShare" Margin="8,0,0,0">
-                    <TextBlock x:Name="ShareLabel" />
-                </Button>
+        <StackPanel Grid.Row="0" Margin="18,14,18,0">
+            <DockPanel>
+                <TextBlock x:Name="PreviewTitle" Text="Text Preview" FontSize="20" FontWeight="SemiBold"
+                           Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
+                <ContentControl x:Name="PreviewSource" Margin="14,0,0,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" />
+            </DockPanel>
+            <WrapPanel Margin="0,9,0,0">
+                <Button x:Name="TranslateButton" Style="{DynamicResource PreviewAction}" Tag="&#xE8C1;"
+                        Click="OnTranslate" />
+                <Button x:Name="FavoriteButton" Style="{DynamicResource PreviewAction}" Tag="&#xE734;"
+                        Click="OnFavorite" />
+                <Button x:Name="EditorButton" Style="{DynamicResource PreviewAction}" Tag="&#xE70F;"
+                        Click="OnOpenEditor" Visibility="Collapsed" />
+                <Button x:Name="EmailButton" Style="{DynamicResource PreviewAction}" Tag="&#xE715;"
+                        Click="OnOpenEmail" Visibility="Collapsed" />
+                <Button x:Name="BrowserButton" Style="{DynamicResource PreviewAction}" Tag="&#xE774;"
+                        Click="OnOpenBrowser" Visibility="Collapsed" />
+                <Button x:Name="CopyButton" Style="{DynamicResource PreviewPrimaryAction}" Tag="&#xE8C8;"
+                        Click="OnCopy" />
+                <Button x:Name="ShareButton" Style="{DynamicResource PreviewAction}" Tag="&#xE72D;"
+                        Click="OnShare" />
             </WrapPanel>
         </StackPanel>
 

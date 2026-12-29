@@ -56,10 +56,18 @@
                            Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" />
             </StackPanel>
-            <UniformGrid x:Name="CaptionActions" Grid.Column="1" Rows="1" Columns="2" Width="70"
+            <UniformGrid x:Name="CaptionActions" Grid.Column="1" Rows="1" Columns="3" Width="105"
                          shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <Button x:Name="CaptionSearch" Style="{StaticResource TrayCaptionButton}" Click="OnCaptionSearchClick">
                     <TextBlock Text="&#xE71E;" FontFamily="{DynamicResource GlyphFont}" FontSize="15" />
+                </Button>
+                <Button x:Name="CaptionTransfers" Style="{StaticResource TrayCaptionButton}" Click="OnTransfers">
+                    <Grid>
+                        <TextBlock Text="&#xE896;" FontFamily="{DynamicResource GlyphFont}" FontSize="15" />
+                        <Border x:Name="TransferBadge" Background="{DynamicResource AccentBrush}" CornerRadius="7" Margin="10,-8,-12,8">
+                            <TextBlock x:Name="TransferCount" FontSize="10" HorizontalAlignment="Center" Foreground="White"/>
+                        </Border>
+                    </Grid>
                 </Button>
                 <Button x:Name="CaptionStatistics" Style="{StaticResource TrayCaptionButton}" Click="OnCaptionStatisticsClick">
                     <TextBlock Text="&#xE9D2;" FontFamily="{DynamicResource GlyphFont}" FontSize="15" />

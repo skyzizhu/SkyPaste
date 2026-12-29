@@ -41,6 +41,7 @@ public partial class TextPreviewWindow : Window
             PreviewText.FontSize = 13;
         }
 
+        EditorButton.Visibility = item.IsCode ? Visibility.Visible : Visibility.Collapsed;
         BrowserButton.Visibility = item.BrowserUrl is not null ? Visibility.Visible : Visibility.Collapsed;
         EmailButton.Visibility = item.MailtoUrl is not null ? Visibility.Visible : Visibility.Collapsed;
 
@@ -57,12 +58,13 @@ public partial class TextPreviewWindow : Window
             : L10n.T("preview.text_title");
         PreviewTitle.Text = Title;
         PreviewSource.Content = SourceIcon.CreatePreviewLabel(_item);
-        CopyLabel.Text = L10n.T(_item.IsUrl ? "menu.copy_link" : "menu.copy");
+        CopyButton.Content = L10n.T(_item.IsUrl ? "menu.copy_link" : "menu.copy");
         UpdateFavoriteLabel();
-        EmailLabel.Text = L10n.T("menu.open_email");
-        BrowserLabel.Text = L10n.T("menu.open_in_browser");
-        ShareLabel.Text = L10n.T("menu.share");
-        TranslateLabel.Text = L10n.T("menu.translate");
+        EmailButton.Content = L10n.T("menu.open_email");
+        EditorButton.Content = L10n.T("menu.open_in_editor");
+        BrowserButton.Content = L10n.T("menu.open_in_browser");
+        ShareButton.Content = L10n.T("menu.share");
+        TranslateButton.Content = L10n.T("menu.translate");
     }
 
     private void OnCopy(object sender, RoutedEventArgs e) => _app.Coordinator.CopyOnly(_item);
@@ -70,6 +72,8 @@ public partial class TextPreviewWindow : Window
     private void OnShare(object sender, RoutedEventArgs e) => _app.Coordinator.Share(this, _item);
 
     private void OnTranslate(object sender, RoutedEventArgs e) => _app.Coordinator.OpenTranslator(_item);
+
+    private void OnOpenEditor(object sender, RoutedEventArgs e) => _app.Coordinator.OpenInEditor(_item);
 
     private void OnOpenBrowser(object sender, RoutedEventArgs e) =>
         _app.Coordinator.OpenInBrowser(_item.BrowserUrl);
@@ -84,5 +88,5 @@ public partial class TextPreviewWindow : Window
     }
 
     private void UpdateFavoriteLabel() =>
-        FavoriteLabel.Text = _app.Store.IsFavorite(_item) ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
+        FavoriteButton.Content = _app.Store.IsFavorite(_item) ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
 }

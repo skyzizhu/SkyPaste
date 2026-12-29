@@ -3,14 +3,40 @@ using SkyPaste.Core.Models;
 namespace SkyPaste.Core.Services;
 
 internal sealed record DesktopFileMessage(string Kind, Guid? Offer = null, int? Sequence = null,
-    DesktopFileEntry[]? Entries = null, byte[]? Data = null, string? Error = null);
+    DesktopFileEntry[]? Entries = null, byte[]? Data = null, string? Error = null, bool? Paged = null,
+    string? Revision = null, long? Offset = null, byte[]? Digest = null);
+
+public sealed record TransferProgress(long Received, long Total, int Index, int Count, string Path);
+
+// One active worker per job. Never reconstruct a staging path from network data.
+public sealed class TransferCheckpoint
+{
+    internal string? Staging;
+    internal string? Revision;
+    internal long Received;
+
+    public void Reset()
+    {
+        if (Staging is not null)
+        {
+            try { Directory.Delete(Staging, true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        Staging = Revision = null;
+        Received = 0;
+    }
+}
 
 internal static class DesktopFileTransfer
 {
     internal const int ChunkSize = 128 * 1024;
-    internal const int MaxEntries = 1024;
+    internal const int MaxEntries = 32_768;
+    internal const int ManifestPageSize = 256;
     internal const int MaxRoots = 64;
-    internal const long MaxBytes = 2L * 1024 * 1024 * 1024;
+    internal const long MaxBytes = 1024L * 1024 * 1024 * 1024;
+    internal const long LegacyMaxBytes = 2L * 1024 * 1024 * 1024;
+    internal static readonly TimeSpan TransferLifetime = TimeSpan.FromHours(24);
 
     internal sealed record Source(string Path, DesktopFileEntry Entry, DateTime Modified);
 
@@ -39,7 +65,7 @@ internal static class DesktopFileTransfer
             result.Add(source);
             if (source.Entry.Directory)
             {
-                foreach (var child in Directory.EnumerateFileSystemEntries(source.Path))
+                foreach (var child in Directory.EnumerateFileSystemEntries(source.Path).Order(StringComparer.Ordinal))
                 {
                     Add(ReadSource(child, source.Entry.Path + "/" + Path.GetFileName(child)));
                 }
@@ -71,7 +97,7 @@ internal static class DesktopFileTransfer
         if (entries.Length is 0 or > MaxEntries) throw new IOException("limit");
         foreach (var entry in entries)
         {
-            if (entry is null || !SafePath(entry.Path) || entry.Size is < 0 or > MaxBytes
+            if (entry is null || !SafePath(entry.Path) || entry.Size < 0
                 || (entry.Directory && entry.Size != 0) || !names.TryAdd(entry.Path.Normalize(), entry))
                 throw new IOException("name");
             var slash = entry.Path.LastIndexOf('/');
@@ -79,8 +105,8 @@ internal static class DesktopFileTransfer
             else if (roots is null || !names.TryGetValue(entry.Path[..slash].Normalize(), out var parent)
                      || !parent.Directory || parent.Path != entry.Path[..slash])
                 throw new IOException("name");
+            if (entry.Size > MaxBytes - total) throw new IOException("limit");
             total += entry.Size;
-            if (total > MaxBytes) throw new IOException("limit");
         }
         if (top.Count is 0 or > MaxRoots || (roots is not null && !top.SequenceEqual(roots)))
             throw new IOException("name");

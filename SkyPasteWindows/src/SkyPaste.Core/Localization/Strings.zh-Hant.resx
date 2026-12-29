@@ -131,6 +131,7 @@
   <data name="debug.no_data" xml:space="preserve"><value>無資料</value></data>
   <data name="debug.none" xml:space="preserve"><value>無</value></data>
   <data name="debug.text" xml:space="preserve"><value>文字</value></data>
+  <data name="debug.image_sizes" xml:space="preserve"><value>預覽：%@ / 原圖：%@</value></data>
   <data name="debug.image" xml:space="preserve"><value>圖片</value></data>
   <data name="debug.file_urls" xml:space="preserve"><value>檔案</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>名稱：%@ • </value></data>
@@ -233,6 +234,9 @@
   <data name="wenpai.title" xml:space="preserve"><value>文排</value></data>
   <data name="wenpai.subtitle" xml:space="preserve"><value>微信公眾號文章排版工具 · 純文字一鍵美化</value></data>
   <data name="wenpai.open" xml:space="preserve"><value>前往網站</value></data>
+  <data name="launchspace.title" xml:space="preserve"><value>LaunchSpace</value></data>
+  <data name="launchspace.subtitle" xml:space="preserve"><value>macOS 26 原生啟動台，重現熟悉的 Launchpad 體驗。</value></data>
+  <data name="launchspace.open" xml:space="preserve"><value>前往網站</value></data>
   <data name="stats.title" xml:space="preserve"><value>剪貼簿統計</value></data>
   <data name="stats.subtitle" xml:space="preserve"><value>清楚了解你的複製習慣。</value></data>
   <data name="stats.period.today" xml:space="preserve"><value>今天</value></data>
@@ -293,7 +297,51 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>取消信任</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>電腦端內容</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>同步檔案和資料夾項目</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>兩台電腦都開啟後，已互信的裝置會看到複製的名稱。點擊「接收」後才會下載內容。</value></data>
+  <data name="menu.open_in_editor" xml:space="preserve"><value>在編輯器中開啟</value></data>
+  <data name="open.code_editor_error" xml:space="preserve"><value>無法喺編輯器開啟呢段程式碼。</value></data>
+  <data name="transfer.rate" xml:space="preserve"><value>%@/秒</value></data>
+  <data name="transfer.remaining" xml:space="preserve"><value>剩餘 %@</value></data>
+  <data name="transfer.title" xml:space="preserve"><value>檔案傳輸</value></data>
+  <data name="transfer.mode" xml:space="preserve"><value>接收方式</value></data>
+  <data name="transfer.manual" xml:space="preserve"><value>手動接收</value></data>
+  <data name="transfer.askMode" xml:space="preserve"><value>每次選擇位置</value></data>
+  <data name="transfer.autoMode" xml:space="preserve"><value>自動接收</value></data>
+  <data name="transfer.location" xml:space="preserve"><value>儲存位置</value></data>
+  <data name="transfer.change" xml:space="preserve"><value>更改…</value></data>
+  <data name="transfer.deviceHint" xml:space="preserve"><value>在同一區域網路中核對裝置識別碼，並在兩台電腦上互相信任。</value></data>
+  <data name="transfer.syncHint" xml:space="preserve"><value>在互信的電腦間同步已複製的檔案與資料夾名稱。</value></data>
+  <data name="transfer.requiresSync" xml:space="preserve"><value>開啟「電腦間同步」後，即可在互信的電腦間傳輸檔案。</value></data>
+  <data name="transfer.autoHint" xml:space="preserve"><value>受信任電腦上複製的檔案將自動下載。</value></data>
+  <data name="transfer.ask" xml:space="preserve"><value>接收前詢問儲存位置</value></data>
+  <data name="transfer.all" xml:space="preserve"><value>全部</value></data>
+  <data name="transfer.active" xml:space="preserve"><value>傳輸中</value></data>
+  <data name="transfer.empty" xml:space="preserve"><value>暫無傳輸任務</value></data>
+  <data name="transfer.queued" xml:space="preserve"><value>排隊中</value></data>
+  <data name="transfer.done" xml:space="preserve"><value>已完成</value></data>
+  <data name="transfer.pause" xml:space="preserve"><value>暫停</value></data>
+  <data name="transfer.paused" xml:space="preserve"><value>已暫停</value></data>
+  <data name="transfer.resume" xml:space="preserve"><value>繼續</value></data>
+  <data name="transfer.preview" xml:space="preserve"><value>查看詳情</value></data>
+  <data name="transfer.choose" xml:space="preserve"><value>選擇儲存位置…</value></data>
+  <data name="transfer.reset" xml:space="preserve"><value>還原預設</value></data>
+  <data name="transfer.default" xml:space="preserve"><value>儲存在 SkyPaste 內</value></data>
+  <data name="transfer.contents" xml:space="preserve"><value>查看清單</value></data>
+  <data name="transfer.dismiss" xml:space="preserve"><value>移除記錄</value></data>
+  <data name="transfer.auto" xml:space="preserve"><value>自動接收受信任裝置的檔案</value></data>
+  <data name="transfer.notify" xml:space="preserve"><value>接收完成後通知</value></data>
+  <data name="transfer.parallel" xml:space="preserve"><value>同時下載任務數</value></data>
+  <data name="transfer.online" xml:space="preserve"><value>在線</value></data>
+  <data name="transfer.disabled" xml:space="preserve"><value>請在兩台電腦上開啟檔案同步。</value></data>
+  <data name="transfer.fallback" xml:space="preserve"><value>已儲存在 SkyPaste 內，請檢查目標資料夾。</value></data>
+  <data name="transfer.name" xml:space="preserve"><value>包含不相容的檔名或連結，請調整後重新複製。</value></data>
+  <data name="transfer.limit" xml:space="preserve"><value>超出傳輸上限，請分批複製。</value></data>
+  <data name="transfer.expired" xml:space="preserve"><value>已過期，請在來源裝置重新複製。</value></data>
+  <data name="transfer.changed" xml:space="preserve"><value>檔案已變更，請重新開始傳輸。</value></data>
+  <data name="transfer.busy" xml:space="preserve"><value>連線過多，請稍後再試。</value></data>
+  <data name="transfer.noSpace" xml:space="preserve"><value>磁碟空間不足，請清理後再試。</value></data>
+  <data name="file_sync.preparing" xml:space="preserve"><value>正在準備檔案…</value></data>
+  <data name="file_sync.retry" xml:space="preserve"><value>重試</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>互信的電腦先同步名稱。點選「接收」下載，或開啟自動接收。</value></data>
   <data name="file_sync.trust_hint" xml:space="preserve"><value>信任裝置後，將自動開啟檔案和資料夾名稱同步。</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>待接收</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>接收</value></data>

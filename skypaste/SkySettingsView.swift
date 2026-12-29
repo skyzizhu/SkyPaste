@@ -229,105 +229,117 @@ struct SettingsView: View {
     }
 
     private var syncSection: some View {
-        SettingsSection(title: L10n.tr("settings.sync")) {
-            SettingsRow(title: L10n.tr("settings.universal_clipboard")) {
-                Toggle("", isOn: animatedToggleBinding($settings.receiveUniversalClipboardEnabled))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(L10n.tr("settings.sync"))
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 2)
+
+            SettingsSection(title: L10n.tr("settings.universal_clipboard"), icon: "iphone",
+                            headingToggle: animatedToggleBinding($settings.receiveUniversalClipboardEnabled)) {
+                hint(L10n.tr("settings.universal_clipboard_hint"))
             }
 
-            hint(L10n.tr("settings.universal_clipboard_hint"))
-
-            Divider()
-                .padding(.vertical, 1)
-
-            SettingsRow(title: L10n.tr("settings.icloud_sync")) {
-                Toggle("", isOn: animatedToggleBinding($settings.iCloudSyncEnabled))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-            }
-
-            if settings.iCloudSyncEnabled {
-                VStack(alignment: .leading, spacing: 10) {
-                    Divider()
-                        .padding(.vertical, 1)
-
-                    SettingsRow(title: L10n.tr("settings.icloud_sync_upload")) {
-                        Toggle("", isOn: animatedToggleBinding($settings.iCloudSyncUploadEnabled))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
+            SettingsSection(title: L10n.tr("settings.icloud_sync"), icon: "icloud",
+                            headingToggle: animatedToggleBinding($settings.iCloudSyncEnabled)) {
+                if settings.iCloudSyncEnabled {
+                    syncOptions {
+                        syncToggle("settings.icloud_sync_upload", isOn: animatedToggleBinding($settings.iCloudSyncUploadEnabled))
+                        Divider()
+                        syncToggle("settings.icloud_sync_receive", isOn: animatedToggleBinding($settings.iCloudSyncReceiveEnabled))
+                        hint(L10n.tr("settings.icloud_sync_rules_hint"))
                     }
-
-                    Divider()
-                        .padding(.vertical, 1)
-
-                    SettingsRow(title: L10n.tr("settings.icloud_sync_receive")) {
-                        Toggle("", isOn: animatedToggleBinding($settings.iCloudSyncReceiveEnabled))
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                    }
-
-                    hint(L10n.tr("settings.icloud_sync_rules_hint"))
                 }
-                .padding(.leading, 18)
             }
 
-            Divider()
-                .padding(.vertical, 1)
+            desktopSyncSection
 
-            SettingsRow(title: L10n.tr("settings.desktop_sync")) {
-                Toggle("", isOn: Binding(get: { desktopSync.enabled }, set: desktopSync.setEnabled))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(L10n.tr("settings.desktop_sync"))
+            SettingsSection(
+                title: L10n.tr("transfer.title"), icon: "tray.and.arrow.down",
+                headingToggle: Binding(get: { desktopSync.filesEnabled }, set: { desktopSync.setFilesEnabled($0) }),
+                contentSpacing: 8
+            ) {
+                hint(L10n.tr(desktopSync.enabled ? "transfer.syncHint" : "transfer.requiresSync"))
+                if desktopSync.filesEnabled {
+                    TransferPreferences()
+                }
             }
-            hint(L10n.tr("settings.desktop_sync_hint"))
 
+            SettingsSection(title: L10n.tr("settings.privacy_filter"), icon: "lock.shield",
+                            headingToggle: animatedToggleBinding($settings.privacyContentFilteringEnabled)) {
+                hint(L10n.tr("settings.privacy_filter_hint"))
+            }
+        }
+    }
+
+    private var desktopSyncSection: some View {
+        SettingsSection(
+            title: L10n.tr("settings.desktop_sync"), icon: "desktopcomputer",
+            headingToggle: Binding(get: { desktopSync.enabled }, set: { desktopSync.setEnabled($0) }),
+            contentSpacing: 8
+        ) {
+            hint(L10n.tr("transfer.deviceHint"))
             if desktopSync.enabled {
-                if let identifier = desktopSync.localIdentifier, desktopSync.running {
-                    hint(L10n.format("settings.desktop_sync_this_device", identifier))
-                }
-                if !desktopSync.running || desktopSync.devices.isEmpty {
-                    hint(L10n.tr(desktopSync.running ? "settings.desktop_sync_searching" : "settings.desktop_sync_unavailable"))
-                }
-                if desktopSync.enablesFilesOnTrust && desktopSync.devices.contains(where: { !$0.isTrusted && $0.isOnline }) {
-                    hint(L10n.tr("file_sync.trust_hint"))
-                }
-                ForEach(desktopSync.devices) { device in
-                    SettingsRow(title: device.name) {
-                        HStack(spacing: 10) {
-                            Text(device.identifier + " · " + L10n.tr(device.isOnline
-                                ? "settings.desktop_sync_nearby" : "settings.desktop_sync_offline"))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Button(L10n.tr(device.isTrusted ? "settings.desktop_sync_forget" : "settings.desktop_sync_trust")) {
-                                desktopSync.setTrusted(device.id, !device.isTrusted)
-                            }
-                            .disabled(!device.isOnline && !device.isTrusted)
+                if !desktopSync.running {
+                    Label(L10n.tr("settings.desktop_sync_unavailable"), systemImage: "exclamationmark.circle")
+                        .font(.callout).foregroundStyle(.secondary)
+                } else {
+                    Divider()
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) {
+                            localDevice
+                            Spacer(minLength: 0)
+                            discoveryStatus.fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            localDevice
+                            discoveryStatus
+                        }
+                    }
+                    if desktopSync.enablesFilesOnTrust && desktopSync.devices.contains(where: { !$0.isTrusted && $0.isOnline }) {
+                        hint(L10n.tr("file_sync.trust_hint"))
+                    }
+                    ForEach(desktopSync.devices) { device in
+                        SettingsDesktopDeviceRow(device: device) {
+                            desktopSync.setTrusted(device.id, !device.isTrusted)
                         }
                     }
                 }
             }
-
-            SettingsRow(title: L10n.tr("file_sync.setting")) {
-                Toggle("", isOn: Binding(get: { desktopSync.filesEnabled }, set: desktopSync.setFilesEnabled))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .accessibilityLabel(L10n.tr("file_sync.setting"))
-            }
-            hint(L10n.tr("file_sync.hint"))
-
-            Divider()
-                .padding(.vertical, 1)
-
-            SettingsRow(title: L10n.tr("settings.privacy_filter")) {
-                Toggle("", isOn: animatedToggleBinding($settings.privacyContentFilteringEnabled))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-            }
-
-            hint(L10n.tr("settings.privacy_filter_hint"))
         }
+    }
+
+    @ViewBuilder private var localDevice: some View {
+        if let identifier = desktopSync.localIdentifier {
+            Text(L10n.format("settings.desktop_sync_this_device", identifier))
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .fixedSize()
+        }
+    }
+
+    @ViewBuilder private var discoveryStatus: some View {
+        if !desktopSync.devices.contains(where: \.isOnline) {
+            Label(L10n.tr("settings.desktop_sync_searching"), systemImage: "antenna.radiowaves.left.and.right")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func syncToggle(_ key: String, isOn: Binding<Bool>) -> some View {
+        let title = L10n.tr(key)
+        return SettingsRow(title: title) {
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+        }
+    }
+
+    private func syncOptions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(infoBadgeFill, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var librarySection: some View {
@@ -429,6 +441,17 @@ struct SettingsView: View {
                 actionTitle: L10n.tr("wenpai.open"),
                 action: openWenPai
             )
+
+            Divider()
+                .padding(.vertical, 0.5)
+
+            promotionalCard(
+                icon: AnyView(promoIconContainer { promoIconImage(Self.launchSpaceLogo) }),
+                title: L10n.tr("launchspace.title"),
+                subtitle: L10n.tr("launchspace.subtitle"),
+                actionTitle: L10n.tr("launchspace.open"),
+                action: openLaunchSpace
+            )
         }
     }
 
@@ -439,22 +462,17 @@ struct SettingsView: View {
     }
 
     private var ignoredAppSuggestions: [String] {
-        let existing = settings.ignoredApps
-        let suggestions = store.items
-            .compactMap(\.sourceApp?.name)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .reduce(into: [String]()) { partial, name in
-                if !partial.contains(name) {
-                    partial.append(name)
-                }
-            }
-
-        return Array(
-            suggestions
-                .filter { !existing.contains($0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)) }
-                .prefix(8)
-        )
+        var seen = settings.ignoredApps
+        var suggestions: [String] = []
+        for item in store.items where item.source == .local {
+            guard let name = item.sourceApp?.name.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !name.isEmpty else { continue }
+            let key = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            guard seen.insert(key).inserted else { continue }
+            suggestions.append(name)
+            if suggestions.count == 8 { break }
+        }
+        return suggestions
     }
 
     private var yourToolsLogo: some View {
@@ -498,6 +516,10 @@ struct SettingsView: View {
         return NSImage(contentsOf: imageURL)
     }()
 
+    private static let launchSpaceLogo: NSImage = {
+        NSImage(named: "launchspace-icon") ?? NSImage(systemSymbolName: "square.grid.3x3.fill", accessibilityDescription: nil) ?? NSImage()
+    }()
+
     private static let cachedWenPaiLogo: NSImage? = {
         guard let imageURL = Bundle.main.url(forResource: "wenpai-icon", withExtension: "png") else {
             return nil
@@ -527,6 +549,12 @@ struct SettingsView: View {
     private func openYourTools() {
         guard let url = URL(string: "https://apps.apple.com/us/app/your-tools-ai-toolbox/id6670400942") else { return }
         NSWorkspace.shared.open(url)
+    }
+
+    private func openLaunchSpace() {
+        let code = L10n.currentLanguageCode.lowercased()
+        let path = ["zh-hans", "zh-hant", "ja", "ko", "fr"].contains(code) ? code + "/" : ""
+        if let url = URL(string: "https://microqtum.com/" + path) { NSWorkspace.shared.open(url) }
     }
 
     private func openWenPai() {
@@ -690,17 +718,23 @@ struct SettingsView: View {
 private struct SettingsSection<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     let title: String
+    let icon: String?
+    let headingToggle: Binding<Bool>?
     let contentSpacing: CGFloat
     let contentPadding: CGFloat
     @ViewBuilder let content: Content
 
     init(
         title: String,
+        icon: String? = nil,
+        headingToggle: Binding<Bool>? = nil,
         contentSpacing: CGFloat = 12,
         contentPadding: CGFloat = 14,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
+        self.icon = icon
+        self.headingToggle = headingToggle
         self.contentSpacing = contentSpacing
         self.contentPadding = contentPadding
         self.content = content()
@@ -712,8 +746,25 @@ private struct SettingsSection<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: contentSpacing) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
+            HStack(spacing: 9) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 29, height: 29)
+                        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8))
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .accessibilityAddTraits(.isHeader)
+                if let headingToggle {
+                    Spacer(minLength: 10)
+                    Toggle(title, isOn: headingToggle)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+            }
 
             content
         }
@@ -730,7 +781,51 @@ private struct SettingsSection<Content: View>: View {
     }
 }
 
-private struct SettingsRow<Content: View>: View {
+private struct SettingsDesktopDeviceRow: View {
+    let device: DesktopClipboardSync.Device
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: device.isTrusted ? "checkmark.shield" : "desktopcomputer")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(device.isTrusted ? Color.accentColor : Color.secondary)
+                .frame(width: 29)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(device.name)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(device.name)
+                Text(device.identifier)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(device.isOnline ? Color.green : Color.secondary.opacity(0.55))
+                    .frame(width: 6, height: 6)
+                    .accessibilityHidden(true)
+                Text(L10n.tr(device.isOnline ? "transfer.online" : "settings.desktop_sync_offline"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize()
+
+            Button(L10n.tr(device.isTrusted ? "settings.desktop_sync_forget" : "settings.desktop_sync_trust"), action: action)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+                .disabled(!device.isOnline && !device.isTrusted)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct SettingsRow<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
 

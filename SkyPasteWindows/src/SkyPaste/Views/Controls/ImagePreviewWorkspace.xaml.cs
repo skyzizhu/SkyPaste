@@ -50,18 +50,7 @@ public partial class ImagePreviewWorkspace : UserControl
         _app = app;
         _item = item;
         _favoriteTarget = fileItem ?? item;
-        WorkspaceHeading.Visibility = fileItem is null ? Visibility.Visible : Visibility.Collapsed;
-        if (fileItem is not null)
-        {
-            foreach (var button in ImageActions.Children.OfType<Button>())
-            {
-                if (button != AnnotateButton)
-                {
-                    button.Visibility = Visibility.Collapsed;
-                }
-            }
-            AnnotateButton.Margin = new Thickness(0);
-        }
+        WorkspaceHeader.Visibility = fileItem is null ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetLabeledBy(PenWidthSlider, PenWidthLabel);
         foreach (var choice in ColorHost.Children.OfType<RadioButton>())
         {
@@ -97,17 +86,17 @@ public partial class ImagePreviewWorkspace : UserControl
     private void ApplyLocalization()
     {
         PreviewTitle.Text = L10n.T("preview.title");
-        if (WorkspaceHeading.Visibility == Visibility.Visible)
+        if (WorkspaceHeader.Visibility == Visibility.Visible)
         {
-            PreviewSubtitle.Text = $"{Math.Max(1, _item.Content.OriginalByteCount / 1024).ToString("N0", L10n.Culture)} KB ·";
+            PreviewSubtitle.Text = $"{FilePreviewSnapshot.FormatSize(_item.Content.OriginalByteCount)} ·";
             PreviewSource.Content = SourceIcon.CreatePreviewLabel(_item);
         }
-        CopyButtonLabel.Text = L10n.T("menu.copy");
-        ShareLabel.Text = L10n.T("menu.share");
-        OpenImageLabel.Text = L10n.T("preview.open_image");
-        SaveAsButtonLabel.Text = L10n.T("menu.save_as");
+        CopyButton.Content = L10n.T("menu.copy");
+        ShareButton.Content = L10n.T("menu.share");
+        OpenImageButton.Content = L10n.T("preview.open_image");
+        SaveAsButton.Content = L10n.T("menu.save_as");
         AnnotateButtonLabel.Text = L10n.T(_annotating ? "preview.annotation_done" : "preview.annotate");
-        FavoriteButtonLabel.Text = L10n.T(_app.Store.IsFavorite(_favoriteTarget) ? "menu.unfavorite" : "menu.favorite");
+        FavoriteButton.Content = L10n.T(_app.Store.IsFavorite(_favoriteTarget) ? "menu.unfavorite" : "menu.favorite");
         UndoLabel.Text = L10n.T("preview.annotation_undo");
         ClearLabel.Text = L10n.T("preview.annotation_clear");
         AnnotationHintLabel.Text = L10n.T("preview.annotation_hint");
@@ -185,9 +174,13 @@ public partial class ImagePreviewWorkspace : UserControl
         }
     }
 
-    private void UpdateZoomLabel() => ZoomText.Text = Math.Abs(_zoom - 1.0) < 0.01
-        ? L10n.T("preview.fit")
-        : _zoom.ToString("P0", L10n.Culture);
+    private void UpdateZoomLabel()
+    {
+        ZoomText.Text = Math.Abs(_zoom - 1.0) < 0.01 ? L10n.T("preview.fit") : _zoom.ToString("P0", L10n.Culture);
+        ZoomOutButton.IsEnabled = _source != null && _zoom > 0.401;
+        ZoomInButton.IsEnabled = _source != null && _zoom < 4.999;
+        ZoomResetButton.IsEnabled = _source != null;
+    }
 
     private void OnZoomOut(object sender, RoutedEventArgs e) => ApplyZoom(_zoom - 0.2);
     private void OnZoomIn(object sender, RoutedEventArgs e) => ApplyZoom(_zoom + 0.2);
@@ -235,9 +228,9 @@ public partial class ImagePreviewWorkspace : UserControl
                 EndPointerGesture();
                 var dragItem = _favoriteTarget.IsFileCollection && AnnotationCanvas.Strokes.Count == 0
                     ? _favoriteTarget : ImageForExport();
-                if (dragItem is null || DragOutService.BuildDataObject(dragItem) is not { } data)
+                var missing = dragItem is null ? null : DragOutService.MissingFiles(dragItem).FirstOrDefault();
+                if (dragItem is null || missing != null || DragOutService.BuildDataObject(dragItem) is not { } data)
                 {
-                    var missing = dragItem is null ? null : DragOutService.MissingFiles(dragItem).FirstOrDefault();
                     _app.Toast.Show(missing is not null
                         ? L10n.Format("drag.missing_item_message", missing)
                         : L10n.T("preview.unavailable_message"));
@@ -317,6 +310,7 @@ public partial class ImagePreviewWorkspace : UserControl
         AnnotationCanvas.IsHitTestVisible = _annotating;
         AnnotationCanvas.EditingMode = _annotating ? InkCanvasEditingMode.Ink : InkCanvasEditingMode.None;
         AnnotationToolbar.Visibility = _annotating ? Visibility.Visible : Visibility.Collapsed;
+        AnnotateGlyph.Text = _annotating ? "\uE73E" : "\uE70F";
         AnnotateButtonLabel.Text = _annotating ? L10n.T("preview.annotation_done") : L10n.T("preview.annotate");
         UpdateDragHint();
     }
@@ -356,7 +350,9 @@ public partial class ImagePreviewWorkspace : UserControl
 
     // ---- actions ---------------------------------------------------------------------------
 
-    private ClipboardItem? ImageForExport()
+    internal bool HasAnnotations => AnnotationCanvas.Strokes.Count != 0;
+
+    internal ClipboardItem? ImageForExport()
     {
         if (AnnotationCanvas.Strokes.Count == 0)
         {
@@ -416,7 +412,7 @@ public partial class ImagePreviewWorkspace : UserControl
     private void OnFavorite(object sender, RoutedEventArgs e)
     {
         _app.Store.SetFavorite(_favoriteTarget, !_app.Store.IsFavorite(_favoriteTarget));
-        FavoriteButtonLabel.Text = _app.Store.IsFavorite(_favoriteTarget) ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
+        FavoriteButton.Content = _app.Store.IsFavorite(_favoriteTarget) ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
     }
 
     /// <summary>

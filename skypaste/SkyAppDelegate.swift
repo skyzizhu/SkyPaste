@@ -63,7 +63,7 @@ extension AppDelegate {
         monitor?.start()
         coordinator.cloudSync.applyCurrentSetting()
         coordinator.desktopSync.applySetting()
-        let retainedFileURLs = coordinator.store.items.flatMap { $0.fileURLs ?? [] }
+        let retainedFileURLs = coordinator.store.items.flatMap { $0.fileURLs ?? [] } + coordinator.transfers.retained
         Task.detached { DesktopFileTransfer.cleanReceivedFiles(retaining: retainedFileURLs) }
 
         applyHotKeyRegistration()
@@ -74,6 +74,7 @@ extension AppDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         coordinator.desktopSync.stop()
+        coordinator.transfers.flush()
         monitor?.stop()
         coordinator.cloudSync.stop()
         hotKeyManager.unregister()
@@ -221,9 +222,7 @@ private extension AppDelegate {
         if coordinator.isDebugPanelVisible {
             coordinator.showDebugPanel()
         }
-        if coordinator.isSettingsWindowVisible {
-            coordinator.showSettingsWindow()
-        }
+        coordinator.updateLocalizedWindowTitles()
         configureStatusPopover()
 
         if wasPopoverShown, let statusButton, let statusPopover {
@@ -308,6 +307,11 @@ private extension AppDelegate {
             onOpenPanel: { [weak self] in
                 self?.closeStatusPopover()
                 self?.coordinator.togglePanel()
+            },
+            transfers: coordinator.transfers,
+            onOpenTransfers: { [weak self] in
+                self?.closeStatusPopover()
+                DispatchQueue.main.async { self?.coordinator.showTransfers() }
             },
             onOpenStatistics: { [weak self] in
                 self?.closeStatusPopover()

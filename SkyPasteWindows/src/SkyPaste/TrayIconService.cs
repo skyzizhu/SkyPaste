@@ -16,6 +16,8 @@ public sealed class TrayIconService : IDisposable
 {
     private readonly App _app;
     private Forms.NotifyIcon? _notifyIcon;
+    internal void NotifyTransfer(string title) =>
+        _notifyIcon?.ShowBalloonTip(4000, L10n.T("transfer.done"), title, Forms.ToolTipIcon.Info);
     private Icon? _icon;
 
     public TrayIconService(App app)
@@ -68,6 +70,7 @@ public sealed class TrayIconService : IDisposable
         menu.Disposed += (_, _) => menuFont.Dispose();
         AddMenuItem(menu, "menu.open_panel", "\uE8A9", foreground, _app.Coordinator.ShowPanel);
         menu.Items.Add(new Forms.ToolStripSeparator());
+        AddMenuItem(menu, "transfer.title", "\uE896", foreground, () => _app.Coordinator.ShowTransfers());
         AddMenuItem(menu, "stats.title", "\uE9D2", foreground, _app.Coordinator.ShowStatistics);
         AddMenuItem(menu, "menu.preferences", "\uE713", foreground, _app.Coordinator.ShowSettings);
         AddMenuItem(menu, "menu.debug", "\uEBE8", foreground, _app.Coordinator.ShowDebug);

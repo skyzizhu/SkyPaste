@@ -21,12 +21,13 @@ public partial class SettingsWindow : Window
     private bool _draggingHistoryLimit;
 
     private sealed record SupportRecommendation(string Title, string Subtitle, string Action, Uri Destination,
-        BitmapImage Icon, bool HasDivider)
+        BitmapImage Icon, bool HasDivider, double IconSize = 52)
     {
         public static SupportRecommendation Localized(string title, string subtitle, string action, string destination,
             string asset, bool hasDivider = true) =>
             new(L10n.T(title), L10n.T(subtitle), L10n.T(action), new Uri(destination),
-                new BitmapImage(new Uri($"pack://application:,,,/SkyPaste;component/Assets/{asset}")), hasDivider);
+                new BitmapImage(new Uri($"pack://application:,,,/SkyPaste;component/Assets/{asset}")), hasDivider,
+                asset == "launchspace-icon.png" ? 64 : 52);
     }
 
     public SettingsWindow(App app)
@@ -53,11 +54,13 @@ public partial class SettingsWindow : Window
 
         _app.HotKeys.RegistrationChanged += UpdateHotKeyDisplay;
         _app.DesktopSync.DevicesChanged += RefreshDesktopDevices;
+        _app.Transfers.Changed += UpdateDestination;
         L10n.LanguageChanged += ApplyLocalization;
         Closed += (_, _) =>
         {
             _app.HotKeys.RegistrationChanged -= UpdateHotKeyDisplay;
             _app.DesktopSync.DevicesChanged -= RefreshDesktopDevices;
+            _app.Transfers.Changed -= UpdateDestination;
             L10n.LanguageChanged -= ApplyLocalization;
         };
 
@@ -94,9 +97,21 @@ public partial class SettingsWindow : Window
         WindowsClipboardSettingsButton.Content = L10n.T("settings.windows_clipboard");
         WindowsClipboardSettingsHint.Text = L10n.T("settings.windows_clipboard_hint");
         DesktopSyncLabel.Text = L10n.T("settings.desktop_sync");
-        DesktopSyncHint.Text = L10n.T("settings.desktop_sync_hint");
-        FileSyncLabel.Text = L10n.T("file_sync.setting");
-        FileSyncHint.Text = L10n.T("file_sync.hint");
+        DesktopSyncHint.Text = L10n.T("transfer.deviceHint");
+        TransferHeading.Text = L10n.T("transfer.title");
+        TransferModeLabel.Text = L10n.T("transfer.mode");
+        ManualMode.Content = L10n.T("transfer.manual");
+        AskMode.Content = L10n.T("transfer.askMode");
+        AskMode.ToolTip = L10n.T("transfer.ask");
+        AutomaticMode.Content = L10n.T("transfer.autoMode");
+        AutoHint.Text = L10n.T("transfer.autoHint");
+        LocationLabel.Text = L10n.T("transfer.location");
+        TransferNotifyLabel.Text = L10n.T("transfer.notify");
+        TransferLimitLabel.Text = L10n.T("transfer.parallel");
+        ChooseDirectory.Content = L10n.T("transfer.change");
+        ResetDirectory.ToolTip = L10n.T("transfer.reset");
+        System.Windows.Automation.AutomationProperties.SetName(ResetDirectory, L10n.T("transfer.reset"));
+        UpdateDestination();
         RefreshDesktopDevices();
         PhoneClipboardLabel.Text = L10n.T("settings.capture_phone_clipboard");
         PhoneClipboardHint.Text = L10n.T("settings.capture_phone_clipboard_hint");
@@ -109,6 +124,16 @@ public partial class SettingsWindow : Window
         IgnoreAppsExample.Text = L10n.T("settings.ignore_apps_example");
         RecentLabel.Text = L10n.T("settings.ignore_apps_suggestions");
 
+        var launchSpacePath = L10n.Culture.TwoLetterISOLanguageName switch
+        {
+            "zh" => L10n.Culture.Name.ToLowerInvariant() switch
+            {
+                "zh-tw" or "zh-hk" or "zh-mo" or "zh-hant" => "zh-hant/",
+                _ => "zh-hans/"
+            },
+            "ja" or "ko" or "fr" => L10n.Culture.TwoLetterISOLanguageName + "/",
+            _ => ""
+        };
         SupportRecommendations.ItemsSource = new[]
         {
             SupportRecommendation.Localized("app.title", "settings.website_subtitle", "settings.website_action",
@@ -117,6 +142,8 @@ public partial class SettingsWindow : Window
                 "https://apps.apple.com/us/app/your-tools-ai-toolbox/id6670400942", "yourtools-logo.jpg"),
             SupportRecommendation.Localized("wenpai.title", "wenpai.subtitle", "wenpai.open",
                 "https://wol.yourtools.xyz/", "wenpai-icon.png"),
+            SupportRecommendation.Localized("launchspace.title", "launchspace.subtitle", "launchspace.open",
+                "https://microqtum.com/" + launchSpacePath, "launchspace-icon.png"),
         };
 
         SetComboItemsText(AppearanceMode,
@@ -185,6 +212,11 @@ public partial class SettingsWindow : Window
         PhoneClipboardToggle.IsChecked = settings.CapturePhoneClipboard;
         DesktopSyncToggle.IsChecked = _app.DesktopSync.Enabled;
         FileSyncToggle.IsChecked = _app.DesktopSync.FilesEnabled;
+        var preferences = _app.Transfers.Preferences;
+        TransferMode.SelectedItem = preferences.Ask ? AskMode : preferences.Automatic ? AutomaticMode : ManualMode;
+        UpdateDestination();
+        TransferNotify.IsChecked = preferences.Notify;
+        TransferLimit.SelectedIndex = preferences.Parallel - 1;
         HistoryLimitSlider.Value = settings.HistoryLimit;
         MaxRecordsValue.Text = L10n.Format("settings.max_records", settings.HistoryLimit);
         IgnoreAppsBox.Text = settings.IgnoredAppsInput;
@@ -330,6 +362,33 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void UpdateDestination()
+    {
+        DestinationRow.Visibility = AskMode.IsSelected ? Visibility.Collapsed : Visibility.Visible;
+        AutoHint.Visibility = AutomaticMode.IsSelected ? Visibility.Visible : Visibility.Collapsed;
+        var folder = _app.Transfers.Preferences.Folder;
+        var name = folder == null ? null : System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(folder));
+        DestinationPath.Text = string.IsNullOrEmpty(name) ? folder ?? L10n.T("transfer.default") : name;
+        DestinationPath.ToolTip = folder ?? DestinationPath.Text;
+        ResetDirectory.Visibility = folder == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnPickDirectory(object sender, RoutedEventArgs e) => TransferWindow.ChooseFolder(this, _app.Transfers);
+    private void OnResetDirectory(object sender, RoutedEventArgs e) =>
+        _app.Transfers.Configure(_app.Transfers.Preferences with { Folder = null });
+
+    private void OnTransferSettings(object sender, RoutedEventArgs e)
+    {
+        if (_loading || TransferMode.SelectedItem == null || TransferLimit.SelectedIndex < 0) return;
+        _app.Transfers.Configure(_app.Transfers.Preferences with
+        {
+            Ask = AskMode.IsSelected,
+            Automatic = AutomaticMode.IsSelected,
+            Notify = TransferNotify.IsChecked == true,
+            Parallel = TransferLimit.SelectedIndex + 1
+        });
+    }
+
     private void OnToggleChanged(object sender, RoutedEventArgs e)
     {
         if (_loading)
@@ -375,6 +434,8 @@ public partial class SettingsWindow : Window
     {
         DesktopDevicesHost.Children.Clear();
         var sync = _app.DesktopSync;
+        FileSyncHint.Text = L10n.T(sync.Enabled ? "transfer.syncHint" : "transfer.requiresSync");
+        TransferOptions.Visibility = sync.FilesEnabled ? Visibility.Visible : Visibility.Collapsed;
         if (FileSyncToggle.IsChecked != sync.FilesEnabled)
         {
             var wasLoading = _loading;
@@ -393,7 +454,7 @@ public partial class SettingsWindow : Window
         {
             AddStatus(L10n.Format("settings.desktop_sync_this_device", identifier));
         }
-        if (!sync.Running || devices.Count == 0)
+        if (!sync.Running || !devices.Any(device => device.IsOnline))
         {
             AddStatus(L10n.T(sync.Running ? "settings.desktop_sync_searching" : "settings.desktop_sync_unavailable"));
         }
@@ -403,7 +464,7 @@ public partial class SettingsWindow : Window
         }
         foreach (var device in devices)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 2) };
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 2) };
             var action = new Button
             {
                 Style = (Style)FindResource("CapsuleButton"),
@@ -413,16 +474,29 @@ public partial class SettingsWindow : Window
             action.Click += (_, _) => sync.SetTrusted(device.Key, !device.IsTrusted);
             DockPanel.SetDock(action, Dock.Right);
             row.Children.Add(action);
+            row.Children.Add(new TextBlock
+            {
+                Text = device.IsTrusted ? "\uEA18" : SourceIcon.DesktopGlyph,
+                FontFamily = (FontFamily)FindResource("GlyphFont"),
+                FontSize = 16,
+                Width = 30,
+                Margin = new Thickness(0, 0, 10, 0),
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = (Brush)FindResource(device.IsTrusted ? "AccentTextBrush" : "Text.Secondary"),
+            });
             var identity = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             identity.Children.Add(new TextBlock
             {
                 Text = device.Name,
+                ToolTip = device.Name,
+                FontWeight = FontWeights.SemiBold,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Foreground = (Brush)FindResource("Text.Primary"),
             });
             identity.Children.Add(new TextBlock
             {
-                Text = $"{device.Identifier} · {L10n.T(device.IsOnline ? "settings.desktop_sync_nearby" : "settings.desktop_sync_offline")}",
+                Text = $"{device.Identifier} · {L10n.T(device.IsOnline ? "transfer.online" : "settings.desktop_sync_offline")}",
                 FontSize = 11,
                 Foreground = (Brush)FindResource("Text.Secondary"),
             });

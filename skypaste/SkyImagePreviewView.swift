@@ -47,7 +47,7 @@ struct ImagePreviewView: View {
                 secondaryText: currentItem.subtitle,
                 item: currentItem
             ) {
-                HStack(spacing: 8) {
+                Group {
                     PreviewHeaderFavoriteButton(isFavorite: currentItem.isFavorite) {
                         store.toggleFavorite(for: item.id)
                     }
@@ -68,35 +68,6 @@ struct ImagePreviewView: View {
                         performImageAction(onSaveAs)
                     }
 
-                    Button {
-                        isAnnotating.toggle()
-                    } label: {
-                        PreviewActionLabel(
-                            L10n.tr(isAnnotating ? "preview.annotation_done" : "preview.annotate"),
-                            systemImage: "pencil.tip"
-                        )
-                    }
-
-                    Button {
-                        updateZoomScale(clampedScale(zoomScale - 0.2), animated: true)
-                    } label: {
-                        Image(systemName: "minus.magnifyingglass")
-                    }
-
-                    Button {
-                        updateZoomScale(1, animated: true)
-                    } label: {
-                        Text(resetButtonTitle)
-                            .font(.system(size: 12, weight: .semibold, design: .rounded))
-                            .frame(minWidth: 52)
-                    }
-
-                    Button {
-                        updateZoomScale(clampedScale(zoomScale + 0.2), animated: true)
-                    } label: {
-                        Image(systemName: "plus.magnifyingglass")
-                    }
-
                     if currentItem.supportsSharing {
                         Button {
                             performImageAction { actionItem in
@@ -107,8 +78,6 @@ struct ImagePreviewView: View {
                         }
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
             }
 
             Divider()
@@ -157,16 +126,15 @@ struct ImagePreviewView: View {
                     }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
-                .overlay(alignment: .bottomTrailing) {
+                .overlay(alignment: .bottom) {
                     if image != nil {
-                        if isAnnotating {
-                            annotationDoneButton
-                                .padding(24)
-                        } else {
-                            dragHint
-                                .padding(24)
-                                .allowsHitTesting(false)
-                        }
+                        ImagePreviewCanvasControls(
+                            scale: zoomScale,
+                            isAnnotating: isAnnotating,
+                            isPreparingExport: !annotationStrokes.isEmpty && annotatedPNG == nil,
+                            setScale: { updateZoomScale($0, animated: true) },
+                            toggleAnnotation: { isAnnotating.toggle() }
+                        )
                     }
                 }
                 .clipped()
@@ -271,38 +239,6 @@ struct ImagePreviewView: View {
         min(max(value, 0.4), 5)
     }
 
-    private var dragHint: some View {
-        Label(
-            L10n.tr(!annotationStrokes.isEmpty && annotatedPNG == nil
-                ? "preview.annotation_preparing"
-                : zoomScale > 1.01 ? "preview.drag_zoomed_hint" : "preview.drag_hint"),
-            systemImage: "hand.point.up.left"
-        )
-        .font(.system(size: 11, weight: .medium, design: .rounded))
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-        .overlay {
-            Capsule()
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1)
-        }
-    }
-
-    private var annotationDoneButton: some View {
-        Button {
-            isAnnotating = false
-        } label: {
-            PreviewActionLabel(L10n.tr("preview.annotation_done"), systemImage: "checkmark")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(Color.accentColor, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
     private func updateZoomScale(_ value: CGFloat, animated: Bool) {
         let clamped = clampedScale(value)
         guard abs(zoomScale - clamped) > 0.001 else { return }
@@ -312,12 +248,6 @@ struct ImagePreviewView: View {
         }
     }
 
-    private var resetButtonTitle: String {
-        if abs(zoomScale - 1) < 0.01 {
-            return L10n.tr("preview.fit")
-        }
-        return "\(Int(zoomScale * 100))%"
-    }
 }
 
 struct MagnifiableImagePreviewRepresentable: NSViewRepresentable {

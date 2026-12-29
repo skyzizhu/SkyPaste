@@ -78,7 +78,7 @@ public static class DragOutService
         }
     }
 
-    private static string TempDirectory =>
+    internal static string TempDirectory =>
         Path.Combine(Path.GetTempPath(), "SkyPasteDragItems");
 
     internal static string? MaterializeImage(ClipboardItem item)

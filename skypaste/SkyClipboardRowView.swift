@@ -11,6 +11,7 @@ struct ClipboardRowView: View {
 
     let item: ClipboardItem
     let timeText: String
+    var transfer: TransferJob? = nil
     var isSelected: Bool = false
     var showsSelectionIndicator: Bool = false
     var style: Style = .panel
@@ -49,8 +50,11 @@ struct ClipboardRowView: View {
                     }
 
                     HStack(spacing: 6) {
-                        Text(metadataText)
-                            .lineLimit(1)
+                        if let transfer {
+                            TransferRowStatus(job: transfer, time: timeText)
+                        } else {
+                            Text(metadataText).lineLimit(1)
+                        }
 
                         sourceBadgeView
                     }
@@ -129,7 +133,7 @@ struct ClipboardRowView: View {
     }
 
     private var selectionCopyHint: some View {
-        Text(L10n.tr("menu.command_c_copy"))
+        Text(L10n.tr(item.desktopFileOffer == nil ? "menu.command_c_copy" : "transfer.title"))
             .font(.system(size: 8.5, weight: .regular, design: .rounded))
             .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.76) : Color.primary.opacity(0.55))
             .lineLimit(1)

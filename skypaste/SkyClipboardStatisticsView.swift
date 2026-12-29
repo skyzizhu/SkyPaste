@@ -220,7 +220,7 @@ struct ClipboardStatisticsView: View {
                 Text(L10n.tr("stats.total"))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.white.opacity(0.78))
-                Text(snapshot.total.formatted())
+                Text(snapshot.total.formatted(.number.locale(L10n.locale)))
                     .font(.system(size: 48, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -253,7 +253,7 @@ struct ClipboardStatisticsView: View {
                         Text(category.filter.title)
                             .font(.system(size: 24, weight: .semibold, design: .rounded))
                     }
-                    Text("\(count.formatted()) · \((Double(count) / Double(snapshot.total)).formatted(.percent.precision(.fractionLength(0...1))))")
+                    Text("\(count.formatted(.number.locale(L10n.locale))) · \((Double(count) / Double(snapshot.total)).formatted(.percent.locale(L10n.locale).precision(.fractionLength(0...1))))")
                         .font(.system(size: 12, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -319,9 +319,9 @@ struct ClipboardStatisticsView: View {
                                 .help(app.displayName)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             VStack(alignment: .trailing, spacing: 3) {
-                                Text(app.count.formatted())
+                                Text(app.count.formatted(.number.locale(L10n.locale)))
                                     .font(.system(size: 17, weight: .semibold, design: .rounded))
-                                Text((Double(app.count) / Double(appTotal)).formatted(.percent.precision(.fractionLength(0))))
+                                Text((Double(app.count) / Double(appTotal)).formatted(.percent.locale(L10n.locale).precision(.fractionLength(0))))
                                     .font(.system(size: 11))
                                     .foregroundStyle(.secondary)
                             }

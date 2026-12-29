@@ -115,6 +115,7 @@ public partial class ClipboardListPanel : UserControl
         SearchPlaceholder.Text = L10n.T("panel.search_placeholder");
         AutomationProperties.SetName(SearchBox, SearchPlaceholder.Text);
         SetIconLabel(FilterOverflow, "panel.categories");
+        SetIconLabel(TransferButton, "transfer.title");
         SetIconLabel(StatisticsButton, "stats.title");
         SetIconLabel(SettingsButton, "menu.preferences");
         UpdateSearchVisibility();
@@ -552,13 +553,37 @@ public partial class ClipboardListPanel : UserControl
         textStack.Children.Add(titleBlock);
 
         var metaStack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
-        metaStack.Children.Add(new TextBlock
+        var metadata = new TextBlock
         {
             Text = row.Subtitle + "  ·  " + row.Time,
             FontSize = 11,
             Foreground = (Brush)FindResource("Text.Secondary"),
             VerticalAlignment = VerticalAlignment.Center,
-        });
+        };
+        metaStack.Children.Add(metadata);
+        if (item.Content.FileOffer != null)
+        {
+            void UpdateTransfer()
+            {
+                var current = _app.Transfers.Jobs.FirstOrDefault(j => j.Record.Id == item.Id);
+                if (current is null) { metadata.Text = row.Subtitle + "  ·  " + row.Time; return; }
+                var pct = current.Phase == TransferPhase.Running && current.Progress is { Total: > 0 } p
+                    ? string.Create(L10n.Culture, $" {(double)p.Received / p.Total:P0}") : "";
+                metadata.Text = L10n.T(current.Expired && current.Phase != TransferPhase.Running ? "transfer.expired" : current.Status) + pct + "  ·  " + row.Time;
+            }
+            void ProgressChanged(TransferJob job) { if (job.Record.Id == item.Id) UpdateTransfer(); }
+            metadata.Loaded += (_, _) =>
+            {
+                _app.Transfers.Changed += UpdateTransfer;
+                _app.Transfers.Advanced += ProgressChanged;
+                UpdateTransfer();
+            };
+            metadata.Unloaded += (_, _) =>
+            {
+                _app.Transfers.Changed -= UpdateTransfer;
+                _app.Transfers.Advanced -= ProgressChanged;
+            };
+        }
         if (item.IsDeviceContent || item.Source == ClipboardSource.DesktopDevice || item.SourceApp is not null)
         {
             var sourceApp = !item.IsDeviceContent && item.SourceApp is { } app
@@ -619,7 +644,7 @@ public partial class ClipboardListPanel : UserControl
                 Width = 30,
                 Height = 28,
             };
-            SetIconLabel(quickCopy, item.Content.FileOffer is null ? "menu.copy" : "file_sync.receive");
+            SetIconLabel(quickCopy, item.Content.FileOffer is null ? "menu.copy" : "transfer.title");
             quickCopy.Click += (_, e) =>
             {
                 e.Handled = true;
@@ -1514,6 +1539,8 @@ public partial class ClipboardListPanel : UserControl
     private void OnSearchSurfaceClick(object sender, MouseButtonEventArgs e) => SearchBox.Focus();
 
     private void OnSettings(object sender, RoutedEventArgs e) => _app.Coordinator.ShowSettings();
+    private void OnTransfers(object sender, RoutedEventArgs e) => _app.Coordinator.ShowTransfers();
+
     private void OnStatistics(object sender, RoutedEventArgs e) => _app.Coordinator.ShowStatistics();
 
     private void ShowDetails(ClipboardItem item)
@@ -1762,12 +1789,16 @@ public partial class ClipboardListPanel : UserControl
         if (_primaryButton is null) return;
         var row = SelectedRow;
         var incoming = row?.Item.Content.FileOffer is not null;
-        var label = L10n.T(incoming ? "file_sync.receive" : _popoverMode ? "menu.copy_selected"
+        var label = L10n.T(incoming ? "transfer.title" : _popoverMode ? "menu.copy_selected"
             : _app.Settings.AutoPasteEnabled ? "panel.paste_selected" : "menu.copy_and_close");
         if (_primaryButton.Content is TextBlock text) text.Text = label;
         else _primaryButton.Content = label;
         _primaryButton.IsEnabled = row is not null;
-        if (_copyButton is not null) _copyButton.IsEnabled = row is not null && !incoming;
+        if (_copyButton is not null)
+        {
+            _copyButton.Visibility = incoming ? Visibility.Collapsed : Visibility.Visible;
+            _copyButton.IsEnabled = row is not null && !incoming;
+        }
     }
 
     private Button NewFooterButton(string text, Action onClick, bool danger = false)
@@ -1792,7 +1823,7 @@ public partial class ClipboardListPanel : UserControl
     {
         if (item.Content.FileOffer is not null)
         {
-            AddMenuItem(menu, "\uE896", L10n.T("file_sync.receive"), () => ShowDetails(item));
+            AddMenuItem(menu, "\uE896", L10n.T("transfer.title"), () => ShowDetails(item));
             AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () => _app.Store.DeleteItem(item));
             return;
         }
@@ -1819,6 +1850,11 @@ public partial class ClipboardListPanel : UserControl
             }
             AddMenuItem(menu, "\uE8C4", L10n.T("menu.copy_path"), () =>
                 _app.Coordinator.CopyPaths(item.Content.FilePaths ?? Array.Empty<string>()));
+        }
+
+        if (item.IsCode)
+        {
+            AddMenuItem(menu, "\uE70F", L10n.T("menu.open_in_editor"), () => _app.Coordinator.OpenInEditor(item));
         }
 
         if (item.IsUrl)

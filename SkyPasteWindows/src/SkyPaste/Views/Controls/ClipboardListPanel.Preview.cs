@@ -21,6 +21,7 @@ public partial class ClipboardListPanel
         if (SelectedRow?.Item is not { } item) return;
         if (item.IsUrl) _app.Coordinator.OpenInBrowser(item.BrowserUrl);
         else if (item.IsEmail) _app.Coordinator.OpenEmail(item.MailtoUrl);
+        else if (item.IsCode) _app.Coordinator.OpenInEditor(item);
         else if (item.SupportsSaveAs) RunSaveAs(item);
     }
 
@@ -56,9 +57,10 @@ public partial class ClipboardListPanel
             : item.TextValue is not null ? "preview.text_title" : "preview.file_system_title");
         PreviewMeta.Text = $"{row.Subtitle}  ·  {item.CreatedAt.ToLocalTime().ToString("g", L10n.Culture)}";
         PreviewOrigin.Content = SourceIcon.CreatePreviewLabel(item);
-        QuickOpen.Content = L10n.T(item.Content.FileOffer is not null ? "file_sync.receive" : "preview.file_system_section_info");
-        QuickAction.Visibility = item.IsUrl || item.IsEmail || item.SupportsSaveAs ? Visibility.Visible : Visibility.Collapsed;
-        QuickAction.Content = L10n.T(item.IsUrl ? "menu.open_in_browser" : item.IsEmail ? "menu.open_email" : "menu.save_as");
+        QuickOpen.Content = L10n.T(item.Content.FileOffer is not null ? "transfer.title" : "preview.file_system_section_info");
+        QuickAction.Visibility = item.IsUrl || item.IsEmail || item.IsCode || item.SupportsSaveAs ? Visibility.Visible : Visibility.Collapsed;
+        QuickAction.Content = L10n.T(item.IsUrl ? "menu.open_in_browser" : item.IsEmail ? "menu.open_email"
+            : item.IsCode ? "menu.open_in_editor" : "menu.save_as");
         QuickFavorite.Visibility = item.Content.FileOffer is null ? Visibility.Visible : Visibility.Collapsed;
         SetIconLabel(QuickFavorite, item.IsFavorite ? "menu.unfavorite" : "menu.favorite");
         FavoriteGlyph.Text = item.IsFavorite ? "\uE735" : "\uE734";

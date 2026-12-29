@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using SkyPaste.Core.Localization;
+using SkyPaste.Core.Models;
 using SkyPaste.Services;
 
 namespace SkyPaste;
@@ -70,7 +71,7 @@ public partial class DebugWindow : Window
             var summary = decoded switch
             {
                 null => L10n.T("debug.none"),
-                _ when decoded.IsImage => $"{L10n.T("debug.image")} · {decoded.Content.ImageName ?? "-"} · {decoded.Content.OriginalByteCount / 1024} KB",
+                _ when decoded.IsImage => $"{L10n.T("debug.image")} · {decoded.Content.ImageName ?? "-"} · {ImageSizes(decoded.Content)}",
                 _ when decoded.IsFileCollection => L10n.T("debug.file_urls") + " · " + string.Join(", ", decoded.Content.FilePaths ?? Array.Empty<string>()),
                 _ => L10n.T("debug.text") + " · " + PreviewText(decoded.TextValue ?? string.Empty),
             };
@@ -81,6 +82,14 @@ public partial class DebugWindow : Window
         {
             ChangeCountText.Text = L10n.Format("debug.error", exception.Message);
         }
+    }
+
+    private static string ImageSizes(ClipboardContent image)
+    {
+        var original = FilePreviewSnapshot.FormatSize(image.OriginalByteCount);
+        return image.PreviewOnly && image.ImageData != null
+            ? L10n.Format("debug.image_sizes", FilePreviewSnapshot.FormatSize(image.ImageData.LongLength), original)
+            : original;
     }
 
     private static string PreviewText(string text) =>

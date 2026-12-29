@@ -131,6 +131,7 @@
   <data name="debug.no_data" xml:space="preserve"><value>Aucune donnée</value></data>
   <data name="debug.none" xml:space="preserve"><value>aucun</value></data>
   <data name="debug.text" xml:space="preserve"><value>texte</value></data>
+  <data name="debug.image_sizes" xml:space="preserve"><value>Aperçu : %@ / Original : %@</value></data>
   <data name="debug.image" xml:space="preserve"><value>image</value></data>
   <data name="debug.file_urls" xml:space="preserve"><value>Fichiers</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>nom : %@ • </value></data>
@@ -233,6 +234,9 @@
   <data name="wenpai.title" xml:space="preserve"><value>WenPai</value></data>
   <data name="wenpai.subtitle" xml:space="preserve"><value>Mise en forme d’articles WeChat · Embellissez le texte en un clic</value></data>
   <data name="wenpai.open" xml:space="preserve"><value>Visiter le site</value></data>
+  <data name="launchspace.title" xml:space="preserve"><value>LaunchSpace</value></data>
+  <data name="launchspace.subtitle" xml:space="preserve"><value>Une alternative native à Launchpad pour macOS Tahoe 26.</value></data>
+  <data name="launchspace.open" xml:space="preserve"><value>Visiter le site</value></data>
   <data name="stats.title" xml:space="preserve"><value>Statistiques du presse-papiers</value></data>
   <data name="stats.subtitle" xml:space="preserve"><value>Visualisez vos habitudes de copie.</value></data>
   <data name="stats.period.today" xml:space="preserve"><value>Aujourd'hui</value></data>
@@ -293,7 +297,51 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Retirer la confiance</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>Presse-papiers de l’ordinateur</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>Synchroniser les noms de fichiers et de dossiers</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>Les ordinateurs approuvés ayant activé cette option voient les noms copiés. Le contenu est téléchargé quand vous cliquez sur Recevoir.</value></data>
+  <data name="menu.open_in_editor" xml:space="preserve"><value>Ouvrir dans l’éditeur</value></data>
+  <data name="open.code_editor_error" xml:space="preserve"><value>Impossible d’ouvrir le code dans un éditeur.</value></data>
+  <data name="transfer.rate" xml:space="preserve"><value>%@/s</value></data>
+  <data name="transfer.remaining" xml:space="preserve"><value>%@ restantes</value></data>
+  <data name="transfer.title" xml:space="preserve"><value>Transferts de fichiers</value></data>
+  <data name="transfer.mode" xml:space="preserve"><value>Réception</value></data>
+  <data name="transfer.manual" xml:space="preserve"><value>Manuelle</value></data>
+  <data name="transfer.askMode" xml:space="preserve"><value>Choisir le dossier</value></data>
+  <data name="transfer.autoMode" xml:space="preserve"><value>Automatique</value></data>
+  <data name="transfer.location" xml:space="preserve"><value>Enregistrer dans</value></data>
+  <data name="transfer.change" xml:space="preserve"><value>Modifier…</value></data>
+  <data name="transfer.deviceHint" xml:space="preserve"><value>Sur le même réseau, vérifiez les identifiants et autorisez chaque ordinateur sur l’autre.</value></data>
+  <data name="transfer.syncHint" xml:space="preserve"><value>Synchronisez les noms des fichiers et dossiers copiés entre ordinateurs approuvés.</value></data>
+  <data name="transfer.requiresSync" xml:space="preserve"><value>Activez la synchronisation entre ordinateurs pour transférer des fichiers.</value></data>
+  <data name="transfer.autoHint" xml:space="preserve"><value>Les fichiers copiés sur les ordinateurs approuvés seront téléchargés automatiquement.</value></data>
+  <data name="transfer.ask" xml:space="preserve"><value>Demander où enregistrer avant la réception</value></data>
+  <data name="transfer.all" xml:space="preserve"><value>Tous</value></data>
+  <data name="transfer.active" xml:space="preserve"><value>En cours</value></data>
+  <data name="transfer.empty" xml:space="preserve"><value>Aucun transfert</value></data>
+  <data name="transfer.queued" xml:space="preserve"><value>En attente</value></data>
+  <data name="transfer.done" xml:space="preserve"><value>Terminés</value></data>
+  <data name="transfer.pause" xml:space="preserve"><value>Suspendre</value></data>
+  <data name="transfer.paused" xml:space="preserve"><value>En pause</value></data>
+  <data name="transfer.resume" xml:space="preserve"><value>Reprendre</value></data>
+  <data name="transfer.preview" xml:space="preserve"><value>Détails</value></data>
+  <data name="transfer.choose" xml:space="preserve"><value>Choisir un dossier…</value></data>
+  <data name="transfer.reset" xml:space="preserve"><value>Réinitialiser</value></data>
+  <data name="transfer.default" xml:space="preserve"><value>Enregistrer dans SkyPaste</value></data>
+  <data name="transfer.contents" xml:space="preserve"><value>Contenu</value></data>
+  <data name="transfer.dismiss" xml:space="preserve"><value>Retirer</value></data>
+  <data name="transfer.auto" xml:space="preserve"><value>Réception automatique des appareils approuvés</value></data>
+  <data name="transfer.notify" xml:space="preserve"><value>Notifier à la fin du transfert</value></data>
+  <data name="transfer.parallel" xml:space="preserve"><value>Téléchargements simultanés</value></data>
+  <data name="transfer.online" xml:space="preserve"><value>En ligne</value></data>
+  <data name="transfer.disabled" xml:space="preserve"><value>Activez la synchronisation sur les deux ordinateurs.</value></data>
+  <data name="transfer.fallback" xml:space="preserve"><value>Enregistré dans SkyPaste. Vérifiez le dossier choisi.</value></data>
+  <data name="transfer.name" xml:space="preserve"><value>Nom ou lien incompatible. Corrigez puis recopiez.</value></data>
+  <data name="transfer.limit" xml:space="preserve"><value>Limite dépassée. Copiez en plusieurs fois.</value></data>
+  <data name="transfer.expired" xml:space="preserve"><value>Expiré. Recopiez sur l’appareil source.</value></data>
+  <data name="transfer.changed" xml:space="preserve"><value>Fichiers modifiés. Relancez le transfert.</value></data>
+  <data name="transfer.busy" xml:space="preserve"><value>Trop de connexions. Réessayez plus tard.</value></data>
+  <data name="transfer.noSpace" xml:space="preserve"><value>Espace insuffisant. Libérez de la place et réessayez.</value></data>
+  <data name="file_sync.preparing" xml:space="preserve"><value>Préparation des fichiers…</value></data>
+  <data name="file_sync.retry" xml:space="preserve"><value>Réessayer</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>Seuls les noms sont partagés au départ. Cliquez sur Recevoir ou activez la réception automatique.</value></data>
   <data name="file_sync.trust_hint" xml:space="preserve"><value>Autoriser un ordinateur active la synchronisation des noms de fichiers et de dossiers.</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>Prêt à recevoir</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>Recevoir</value></data>

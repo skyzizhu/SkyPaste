@@ -81,22 +81,53 @@ struct GlobalToastView: View {
     }
 }
 
-struct PreviewHeaderActionBar: View {
-    let actions: [PreviewHeaderAction]
+struct PreviewHeaderActionButton: View {
+    let action: PreviewHeaderAction
 
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(actions) { action in
-                Button(action: action.action) {
-                    PreviewActionLabel(action.title, systemImage: action.systemImage)
-                        .lineLimit(1)
-                        .padding(.horizontal, 3)
-                }
-                .fixedSize()
-            }
+        Button(action: action.action) {
+            PreviewActionLabel(action.title, systemImage: action.systemImage)
+                .lineLimit(1)
+                .padding(.horizontal, 3)
         }
-        .buttonStyle(.bordered)
-        .controlSize(.regular)
+        .fixedSize()
+    }
+}
+
+private struct PreviewActionFlow: Layout {
+    private let spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrangement(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrangement(width: bounds.width, subviews: subviews)
+        for (subview, frame) in zip(subviews, result.frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func arrangement(width: CGFloat, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var usedWidth: CGFloat = 0
+        var frames: [CGRect] = []
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            usedWidth = max(usedWidth, x + size.width)
+            rowHeight = max(rowHeight, size.height)
+            x += size.width + spacing
+        }
+        return (CGSize(width: usedWidth, height: y + rowHeight), frames)
     }
 }
 
@@ -122,14 +153,14 @@ struct PreviewHeaderView<ActionContent: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 16) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .center, spacing: 10) {
                 itemIcon
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 12) {
                         Text(title)
-                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .font(.system(size: 18, weight: .semibold, design: .rounded))
                             .lineLimit(1)
 
                         if let titleAction {
@@ -151,36 +182,40 @@ struct PreviewHeaderView<ActionContent: View>: View {
                         }
                     }
 
-                    if let secondaryText, !secondaryText.isEmpty {
-                        Text(secondaryText)
-                            .font(.system(size: 12, weight: .medium, design: .rounded))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                    HStack(spacing: 8) {
+                        PreviewSourceInfoView(item: item)
+                        if let secondaryText, !secondaryText.isEmpty {
+                            Image(systemName: "circle.fill")
+                                .font(.system(size: 3))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                            metadata(secondaryText)
+                                .help(secondaryText)
+                        }
                     }
-
-                    PreviewSourceInfoView(item: item)
-                        .padding(.top, 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    actions()
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.regular)
-                .fixedSize(horizontal: true, vertical: false)
-                .padding(.vertical, 1)
+            PreviewActionFlow {
+                actions()
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .padding(.vertical, 1)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .scrollClipDisabled()
         }
-        .padding(.horizontal, 26)
-        .padding(.top, 20)
-        .padding(.bottom, 18)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
         .background(headerBackground)
+    }
+
+    private func metadata(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .medium, design: .rounded))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.middle)
     }
 
     @ViewBuilder
@@ -188,7 +223,7 @@ struct PreviewHeaderView<ActionContent: View>: View {
         Image(systemName: headerIconName)
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(Color.accentColor)
-            .frame(width: 38, height: 38)
+            .frame(width: 32, height: 32)
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Color.accentColor.opacity(0.12))

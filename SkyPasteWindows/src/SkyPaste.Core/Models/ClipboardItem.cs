@@ -44,7 +44,8 @@ public sealed class ClipboardItem
     public ClipboardSourceApp? SourceApp { get; }
     public string? DeviceName { get; }
     public string? DesktopPlatform { get; }
-    public string? DesktopPlatformLabel => DesktopPlatform switch
+    public string? DesktopPlatformLabel => PlatformLabel(DesktopPlatform);
+    internal static string? PlatformLabel(string? platform) => platform switch
     {
         "mac" => "Mac",
         "windows" => "Windows",

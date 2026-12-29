@@ -92,12 +92,12 @@ struct TextPreviewView: View {
                 secondaryText: currentItem.subtitle,
                 item: currentItem
             ) {
-                HStack(spacing: 8) {
+                Group {
                     PreviewHeaderFavoriteButton(isFavorite: currentItem.isFavorite) {
                         store.toggleFavorite(for: item.id)
                     }
 
-                    PreviewHeaderActionBar(actions: headerActions)
+                    ForEach(headerActions) { PreviewHeaderActionButton(action: $0) }
 
                     if currentItem.supportsSharing {
                         PreviewHeaderShareButton(item: currentItem)
@@ -108,12 +108,14 @@ struct TextPreviewView: View {
             Divider()
 
             ScrollView {
-                Text(text)
+                Text(verbatim: text)
                     .font(.system(size: currentItem.isCode ? 13 : 14, weight: .regular, design: currentItem.isCode ? .monospaced : .default))
+                    .lineSpacing(currentItem.isCode ? 3 : 5)
                     .foregroundStyle(.primary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(24)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
             }
             .translationPresentation(isPresented: $isTranslationPresented, text: text)
             .background(

@@ -231,6 +231,7 @@ final class AppSettings: ObservableObject {
             }
             defaults.set(languageCode, forKey: Keys.languageCode)
             if oldValue != languageCode {
+                L10n.languageDidChange()
                 NotificationCenter.default.post(name: .languageSettingsChanged, object: nil)
             }
         }

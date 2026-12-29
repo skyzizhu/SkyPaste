@@ -18,10 +18,6 @@ struct ImageFilePreviewWorkspace: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            controls
-
-            Divider()
-
             if isAnnotating {
                 ImageAnnotationToolbarView(
                     color: $annotationColor,
@@ -55,16 +51,16 @@ struct ImageFilePreviewWorkspace: View {
                     availableSize: viewport
                 )
                 .frame(width: viewport.width, height: viewport.height)
-                .overlay(alignment: .bottomTrailing) {
-                    if isAnnotating {
-                        annotationDoneButton
-                            .padding(20)
-                    } else {
-                        dragHint
-                            .padding(20)
-                            .allowsHitTesting(false)
-                    }
+                .overlay(alignment: .bottom) {
+                    ImagePreviewCanvasControls(
+                        scale: zoomScale,
+                        isAnnotating: isAnnotating,
+                        isPreparingExport: !annotationStrokes.isEmpty && annotatedPNG == nil,
+                        setScale: updateZoomScale,
+                        toggleAnnotation: { isAnnotating.toggle() }
+                    )
                 }
+                .clipped()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -74,74 +70,6 @@ struct ImageFilePreviewWorkspace: View {
         } message: {
             Text(L10n.tr("preview.annotation_export_error_message"))
         }
-    }
-
-    private var controls: some View {
-        HStack(spacing: 10) {
-            Button {
-                isAnnotating.toggle()
-            } label: {
-                PreviewActionLabel(
-                    L10n.tr(isAnnotating ? "preview.annotation_done" : "preview.annotate"),
-                    systemImage: "pencil.tip"
-                )
-            }
-
-            Spacer(minLength: 12)
-
-            Button {
-                updateZoomScale(zoomScale - 0.2)
-            } label: {
-                Image(systemName: "minus.magnifyingglass")
-            }
-
-            Button {
-                updateZoomScale(1)
-            } label: {
-                Text(abs(zoomScale - 1) < 0.01 ? L10n.tr("preview.fit") : "\(Int(zoomScale * 100))%")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .frame(minWidth: 52)
-            }
-
-            Button {
-                updateZoomScale(zoomScale + 0.2)
-            } label: {
-                Image(systemName: "plus.magnifyingglass")
-            }
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.small)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-    }
-
-    private var dragHint: some View {
-        Label(
-            L10n.tr(!annotationStrokes.isEmpty && annotatedPNG == nil
-                ? "preview.annotation_preparing"
-                : zoomScale > 1.01 ? "preview.drag_zoomed_hint" : "preview.drag_hint"),
-            systemImage: "hand.point.up.left"
-        )
-        .font(.system(size: 11, weight: .medium, design: .rounded))
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-        .overlay { Capsule().stroke(Color.primary.opacity(0.08), lineWidth: 1) }
-    }
-
-    private var annotationDoneButton: some View {
-        Button {
-            isAnnotating = false
-        } label: {
-            PreviewActionLabel(L10n.tr("preview.annotation_done"), systemImage: "checkmark")
-                .font(.system(size: 11, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(Color.accentColor, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 
     private func updateZoomScale(_ value: CGFloat) {

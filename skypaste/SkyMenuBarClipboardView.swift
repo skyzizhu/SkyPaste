@@ -35,6 +35,8 @@ struct MenuBarClipboardView: View {
     let onOpenEmail: (ClipboardItem) -> Void
     let onSaveAs: (ClipboardItem) -> Void
     let onOpenPanel: () -> Void
+    @ObservedObject var transfers: TransferCenter
+    let onOpenTransfers: () -> Void
     let onOpenStatistics: () -> Void
     let onOpenPreferences: () -> Void
     let onQuit: () -> Void
@@ -513,6 +515,21 @@ struct MenuBarClipboardView: View {
 
             Spacer()
 
+            Button(action: onOpenTransfers) {
+                Image(systemName: "tray.and.arrow.down")
+                    .font(.system(size: 12, weight: .medium))
+                    .frame(width: 24, height: 24)
+                    .background(filterChipFill, in: RoundedRectangle(cornerRadius: 9))
+                    .overlay(alignment: .topTrailing) {
+                        let pending = transfers.jobs.filter { $0.phase != .complete && !$0.record.expired }.count
+                        if pending > 0 {
+                            Text(pending > 99 ? "99+" : String(pending)).font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(.white).padding(.horizontal, 3).frame(minWidth: 13, minHeight: 13)
+                                .background(Color.accentColor, in: Capsule()).offset(x: 6, y: -5)
+                        }
+                    }
+            }.buttonStyle(.plain).help(L10n.tr("transfer.title"))
+
             Button(action: onOpenStatistics) {
                 Image(systemName: "chart.bar.xaxis")
                     .font(.system(size: 11, weight: .medium))
@@ -966,8 +983,9 @@ struct MenuBarClipboardView: View {
     }
 
     private var footer: some View {
-        HStack(spacing: 8) {
-            actionButton(title: L10n.tr("menu.copy_selected")) {
+        let incoming = presentation.orderedItems.first { $0.id == selectedID }?.desktopFileOffer != nil
+        return HStack(spacing: 8) {
+            actionButton(title: L10n.tr(incoming ? "transfer.title" : "menu.copy_selected")) {
                 pendingPrimaryAction?.cancel()
                 guard let selected = presentation.orderedItems.first(where: { $0.id == selectedID }) else { return }
                 copy(selected)
@@ -1079,6 +1097,7 @@ struct MenuBarClipboardView: View {
         ClipboardRowView(
             item: item,
             timeText: copyTimeText(item.createdAt),
+            transfer: item.desktopFileOffer == nil ? nil : transfers.jobs.first { $0.id == item.id },
             isSelected: selectedID == item.id,
             style: .popover,
             iconSize: 44,

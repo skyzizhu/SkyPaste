@@ -111,9 +111,11 @@ internal static class SourceIcon
         label.Children.Add(icon);
 
         var sourceName = item.SourceApp?.DisplayName ?? item.DeviceName ?? item.Source.BadgeText();
+        if (item.DesktopPlatformLabel is { } platform) sourceName = $"{platform} · {sourceName}";
         var text = new TextBlock
         {
             Text = $"{L10n.T("preview.source_label")} {sourceName}",
+            ToolTip = sourceName,
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,

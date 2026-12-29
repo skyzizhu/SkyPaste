@@ -294,6 +294,22 @@ public sealed class AppCoordinator
         ForceToFront(window);
     }
 
+    private TransferWindow? _transfers;
+    public void ShowTransfers(Guid? focus = null)
+    {
+        if (_transfers is null)
+        {
+            _transfers = new TransferWindow(_app);
+            _transfers.Closed += (_, _) => _transfers = null;
+        }
+        var window = _transfers;
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Show();
+        window.ShowJob(focus);
+        window.Activate();
+        ForceToFront(window);
+    }
+
     public void ShowStatistics()
     {
         if (_statisticsWindow is not { } window)
@@ -415,6 +431,12 @@ public sealed class AppCoordinator
 
     private void OpenFilePreview(ClipboardItem item)
     {
+        if (item.Content.FileOffer is not null)
+        {
+            _app.Transfers.Register(item);
+            ShowTransfers(item.Id);
+            return;
+        }
         var window = new FilePreviewWindow(_app, item) { Owner = ToolOwner };
         window.Show();
         window.Activate();
@@ -522,6 +544,20 @@ public sealed class AppCoordinator
             App.UiLog($"Clipboard write failed: {error.GetType().Name}");
             _app.Toast.Show(L10n.T("menu.copy_failed"));
             return false;
+        }
+    }
+
+    public async void OpenInEditor(ClipboardItem item)
+    {
+        if (!item.IsCode || item.TextValue is not { Length: > 0 } text) return;
+        try
+        {
+            await Task.Run(() => CodeEditorService.Open(text));
+        }
+        catch (Exception error)
+        {
+            App.UiLog($"Code export failed: {error.GetType().Name}");
+            _app.Toast.Show(L10n.T("open.code_editor_error"));
         }
     }
 

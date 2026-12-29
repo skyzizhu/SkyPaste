@@ -132,6 +132,7 @@
   <data name="debug.no_data" xml:space="preserve"><value>No data</value></data>
   <data name="debug.none" xml:space="preserve"><value>none</value></data>
   <data name="debug.text" xml:space="preserve"><value>text</value></data>
+  <data name="debug.image_sizes" xml:space="preserve"><value>Preview: %@ / Original: %@</value></data>
   <data name="debug.image" xml:space="preserve"><value>image</value></data>
   <data name="debug.file_urls" xml:space="preserve"><value>Files</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>name: %@ • </value></data>
@@ -233,6 +234,9 @@
   <data name="wenpai.title" xml:space="preserve"><value>WenPai</value></data>
   <data name="wenpai.subtitle" xml:space="preserve"><value>WeChat article formatter · Beautify plain text in one click</value></data>
   <data name="wenpai.open" xml:space="preserve"><value>Visit Website</value></data>
+  <data name="launchspace.title" xml:space="preserve"><value>LaunchSpace</value></data>
+  <data name="launchspace.subtitle" xml:space="preserve"><value>A native Launchpad alternative for macOS Tahoe 26.</value></data>
+  <data name="launchspace.open" xml:space="preserve"><value>Visit Website</value></data>
   <data name="stats.title" xml:space="preserve"><value>Clipboard Insights</value></data>
   <data name="stats.subtitle" xml:space="preserve"><value>A clear view of what you copy.</value></data>
   <data name="stats.period.today" xml:space="preserve"><value>Today</value></data>
@@ -293,7 +297,51 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>Remove trust</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>Computer clipboard</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>Sync file and folder names</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>Trusted computers can see copied names when this is on for both devices. Contents are downloaded when you click Receive.</value></data>
+  <data name="menu.open_in_editor" xml:space="preserve"><value>Open in Editor</value></data>
+  <data name="open.code_editor_error" xml:space="preserve"><value>Could not open the code in an editor.</value></data>
+  <data name="transfer.rate" xml:space="preserve"><value>%@/s</value></data>
+  <data name="transfer.remaining" xml:space="preserve"><value>%@ left</value></data>
+  <data name="transfer.title" xml:space="preserve"><value>File Transfers</value></data>
+  <data name="transfer.mode" xml:space="preserve"><value>Receive files</value></data>
+  <data name="transfer.manual" xml:space="preserve"><value>Manually</value></data>
+  <data name="transfer.askMode" xml:space="preserve"><value>Ask where to save</value></data>
+  <data name="transfer.autoMode" xml:space="preserve"><value>Automatically</value></data>
+  <data name="transfer.location" xml:space="preserve"><value>Save to</value></data>
+  <data name="transfer.change" xml:space="preserve"><value>Change…</value></data>
+  <data name="transfer.deviceHint" xml:space="preserve"><value>On the same network, verify the IDs and trust each computer on both devices.</value></data>
+  <data name="transfer.syncHint" xml:space="preserve"><value>Share copied file and folder names between trusted computers.</value></data>
+  <data name="transfer.requiresSync" xml:space="preserve"><value>Turn on computer sync to transfer files between trusted computers.</value></data>
+  <data name="transfer.autoHint" xml:space="preserve"><value>Files copied on trusted computers will download automatically.</value></data>
+  <data name="transfer.ask" xml:space="preserve"><value>Ask where to save before receiving</value></data>
+  <data name="transfer.all" xml:space="preserve"><value>All</value></data>
+  <data name="transfer.active" xml:space="preserve"><value>In progress</value></data>
+  <data name="transfer.empty" xml:space="preserve"><value>No transfers</value></data>
+  <data name="transfer.queued" xml:space="preserve"><value>Queued</value></data>
+  <data name="transfer.done" xml:space="preserve"><value>Completed</value></data>
+  <data name="transfer.pause" xml:space="preserve"><value>Pause</value></data>
+  <data name="transfer.paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="transfer.resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="transfer.preview" xml:space="preserve"><value>Details</value></data>
+  <data name="transfer.choose" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="transfer.reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="transfer.default" xml:space="preserve"><value>Save in SkyPaste</value></data>
+  <data name="transfer.contents" xml:space="preserve"><value>Contents</value></data>
+  <data name="transfer.dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="transfer.auto" xml:space="preserve"><value>Automatically receive files from trusted devices</value></data>
+  <data name="transfer.notify" xml:space="preserve"><value>Notify when a transfer finishes</value></data>
+  <data name="transfer.parallel" xml:space="preserve"><value>Simultaneous downloads</value></data>
+  <data name="transfer.online" xml:space="preserve"><value>Online</value></data>
+  <data name="transfer.disabled" xml:space="preserve"><value>Enable file sync on both computers.</value></data>
+  <data name="transfer.fallback" xml:space="preserve"><value>Saved in SkyPaste. Check the destination folder.</value></data>
+  <data name="transfer.name" xml:space="preserve"><value>Unsupported name or link. Rename or remove it and copy again.</value></data>
+  <data name="transfer.limit" xml:space="preserve"><value>Transfer limit exceeded. Copy fewer items at a time.</value></data>
+  <data name="transfer.expired" xml:space="preserve"><value>Expired. Copy again on the source device.</value></data>
+  <data name="transfer.changed" xml:space="preserve"><value>Files changed. Restart the transfer.</value></data>
+  <data name="transfer.busy" xml:space="preserve"><value>Too many connections. Retry shortly.</value></data>
+  <data name="transfer.noSpace" xml:space="preserve"><value>Not enough free space. Free up space and retry.</value></data>
+  <data name="file_sync.preparing" xml:space="preserve"><value>Preparing files…</value></data>
+  <data name="file_sync.retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>Trusted computers share names first. Choose Receive to download, or enable automatic reception.</value></data>
   <data name="file_sync.trust_hint" xml:space="preserve"><value>Trusting a computer will turn on syncing file and folder names.</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>Ready to receive</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>Receive</value></data>

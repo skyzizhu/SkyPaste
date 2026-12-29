@@ -131,6 +131,7 @@
   <data name="debug.no_data" xml:space="preserve"><value>データなし</value></data>
   <data name="debug.none" xml:space="preserve"><value>なし</value></data>
   <data name="debug.text" xml:space="preserve"><value>テキスト</value></data>
+  <data name="debug.image_sizes" xml:space="preserve"><value>プレビュー：%@ / 元の画像：%@</value></data>
   <data name="debug.image" xml:space="preserve"><value>画像</value></data>
   <data name="debug.file_urls" xml:space="preserve"><value>ファイル</value></data>
   <data name="debug.name_prefix" xml:space="preserve"><value>名前: %@ • </value></data>
@@ -233,6 +234,9 @@
   <data name="wenpai.title" xml:space="preserve"><value>WenPai</value></data>
   <data name="wenpai.subtitle" xml:space="preserve"><value>WeChat記事のレイアウトツール · テキストをワンクリックで美しく</value></data>
   <data name="wenpai.open" xml:space="preserve"><value>サイトを開く</value></data>
+  <data name="launchspace.title" xml:space="preserve"><value>LaunchSpace</value></data>
+  <data name="launchspace.subtitle" xml:space="preserve"><value>macOS Tahoe 26 向けのネイティブな Launchpad 代替アプリ。</value></data>
+  <data name="launchspace.open" xml:space="preserve"><value>サイトを開く</value></data>
   <data name="stats.title" xml:space="preserve"><value>クリップボード統計</value></data>
   <data name="stats.subtitle" xml:space="preserve"><value>コピーの傾向をひと目で確認。</value></data>
   <data name="stats.period.today" xml:space="preserve"><value>今日</value></data>
@@ -293,7 +297,51 @@
   <data name="settings.desktop_sync_forget" xml:space="preserve"><value>信頼を解除</value></data>
   <data name="clipboard.source.desktop" xml:space="preserve"><value>パソコンのクリップボード</value></data>
   <data name="file_sync.setting" xml:space="preserve"><value>ファイルとフォルダの名前を同期</value></data>
-  <data name="file_sync.hint" xml:space="preserve"><value>両方のコンピュータで有効にすると、信頼済みの相手にコピーした名前が表示されます。「受信」をクリックすると内容をダウンロードします。</value></data>
+  <data name="menu.open_in_editor" xml:space="preserve"><value>エディタで開く</value></data>
+  <data name="open.code_editor_error" xml:space="preserve"><value>コードをエディタで開けませんでした。</value></data>
+  <data name="transfer.rate" xml:space="preserve"><value>%@/秒</value></data>
+  <data name="transfer.remaining" xml:space="preserve"><value>残り %@</value></data>
+  <data name="transfer.title" xml:space="preserve"><value>ファイル転送</value></data>
+  <data name="transfer.mode" xml:space="preserve"><value>受信方法</value></data>
+  <data name="transfer.manual" xml:space="preserve"><value>手動</value></data>
+  <data name="transfer.askMode" xml:space="preserve"><value>保存先を毎回選択</value></data>
+  <data name="transfer.autoMode" xml:space="preserve"><value>自動</value></data>
+  <data name="transfer.location" xml:space="preserve"><value>保存先</value></data>
+  <data name="transfer.change" xml:space="preserve"><value>変更…</value></data>
+  <data name="transfer.deviceHint" xml:space="preserve"><value>同じネットワークで識別子を確認し、両方の端末で相手を信頼してください。</value></data>
+  <data name="transfer.syncHint" xml:space="preserve"><value>信頼済みの端末間でコピーしたファイルとフォルダの名前を同期します。</value></data>
+  <data name="transfer.requiresSync" xml:space="preserve"><value>パソコン間の同期を有効にすると、信頼済みの端末とファイルを転送できます。</value></data>
+  <data name="transfer.autoHint" xml:space="preserve"><value>信頼済みの端末でコピーしたファイルを自動的にダウンロードします。</value></data>
+  <data name="transfer.ask" xml:space="preserve"><value>受信前に保存先を確認</value></data>
+  <data name="transfer.all" xml:space="preserve"><value>すべて</value></data>
+  <data name="transfer.active" xml:space="preserve"><value>転送中</value></data>
+  <data name="transfer.empty" xml:space="preserve"><value>転送はありません</value></data>
+  <data name="transfer.queued" xml:space="preserve"><value>待機中</value></data>
+  <data name="transfer.done" xml:space="preserve"><value>完了</value></data>
+  <data name="transfer.pause" xml:space="preserve"><value>一時停止</value></data>
+  <data name="transfer.paused" xml:space="preserve"><value>一時停止中</value></data>
+  <data name="transfer.resume" xml:space="preserve"><value>再開</value></data>
+  <data name="transfer.preview" xml:space="preserve"><value>詳細</value></data>
+  <data name="transfer.choose" xml:space="preserve"><value>保存先を選択…</value></data>
+  <data name="transfer.reset" xml:space="preserve"><value>リセット</value></data>
+  <data name="transfer.default" xml:space="preserve"><value>SkyPaste 内に保存</value></data>
+  <data name="transfer.contents" xml:space="preserve"><value>内容</value></data>
+  <data name="transfer.dismiss" xml:space="preserve"><value>履歴から削除</value></data>
+  <data name="transfer.auto" xml:space="preserve"><value>信頼済みデバイスから自動受信</value></data>
+  <data name="transfer.notify" xml:space="preserve"><value>受信完了を通知</value></data>
+  <data name="transfer.parallel" xml:space="preserve"><value>同時ダウンロード数</value></data>
+  <data name="transfer.online" xml:space="preserve"><value>オンライン</value></data>
+  <data name="transfer.disabled" xml:space="preserve"><value>両方の端末でファイル同期を有効にしてください。</value></data>
+  <data name="transfer.fallback" xml:space="preserve"><value>SkyPaste 内に保存しました。保存先を確認してください。</value></data>
+  <data name="transfer.name" xml:space="preserve"><value>未対応の名前またはリンクがあります。修正して再コピーしてください。</value></data>
+  <data name="transfer.limit" xml:space="preserve"><value>転送上限を超えました。分けてコピーしてください。</value></data>
+  <data name="transfer.expired" xml:space="preserve"><value>期限切れです。送信元で再コピーしてください。</value></data>
+  <data name="transfer.changed" xml:space="preserve"><value>ファイルが変更されました。転送をやり直してください。</value></data>
+  <data name="transfer.busy" xml:space="preserve"><value>接続数が多すぎます。後で再試行してください。</value></data>
+  <data name="transfer.noSpace" xml:space="preserve"><value>空き容量を増やして再試行してください。</value></data>
+  <data name="file_sync.preparing" xml:space="preserve"><value>ファイルを準備中…</value></data>
+  <data name="file_sync.retry" xml:space="preserve"><value>再試行</value></data>
+  <data name="file_sync.hint" xml:space="preserve"><value>信頼済みの端末間で名前を同期します。「受信」を押すか、自動受信を有効にしてください。</value></data>
   <data name="file_sync.trust_hint" xml:space="preserve"><value>コンピュータを信頼すると、ファイルとフォルダの名前の同期が有効になります。</value></data>
   <data name="file_sync.pending" xml:space="preserve"><value>受信待ち</value></data>
   <data name="file_sync.receive" xml:space="preserve"><value>受信</value></data>

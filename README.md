@@ -48,6 +48,15 @@ SkyPaste records searchable clipboard history, groups items by type, and provide
 - **Windows ↔ macOS**: Connect both computers to the same local network, enable **Computer sync** in **Sync & Privacy**, and match the device IDs before trusting the other computer on both sides. New text copies are encrypted in transit and appear in the other computer's SkyPaste history while both devices are online.
 - **Phone → Windows**: SkyPaste records items that Windows Phone Link delivers to the Windows clipboard. See the [Windows setup guide](SkyPasteWindows/README.md#手机剪贴板).
 
+### Local file transfers
+
+Transfer files and folders between Macs, Windows PCs, or both. On the same LAN, enable computer and file sync on each device, verify the device IDs and trust each other. Copy files on the source computer. The receiver sees names and the source device before downloading anything by default.
+
+- Open **File Transfers** from the menu bar, tray, or a pending item. Queue, pause, resume, cancel, or retry downloads. Closing the window keeps downloads running. Quitting the receiving app interrupts them; restart the download after relaunching.
+- Under **Sync & Privacy**, choose a folder, ask where to save, enable notifications, or set concurrent downloads to one or two. Automatic reception from trusted devices is off by default and mutually exclusive with asking for a folder.
+- Files stay in SkyPaste by default. Custom folders keep both copies on name conflicts; if the move fails, SkyPaste retains the download internally. Transfer records are separate from clipboard history. Removing a record does not delete files saved to a user folder.
+- The sender retains up to 256 offers for up to 24 hours. Keep it online and the originals accessible. Copy again if an offer expires. Updated peers support resuming within a receiving app session; older versions may restart from zero.
+
 ## Screenshots
 
 ### Menu Bar Clipboard History (macOS)

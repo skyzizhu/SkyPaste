@@ -1,4 +1,5 @@
 using System.IO;
+using SkyPaste.Core.Localization;
 
 namespace SkyPaste;
 
@@ -94,9 +95,17 @@ internal sealed record FilePreviewSnapshot(IReadOnlyList<FilePreviewEntry> Selec
         }
     }
 
-    public static string FormatSize(long bytes) =>
-        bytes < 1024 ? $"{bytes} B"
-            : bytes < 1024 * 1024 ? $"{bytes / 1024.0:0.#} KB"
-            : bytes < 1024L * 1024 * 1024 ? $"{bytes / (1024.0 * 1024):0.#} MB"
-            : $"{bytes / (1024.0 * 1024 * 1024):0.##} GB";
+    public static string FormatSize(long bytes)
+    {
+        const long kb = 1024, mb = kb * 1024, gb = mb * 1024, tb = gb * 1024;
+        var (unit, suffix) = bytes switch
+        {
+            < kb => (1L, "B"),
+            < mb => (kb, "KB"),
+            < gb => (mb, "MB"),
+            < tb => (gb, "GB"),
+            _ => (tb, "TB")
+        };
+        return (bytes / (double)unit).ToString(unit >= gb ? "0.##" : "0.#", L10n.Culture) + " " + suffix;
+    }
 }

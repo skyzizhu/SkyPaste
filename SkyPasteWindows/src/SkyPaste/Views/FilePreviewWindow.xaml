@@ -26,41 +26,36 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="20,18,20,0">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="PreviewTitle" Text="Item Details" FontSize="20" FontWeight="SemiBold"
-                           Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
-                <Button x:Name="TogglePreviewMode" Style="{DynamicResource CapsuleButton}"
-                        Margin="8,0,0,0" Visibility="Collapsed" Click="OnTogglePreviewMode">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#x21C4;" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock x:Name="PreviewModeLabel" VerticalAlignment="Center" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-            <ContentControl x:Name="PreviewSource" Margin="0,4,0,0" HorizontalContentAlignment="Stretch" />
-            <WrapPanel x:Name="FileActions" Margin="0,12,0,0">
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnFavorite">
-                    <TextBlock x:Name="FavoriteLabel" Text="Favorite" />
-                </Button>
-                <Button Style="{DynamicResource PrimaryButton}" Click="OnCopy" Margin="8,0,0,0">
-                    <TextBlock x:Name="CopyLabel" Text="Copy" />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnSaveAs" Margin="8,0,0,0">
-                    <TextBlock x:Name="SaveAsLabel" Text="Save As..." />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnCopyPath" Margin="8,0,0,0">
-                    <TextBlock x:Name="CopyPathLabel" Text="Copy Path" />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnReveal" Margin="8,0,0,0">
-                    <TextBlock x:Name="RevealLabel" Text="Reveal in Explorer" />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnOpen" Margin="8,0,0,0">
-                    <TextBlock x:Name="OpenLabel" Text="Open" />
-                </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnShare" Margin="8,0,0,0">
-                    <TextBlock x:Name="ShareLabel" />
-                </Button>
+        <StackPanel Grid.Row="0" Margin="18,14,18,0">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock x:Name="PreviewTitle" Text="Item Details" FontSize="20" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
+                    <Button x:Name="TogglePreviewMode" Style="{DynamicResource CapsuleButton}"
+                            Margin="8,0,0,0" Visibility="Collapsed" Click="OnTogglePreviewMode">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#x21C4;" FontSize="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="PreviewModeLabel" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <ContentControl x:Name="PreviewSource" Margin="14,0,0,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" />
+            </DockPanel>
+            <WrapPanel x:Name="FileActions" Margin="0,9,0,0">
+                <Button x:Name="FavoriteButton" Style="{DynamicResource PreviewAction}" Tag="&#xE734;"
+                        Click="OnFavorite" />
+                <Button x:Name="CopyButton" Style="{DynamicResource PreviewPrimaryAction}" Tag="&#xE8C8;"
+                        Click="OnCopy" />
+                <Button x:Name="SaveAsButton" Style="{DynamicResource PreviewAction}" Tag="&#xE74E;"
+                        Click="OnSaveAs" />
+                <Button x:Name="CopyPathButton" Style="{DynamicResource PreviewAction}" Tag="&#xE8C4;"
+                        Click="OnCopyPath" />
+                <Button x:Name="RevealButton" Style="{DynamicResource PreviewAction}" Tag="&#xE8B7;"
+                        Click="OnReveal" />
+                <Button x:Name="OpenButton" Style="{DynamicResource PreviewAction}" Tag="&#xE838;"
+                        Click="OnOpen" />
+                <Button x:Name="ShareButton" Style="{DynamicResource PreviewAction}" Tag="&#xE72D;"
+                        Click="OnShare" />
             </WrapPanel>
         </StackPanel>
 
