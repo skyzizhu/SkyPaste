@@ -25,8 +25,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         _app = app;
         Title = "SkyPaste";
-        Width = 720;
-        Height = 640;
+        Width = 880;
+        Height = 660;
         MinWidth = 660;
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.Manual;
@@ -53,8 +53,7 @@ public partial class MainWindow : Window
         Show();
         Activate();
         Focus();
-        _panel.Focus();
-        _panel.OnStoreChanged();
+        _panel.FocusSearch();
     }
 
     private void RememberPosition()
@@ -101,6 +100,12 @@ public partial class MainWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
+        if (WindowCloseShortcut.IsPressed(e))
+        {
+            e.Handled = true;
+            ClosePanel();
+            return;
+        }
         if (_panel.HandleKeyDown(e.Key, Keyboard.Modifiers))
         {
             e.Handled = true;

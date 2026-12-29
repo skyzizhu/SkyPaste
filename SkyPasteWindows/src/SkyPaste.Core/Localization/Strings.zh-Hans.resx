@@ -303,4 +303,8 @@
   <data name="file_sync.missing" xml:space="preserve"><value>源文件已不可用，请在源电脑上重新复制。</value></data>
   <data name="file_sync.unsupported" xml:space="preserve"><value>包含不兼容的名称，或超出了传输上限。</value></data>
   <data name="file_sync.failed" xml:space="preserve"><value>传输失败，请重试。</value></data>
+  <data name="settings.tray_hotkey" xml:space="preserve"><value>托盘列表快捷键</value></data>
+  <data name="panel.confirm_delete_count" xml:space="preserve"><value>确定删除选中的 %d 条记录吗？</value></data>
+  <data name="panel.categories" xml:space="preserve"><value>全部分类</value></data>
+  <data name="panel.reset_filters" xml:space="preserve"><value>清除筛选</value></data>
 </root>

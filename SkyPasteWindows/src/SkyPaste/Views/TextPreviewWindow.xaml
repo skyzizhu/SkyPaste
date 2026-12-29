@@ -9,11 +9,11 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="16,14,16,0">
-            <TextBlock x:Name="PreviewTitle" Text="Text Preview" FontSize="16" FontWeight="SemiBold"
+        <StackPanel Grid.Row="0" Margin="20,18,20,0">
+            <TextBlock x:Name="PreviewTitle" Text="Text Preview" FontSize="20" FontWeight="SemiBold"
                        Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
             <ContentControl x:Name="PreviewSource" Margin="0,4,0,0" HorizontalContentAlignment="Stretch" />
-            <WrapPanel Margin="0,8,0,0">
+            <WrapPanel Margin="0,12,0,0">
                 <Button x:Name="TranslateButton" Style="{DynamicResource CapsuleButton}" Click="OnTranslate" Margin="0,0,8,4">
                     <TextBlock x:Name="TranslateLabel" />
                 </Button>
@@ -26,7 +26,7 @@
                 <Button x:Name="BrowserButton" Style="{DynamicResource CapsuleButton}" Click="OnOpenBrowser" Margin="8,0,0,0" Visibility="Collapsed">
                     <TextBlock x:Name="BrowserLabel" Text="Open in Browser" />
                 </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnCopy" Margin="8,0,0,0">
+                <Button Style="{DynamicResource PrimaryButton}" Click="OnCopy" Margin="8,0,0,0">
                     <TextBlock x:Name="CopyLabel" Text="Copy" />
                 </Button>
                 <Button Style="{DynamicResource CapsuleButton}" Click="OnShare" Margin="8,0,0,0">
@@ -35,9 +35,9 @@
             </WrapPanel>
         </StackPanel>
 
-        <TextBox x:Name="PreviewText" Grid.Row="1" Margin="14,10,14,12" Padding="16"
-                 BorderThickness="0" Background="{DynamicResource SectionCard.Background}"
-                 IsReadOnly="True" TextWrapping="Wrap" FontSize="14" VerticalScrollBarVisibility="Auto"
+        <TextBox x:Name="PreviewText" Grid.Row="1" Margin="20,12,20,20" Padding="18"
+                 BorderThickness="1" BorderBrush="{DynamicResource Card.Border}" Background="{DynamicResource SectionCard.Background}"
+                 IsReadOnly="True" TextWrapping="Wrap" FontSize="15" VerticalScrollBarVisibility="Auto"
                  Foreground="{DynamicResource Text.Primary}" />
     </Grid>
 </Window>

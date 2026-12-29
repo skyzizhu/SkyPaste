@@ -4,13 +4,13 @@
     <Color x:Key="AccentColor">#146BF0</Color>
     <FontFamily x:Key="GlyphFont">Segoe MDL2 Assets</FontFamily>
 
-    <SolidColorBrush x:Key="AccentBrush" Color="#146BF0" />
-    <SolidColorBrush x:Key="AccentTextBrush" Color="#A0C5FF" />
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#29146BF0" />
-    <SolidColorBrush x:Key="AccentBorderBrush" Color="#52146BF0" />
+    <SolidColorBrush x:Key="AccentBrush" Color="#3067CB" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#ACCFFF" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#283F62" />
+    <SolidColorBrush x:Key="AccentBorderBrush" Color="#45638F" />
 
-    <SolidColorBrush x:Key="Window.Background" Color="#161B24" />
-    <SolidColorBrush x:Key="TrayCaption.Background" Color="#202735" />
+    <SolidColorBrush x:Key="Window.Background" Color="#181B21" />
+    <SolidColorBrush x:Key="TrayCaption.Background" Color="#181B21" />
     <LinearGradientBrush x:Key="Header.Background" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#253957" Offset="0" />
         <GradientStop Color="#1C2637" Offset="1" />
@@ -18,31 +18,31 @@
     <SolidColorBrush x:Key="Window.GradientTop" Color="#33146BF0" />
     <SolidColorBrush x:Key="Window.GradientBottom" Color="#11222226" />
     <SolidColorBrush x:Key="Card.Background" Color="#C21E1F24" />
-    <SolidColorBrush x:Key="Card.Border" Color="#3A465A" />
-    <SolidColorBrush x:Key="SectionCard.Background" Color="#202735" />
+    <SolidColorBrush x:Key="Card.Border" Color="#363D48" />
+    <SolidColorBrush x:Key="SectionCard.Background" Color="#22262E" />
     <SolidColorBrush x:Key="Surface.Material" Color="#66303035" />
     <SolidColorBrush x:Key="Divider" Color="#22FFFFFF" />
 
-    <SolidColorBrush x:Key="Text.Primary" Color="#F2F2F4" />
-    <SolidColorBrush x:Key="Text.Secondary" Color="#ADB6C6" />
+    <SolidColorBrush x:Key="Text.Primary" Color="#F0F3F8" />
+    <SolidColorBrush x:Key="Text.Secondary" Color="#B4BFD1" />
     <SolidColorBrush x:Key="Text.OnAccent" Color="#FFFFFF" />
 
-    <SolidColorBrush x:Key="Chip.Unselected.Background" Color="#3A3B3F" />
-    <SolidColorBrush x:Key="Chip.Unselected.Border" Color="#33FFFFFF" />
-    <SolidColorBrush x:Key="Chip.Selected.Background" Color="#273E63" />
-    <SolidColorBrush x:Key="Chip.Selected.Foreground" Color="#A0C5FF" />
+    <SolidColorBrush x:Key="Chip.Unselected.Background" Color="#292F39" />
+    <SolidColorBrush x:Key="Chip.Unselected.Border" Color="#3D4654" />
+    <SolidColorBrush x:Key="Chip.Selected.Background" Color="#3067CB" />
+    <SolidColorBrush x:Key="Chip.Selected.Foreground" Color="#FFFFFF" />
 
-    <SolidColorBrush x:Key="Row.Hover" Color="#303D52" />
-    <SolidColorBrush x:Key="Row.Selected.Background" Color="#38146BF0" />
-    <SolidColorBrush x:Key="Row.Selected.Border" Color="#52146BF0" />
+    <SolidColorBrush x:Key="Row.Hover" Color="#2C333F" />
+    <SolidColorBrush x:Key="Row.Selected.Background" Color="#293D5D" />
+    <SolidColorBrush x:Key="Row.Selected.Border" Color="#476490" />
 
-    <SolidColorBrush x:Key="SearchField.Background" Color="#99282930" />
-    <SolidColorBrush x:Key="SearchField.Border" Color="#33146BF0" />
+    <SolidColorBrush x:Key="SearchField.Background" Color="#242932" />
+    <SolidColorBrush x:Key="SearchField.Border" Color="#424D60" />
 
-    <SolidColorBrush x:Key="Button.Secondary.Background" Color="#33FFFFFF" />
-    <SolidColorBrush x:Key="Button.Secondary.Border" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="Button.Secondary.Background" Color="#2C333E" />
+    <SolidColorBrush x:Key="Button.Secondary.Border" Color="#465063" />
     <SolidColorBrush x:Key="Danger" Color="#FF5F55" />
-    <SolidColorBrush x:Key="Favorite" Color="#F5B825" />
+    <SolidColorBrush x:Key="Favorite" Color="#FFCB61" />
     <SolidColorBrush x:Key="Overlay.Scrim" Color="#4D000000" />
     <SolidColorBrush x:Key="Dialog.Background" Color="#2A2B31" />
 
@@ -53,60 +53,4 @@
 
     <DropShadowEffect x:Key="Card.Shadow" BlurRadius="18" ShadowDepth="2" Opacity="0.35" Color="#000000" />
 
-    <Style x:Key="CapsuleButton" TargetType="Button">
-        <Setter Property="Background" Value="{DynamicResource Button.Secondary.Background}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Button.Secondary.Border}" />
-        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Padding" Value="12,6" />
-        <Setter Property="MinHeight" Value="30" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="bd" CornerRadius="14"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.85" />
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.7" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="bd" Property="Opacity" Value="0.4" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style x:Key="IconIconButton" TargetType="Button">
-        <Setter Property="Width" Value="30" />
-        <Setter Property="Height" Value="30" />
-        <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
-        <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="bd" CornerRadius="9" Background="Transparent">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bd" Property="Background" Value="{DynamicResource IconBlock.Background}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
 </ResourceDictionary>

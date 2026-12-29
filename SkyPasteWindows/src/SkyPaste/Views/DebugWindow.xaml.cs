@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using SkyPaste.Core.Localization;
 using SkyPaste.Services;
@@ -25,13 +24,7 @@ public partial class DebugWindow : Window
         Loaded += (_, _) => Refresh();
         L10n.LanguageChanged += ApplyLocalizationAndRefresh;
         Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalizationAndRefresh;
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-            }
-        };
+        WindowCloseShortcut.Enable(this);
     }
 
     private void OnRefresh(object sender, RoutedEventArgs e) => Refresh();

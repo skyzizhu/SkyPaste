@@ -20,22 +20,30 @@ public static class DragOutService
     /// <summary>Builds the drop payload; returns null when files are missing (caller warns).</summary>
     public static DataObject? BuildDataObject(ClipboardItem item)
     {
-        if (item.IsImage)
+        try
         {
-            var path = MaterializeImage(item);
-            if (path is null)
+            if (item.IsImage)
             {
-                return null;
+                if (item.Content.PreviewOnly
+                    || item.Content.ImageData is not { Length: > 0 } bytes
+                    || ClipboardWriter.DecodeBitmap(bytes) is not { } bitmap)
+                {
+                    return null;
+                }
+                var png = ClipboardDecoder.HasPngSignature(bytes) ? bytes : ClipboardDecoder.EncodePng(bitmap);
+                var path = WriteImageFile(item, png);
+                var data = ClipboardWriter.CreateFileDropObject(new[] { path });
+                ClipboardWriter.AddImageFormats(data, bitmap, png);
+                return data;
             }
-            return ClipboardWriter.CreateFileDropObject(new[] { path });
-        }
 
-        var files = (item.Content.FilePaths ?? Array.Empty<string>()).Where(PathExists).ToList();
-        if (files.Count == 0)
+            var files = item.Content.FilePaths;
+            return files is { Count: > 0 } ? ClipboardWriter.CreateFileDropObject(files) : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             return null;
         }
-        return ClipboardWriter.CreateFileDropObject(files);
     }
 
     /// <summary>Returns the list of missing paths for the warning sheet.</summary>
@@ -77,17 +85,11 @@ public static class DragOutService
     {
         try
         {
-            Directory.CreateDirectory(TempDirectory);
             var data = item.Content.ImageData ?? Array.Empty<byte>();
             if (data.Length == 0)
             {
                 return null;
             }
-            var baseName = SanitizeFileName(string.IsNullOrWhiteSpace(item.Content.ImageName)
-                ? L10n.T("clipboard.image_fallback_name")
-                : item.Content.ImageName!);
-            var fileName = $"{baseName}-{Guid.NewGuid():N}.png";
-            var path = Path.Combine(TempDirectory, fileName);
             if (!ClipboardDecoder.HasPngSignature(data))
             {
                 var bitmap = ClipboardWriter.DecodeBitmap(data);
@@ -97,13 +99,23 @@ public static class DragOutService
                 }
                 data = ClipboardDecoder.EncodePng(bitmap);
             }
-            File.WriteAllBytes(path, data);
-            return path;
+            return WriteImageFile(item, data);
         }
         catch (Exception)
         {
             return null;
         }
+    }
+
+    private static string WriteImageFile(ClipboardItem item, byte[] png)
+    {
+        Directory.CreateDirectory(TempDirectory);
+        var baseName = SanitizeFileName(string.IsNullOrWhiteSpace(item.Content.ImageName)
+            ? L10n.T("clipboard.image_fallback_name")
+            : item.Content.ImageName);
+        var path = Path.Combine(TempDirectory, $"{baseName}-{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(path, png);
+        return path;
     }
 
     private static string SanitizeFileName(string name)

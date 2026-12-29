@@ -14,6 +14,14 @@ public enum AppAppearanceMode
     Dark,
 }
 
+public sealed record ClipboardHotKey(string Key, bool Ctrl, bool Shift, bool Alt, bool Win)
+{
+    public static ClipboardHotKey DefaultTray { get; } = new("Z", true, false, true, false);
+    public bool HasModifier => Ctrl || Shift || Alt || Win;
+    public string DisplayText => string.Join("+", new[] { Ctrl ? "Ctrl" : null, Shift ? "Shift" : null,
+        Alt ? "Alt" : null, Win ? "Win" : null, Key }.OfType<string>());
+}
+
 /// <summary>
 /// Port of macOS AppSettings (UserDefaults settings.* keys) to a JSON file at
 /// %APPDATA%\SkyPaste\settings.json. Change events mirror the macOS notification names.
@@ -100,6 +108,17 @@ public sealed class AppSettingsService : INotifyPropertyChanged
     }
 
     private string _ignoredAppsInput = string.Empty;
+    private ClipboardHotKey _trayHotKey = ClipboardHotKey.DefaultTray;
+    public ClipboardHotKey TrayHotKey
+    {
+        get => _trayHotKey;
+        set => SetAndSave(ref _trayHotKey, NormalizeTrayHotKey(value), nameof(TrayHotKey), HotKeySettingsChanged);
+    }
+
+    private static ClipboardHotKey NormalizeTrayHotKey(ClipboardHotKey? value) =>
+        value is { Key.Length: 1 } && char.ToUpperInvariant(value.Key[0]) is >= 'A' and <= 'Z'
+            ? value with { Key = value.Key.ToUpperInvariant() }
+            : ClipboardHotKey.DefaultTray;
     public string IgnoredAppsInput
     {
         get => _ignoredAppsInput;
@@ -223,33 +242,10 @@ public sealed class AppSettingsService : INotifyPropertyChanged
             .Where(s => s.Length > 0)
             .ToHashSet();
 
-    public bool HasHotKeyModifier => HotKeyCtrl || HotKeyShift || HotKeyAlt || HotKeyWin;
+    public ClipboardHotKey MainPanelHotKey => new(HotKeyKey, HotKeyCtrl, HotKeyShift, HotKeyAlt, HotKeyWin);
+    public bool HasHotKeyModifier => MainPanelHotKey.HasModifier;
 
-    public string HotKeyDisplayText
-    {
-        get
-        {
-            var parts = new List<string>();
-            if (HotKeyCtrl)
-            {
-                parts.Add("Ctrl");
-            }
-            if (HotKeyShift)
-            {
-                parts.Add("Shift");
-            }
-            if (HotKeyAlt)
-            {
-                parts.Add("Alt");
-            }
-            if (HotKeyWin)
-            {
-                parts.Add("Win");
-            }
-            parts.Add(HotKeyKey);
-            return string.Join("+", parts);
-        }
-    }
+    public string HotKeyDisplayText => MainPanelHotKey.DisplayText;
 
     // ---- events -----------------------------------------------------------
 
@@ -306,6 +302,7 @@ public sealed class AppSettingsService : INotifyPropertyChanged
             _hotKeyShift = doc.HotKeyShift;
             _hotKeyAlt = doc.HotKeyAlt;
             _hotKeyWin = doc.HotKeyWin;
+            _trayHotKey = NormalizeTrayHotKey(doc.TrayHotKey);
             _ignoredAppsInput = doc.IgnoredAppsInput ?? string.Empty;
             _launchAtLogin = doc.LaunchAtLogin;
             _autoPasteEnabled = doc.AutoPasteEnabled;
@@ -348,6 +345,7 @@ public sealed class AppSettingsService : INotifyPropertyChanged
                     HotKeyShift = _hotKeyShift,
                     HotKeyAlt = _hotKeyAlt,
                     HotKeyWin = _hotKeyWin,
+                    TrayHotKey = _trayHotKey,
                     IgnoredAppsInput = _ignoredAppsInput,
                     LaunchAtLogin = _launchAtLogin,
                     AutoPasteEnabled = _autoPasteEnabled,
@@ -386,6 +384,7 @@ public sealed class AppSettingsService : INotifyPropertyChanged
         public bool HotKeyShift { get; set; } = true;
         public bool HotKeyAlt { get; set; }
         public bool HotKeyWin { get; set; }
+        public ClipboardHotKey? TrayHotKey { get; set; }
         public string? IgnoredAppsInput { get; set; }
         public bool LaunchAtLogin { get; set; } = true;
         public bool AutoPasteEnabled { get; set; }

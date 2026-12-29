@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SkyPaste.Core.Core;
@@ -22,12 +21,12 @@ public partial class SettingsWindow : Window
     private bool _draggingHistoryLimit;
 
     private sealed record SupportRecommendation(string Title, string Subtitle, string Action, Uri Destination,
-        BitmapImage Icon, int IconSize, bool HasDivider)
+        BitmapImage Icon, bool HasDivider)
     {
         public static SupportRecommendation Localized(string title, string subtitle, string action, string destination,
-            string asset, int size, bool hasDivider = true) =>
+            string asset, bool hasDivider = true) =>
             new(L10n.T(title), L10n.T(subtitle), L10n.T(action), new Uri(destination),
-                new BitmapImage(new Uri($"pack://application:,,,/SkyPaste;component/Assets/{asset}")), size, hasDivider);
+                new BitmapImage(new Uri($"pack://application:,,,/SkyPaste;component/Assets/{asset}")), hasDivider);
     }
 
     public SettingsWindow(App app)
@@ -43,13 +42,7 @@ public partial class SettingsWindow : Window
         ShowActivated = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
 
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-            }
-        };
+        WindowCloseShortcut.Enable(this);
 
         BuildLanguageOptions();
         BuildKeyOptions();
@@ -92,6 +85,11 @@ public partial class SettingsWindow : Window
         ShiftToggleLabel.Text = L10n.T("settings.shift");
         AltToggleLabel.Text = L10n.T("settings.alt");
         WinToggleLabel.Text = L10n.T("settings.win");
+        TrayKeyLabel.Text = L10n.T("settings.tray_hotkey");
+        TrayCtrlToggleLabel.Text = CtrlToggleLabel.Text;
+        TrayShiftToggleLabel.Text = ShiftToggleLabel.Text;
+        TrayAltToggleLabel.Text = AltToggleLabel.Text;
+        TrayWinToggleLabel.Text = WinToggleLabel.Text;
 
         WindowsClipboardSettingsButton.Content = L10n.T("settings.windows_clipboard");
         WindowsClipboardSettingsHint.Text = L10n.T("settings.windows_clipboard_hint");
@@ -114,11 +112,11 @@ public partial class SettingsWindow : Window
         SupportRecommendations.ItemsSource = new[]
         {
             SupportRecommendation.Localized("app.title", "settings.website_subtitle", "settings.website_action",
-                "https://skypaste.yourtools.xyz/", "icon.png", 58, hasDivider: false),
+                "https://skypaste.yourtools.xyz/", "icon.png", hasDivider: false),
             SupportRecommendation.Localized("yourtools.title", "yourtools.subtitle", "yourtools.open",
-                "https://apps.apple.com/us/app/your-tools-ai-toolbox/id6670400942", "yourtools-logo.jpg", 49),
+                "https://apps.apple.com/us/app/your-tools-ai-toolbox/id6670400942", "yourtools-logo.jpg"),
             SupportRecommendation.Localized("wenpai.title", "wenpai.subtitle", "wenpai.open",
-                "https://wol.yourtools.xyz/", "wenpai-icon.png", 49),
+                "https://wol.yourtools.xyz/", "wenpai-icon.png"),
         };
 
         SetComboItemsText(AppearanceMode,
@@ -178,6 +176,11 @@ public partial class SettingsWindow : Window
         ShiftToggle.IsChecked = settings.HotKeyShift;
         AltToggle.IsChecked = settings.HotKeyAlt;
         WinToggle.IsChecked = settings.HotKeyWin;
+        TrayKeyMode.SelectedItem = settings.TrayHotKey.Key;
+        TrayCtrlToggle.IsChecked = settings.TrayHotKey.Ctrl;
+        TrayShiftToggle.IsChecked = settings.TrayHotKey.Shift;
+        TrayAltToggle.IsChecked = settings.TrayHotKey.Alt;
+        TrayWinToggle.IsChecked = settings.TrayHotKey.Win;
         PrivacyFilterToggle.IsChecked = settings.PrivacyFilteringEnabled;
         PhoneClipboardToggle.IsChecked = settings.CapturePhoneClipboard;
         DesktopSyncToggle.IsChecked = _app.DesktopSync.Enabled;
@@ -205,6 +208,7 @@ public partial class SettingsWindow : Window
         for (var c = 'A'; c <= 'Z'; c++)
         {
             KeyMode.Items.Add(c.ToString());
+            TrayKeyMode.Items.Add(c.ToString());
         }
     }
 
@@ -449,6 +453,13 @@ public partial class SettingsWindow : Window
         UpdateHotKeyDisplay();
     }
 
+    private void OnTrayHotKeyChanged(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _app is null || TrayKeyMode.SelectedItem is not string key) return;
+        _app.Settings.TrayHotKey = new(key, TrayCtrlToggle.IsChecked == true,
+            TrayShiftToggle.IsChecked == true, TrayAltToggle.IsChecked == true, TrayWinToggle.IsChecked == true);
+    }
+
     private void UpdateHotKeyDisplay()
     {
         HotKeyDisplay.Text = L10n.Format("settings.current", _app.Settings.HotKeyDisplayText);
@@ -456,6 +467,11 @@ public partial class SettingsWindow : Window
             ? L10n.T("hotkey.requires_modifier")
             : _app.HotKeys.IsRegistered ? string.Empty : L10n.T("hotkey.register_failed");
         HotKeyWarning.Visibility = HotKeyWarning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var trayShortcut = _app.Settings.TrayHotKey;
+        TrayHotKeyDisplay.Text = L10n.Format("settings.current", trayShortcut.DisplayText);
+        TrayHotKeyWarning.Text = !trayShortcut.HasModifier ? L10n.T("hotkey.requires_modifier")
+            : _app.HotKeys.IsTrayRegistered ? string.Empty : L10n.T("hotkey.register_failed");
+        TrayHotKeyWarning.Visibility = TrayHotKeyWarning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnHistoryLimitChanged(object sender, RoutedPropertyChangedEventArgs<double> e)

@@ -93,7 +93,7 @@ public class ClipboardStoreTests : IDisposable
         store.Add(TestItems.Text("from mobile device", app: phone), publishLocalCopy: true);
         var id = Guid.NewGuid();
         store.AddDesktopText(id, "from another computer", "My Mac", platform: "mac");
-        store.AddDesktopText(Guid.NewGuid(), "from another computer", "My Mac", platform: "mac");
+        store.AddDesktopText(id, "from another computer", "My Mac", platform: "mac");
 
         Assert.Equal("a new copy", Assert.Single(outgoing));
         var (reopened, _) = MakeStore();
@@ -220,6 +220,31 @@ public class ClipboardStoreTests : IDisposable
         store.Add(TestItems.Text("older", DateTime.UtcNow));
         Assert.Equal(2, store.Items.Count);
         Assert.Equal("older", store.Items[0].TextValue);
+    }
+
+    [Fact]
+    public void CopyingFromHistoryMovesTheExistingItemToTopAndPersistsItsTime()
+    {
+        var (store, _) = MakeStore();
+        var older = TestItems.Text("older", DateTime.UtcNow.AddDays(-1));
+        store.Add(older);
+        store.Add(TestItems.Text("latest"));
+        store.RecordHistoryCopy(older);
+
+        var (reopened, _) = MakeStore();
+        Assert.Equal(older.Id, reopened.Items[0].Id);
+        Assert.True(reopened.Items[0].CreatedAt > older.CreatedAt);
+        Assert.Equal(2, reopened.Items.Count);
+    }
+
+    [Fact]
+    public void RecopyingTheTopItemRefreshesItsTime()
+    {
+        var (store, _) = MakeStore();
+        var older = TestItems.Text("repeat", DateTime.UtcNow.AddDays(-1));
+        store.Add(older);
+        store.Add(TestItems.Text("repeat"), publishLocalCopy: true);
+        Assert.True(Assert.Single(store.Items).CreatedAt > older.CreatedAt);
     }
 
     [Fact]

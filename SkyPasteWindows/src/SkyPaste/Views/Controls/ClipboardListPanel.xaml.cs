@@ -1,6 +1,4 @@
 using System.ComponentModel;
-using System.IO;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -9,7 +7,6 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SkyPaste.Core.Core;
 using SkyPaste.Core.Localization;
@@ -21,7 +18,7 @@ namespace SkyPaste.Views.Controls;
 
 /// <summary>
 /// Shared clipboard list UI for the main panel and the tray popover
-/// (mirrors SkyPanelView + SkyMenuBarClipboardView): header, deferred search,
+/// (mirrors SkyPanelView + SkyMenuBarClipboardView): search, selection preview,
 /// filter chips with source menu, day-grouped cards, footer actions, batch mode.
 /// </summary>
 public partial class ClipboardListPanel : UserControl
@@ -40,13 +37,16 @@ public partial class ClipboardListPanel : UserControl
     private DispatcherTimer? _searchDebounce;
     private DispatcherTimer? _pendingPrimaryAction;
     private IInputElement? _focusBeforeOverlay;
-    private ContextMenu? _sourceMenu;
+    private ContextMenu? _filterMenu;
+    private ContextMenu? _rowMenu;
+    private Border? _pressedRow;
     private bool _suppressSearchCallback;
     [DllImport("user32.dll")]
     private static extern uint GetDoubleClickTime();
 
     private static System.Windows.Media.FontFamily GlyphFont =>
         (System.Windows.Media.FontFamily)System.Windows.Application.Current.TryFindResource("GlyphFont");
+    private static readonly FontFamily ClipboardContentFont = new("Microsoft YaHei, Segoe UI, Global User Interface");
 
     private List<RowModel> _flatRows = new();
     private readonly Dictionary<Guid, Border> _rowBorders = new();
@@ -64,6 +64,14 @@ public partial class ClipboardListPanel : UserControl
         if (popoverMode)
         {
             PanelHeader.Visibility = Visibility.Collapsed;
+            Grid.SetRow(SearchBar, 2);
+            SearchBar.Margin = new Thickness(16, 8, 16, 0);
+            SearchBar.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            SizeChanged += (_, _) => UpdatePreviewLayout();
+            FooterNormal.SizeChanged += (_, _) => HeaderHint.Margin = new Thickness(0, 0, FooterNormal.ActualWidth + 12, 0);
         }
 
         _app.Settings.FilterOrderSettingsChanged += RebuildChips;
@@ -74,16 +82,20 @@ public partial class ClipboardListPanel : UserControl
         Unloaded += (_, _) =>
         {
             CancelPendingPrimaryAction();
-            CloseSourceMenu();
+            CloseFilterMenu();
         };
     }
 
     // ---- public API -------------------------------------------------------------
 
-    public void OnStoreChanged() => Dispatcher.BeginInvoke(Rebuild);
+    public void OnStoreChanged()
+    {
+        if (IsVisible) Dispatcher.BeginInvoke(Rebuild);
+    }
 
     internal bool IsSearchFocused => SearchBox.IsKeyboardFocusWithin;
     internal bool IsConfirmationOpen => OverlayHost.Visibility == Visibility.Visible;
+    internal bool IsContextMenuOpen => _rowMenu?.IsOpen == true || _filterMenu?.IsOpen == true;
 
     internal void ReleaseSubscriptions()
     {
@@ -92,7 +104,7 @@ public partial class ClipboardListPanel : UserControl
         L10n.LanguageChanged -= RefreshLocalization;
         _app.Theme.ThemeChanged -= RefreshTheme;
         CancelPendingPrimaryAction();
-        CloseSourceMenu();
+        CloseFilterMenu();
         _searchDebounce?.Stop();
         _batchBannerTimer?.Stop();
         _rebuildGeneration++;
@@ -100,8 +112,12 @@ public partial class ClipboardListPanel : UserControl
 
     public void RefreshLocalization()
     {
-        HeaderTitle.Text = "SkyPaste";
-        SetIconLabel(SearchToggle, "menu.search");
+        SearchPlaceholder.Text = L10n.T("panel.search_placeholder");
+        AutomationProperties.SetName(SearchBox, SearchPlaceholder.Text);
+        SetIconLabel(FilterOverflow, "panel.categories");
+        SetIconLabel(StatisticsButton, "stats.title");
+        SetIconLabel(SettingsButton, "menu.preferences");
+        UpdateSearchVisibility();
         SetIconLabel(BatchToggle, "panel.batch_select");
         SetIconLabel(SearchClear, "panel.clear_search");
         UpdateSourceMenuLabel();
@@ -157,9 +173,53 @@ public partial class ClipboardListPanel : UserControl
             }
             return false;
         }
-        if (IsSearchFocused)
+        if (key == Key.Tab && (modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)))
+        {
+            var filters = FilterChips.Children.OfType<Border>().Select(chip => (ClipboardFilter)chip.Tag).ToList();
+            if (filters.Count == 0) return false;
+            var direction = modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1;
+            SelectFilter(filters[(filters.IndexOf(_selectedFilter) + direction + filters.Count) % filters.Count]);
+            return true;
+        }
+        if (key == Key.F && modifiers == ModifierKeys.Control)
+        {
+            FocusSearch();
+            return true;
+        }
+        if (key == Key.Escape && _batchMode)
+        {
+            ToggleBatchMode();
+            return true;
+        }
+        if (QuickText.IsKeyboardFocusWithin && key != Key.Escape)
         {
             return false;
+        }
+        if (IsSearchFocused)
+        {
+            if (key == Key.Escape && (SearchBox.Text.Length > 0 || _popoverMode))
+            {
+                ToggleSearch(false);
+                return true;
+            }
+            if (key == Key.C && SearchBox.SelectionLength > 0)
+            {
+                return false;
+            }
+        }
+        if (key is Key.Up or Key.Down or Key.Enter || modifiers == ModifierKeys.Control)
+        {
+            ApplyPendingSearch();
+        }
+        if (Keyboard.FocusedElement is Button && key is (Key.Enter or Key.Space))
+        {
+            return false;
+        }
+        if (key == Key.Space && modifiers == ModifierKeys.None && !IsSearchFocused && SelectedRow is { } preview)
+        {
+            if (_batchMode) SelectRow(preview.Item.Id);
+            else ShowDetails(preview.Item);
+            return true;
         }
         switch (key)
         {
@@ -167,7 +227,7 @@ public partial class ClipboardListPanel : UserControl
                 CancelPendingPrimaryAction();
                 CloseRequested?.Invoke();
                 return true;
-            case Key.Enter when !_batchMode:
+            case Key.Enter when !_batchMode && modifiers == ModifierKeys.None:
                 CancelPendingPrimaryAction();
                 var selected = SelectedRow;
                 if (selected is not null)
@@ -175,11 +235,11 @@ public partial class ClipboardListPanel : UserControl
                     RunPrimaryAction(selected.Item);
                 }
                 return true;
-            case Key.C when !_batchMode && modifiers.HasFlag(ModifierKeys.Control):
+            case Key.C when !_batchMode && modifiers == ModifierKeys.Control:
                 CancelPendingPrimaryAction();
                 if (SelectedRow is { } copyRow)
                 {
-                    _app.Coordinator.CopyOnly(copyRow.Item);
+                    CopyOrReceive(copyRow.Item);
                 }
                 return true;
             case Key.Up when modifiers == ModifierKeys.None:
@@ -190,7 +250,7 @@ public partial class ClipboardListPanel : UserControl
                 return true;
         }
 
-        if (!_batchMode && modifiers.HasFlag(ModifierKeys.Control) && key is >= Key.D1 and <= Key.D9)
+        if (!_batchMode && modifiers == ModifierKeys.Control && key is >= Key.D1 and <= Key.D9)
         {
             var index = key - Key.D1;
             if (index < _flatRows.Count)
@@ -198,7 +258,7 @@ public partial class ClipboardListPanel : UserControl
                 CancelPendingPrimaryAction();
                 var row = _flatRows[index];
                 SelectRow(row.Item.Id);
-                _app.Coordinator.CopyOnly(row.Item);
+                CopyOrReceive(row.Item);
                 return true;
             }
         }
@@ -217,12 +277,10 @@ public partial class ClipboardListPanel : UserControl
         public required string Time { get; init; }
         public required string IconGlyph { get; init; }
         public required Brush IconBrush { get; init; }
-        public required string? IconBackground { get; init; }
         public Border? Border { get; set; }
         internal TextBlock? CopyHint { get; set; }
-        public bool IsFavorite => Item.IsFavorite;
+        internal TextBlock? BatchGlyph { get; set; }
         public bool ShowThumbnail => Item.IsImage || Item.IsSingleImageFile;
-        public byte[]? ThumbBytes;
     }
 
     private RowModel? SelectedRow =>
@@ -278,10 +336,11 @@ public partial class ClipboardListPanel : UserControl
                 }
             }
 
-            var rowCounter = new StrongBox<int>();
+            // Select from the rendered day order, including while later chunks are still loading.
+            if (sections.Count > 0) _selectedItemId ??= sections[0].Items[0].Id;
             foreach (var (title, sectionItems, allowDayDelete) in sections)
             {
-                var stack = await BuildSectionAsync(title, sectionItems, allowDayDelete, generation, rowCounter);
+                var stack = await BuildSectionAsync(title, sectionItems, allowDayDelete, generation);
                 if (Volatile.Read(ref _rebuildGeneration) != generation)
                 {
                     return; // superseded by a newer rebuild
@@ -296,20 +355,15 @@ public partial class ClipboardListPanel : UserControl
 
             _batchSelection.IntersectWith(_flatRows.Select(row => row.Item.Id));
             RestoreSelectionBaseline();
+            UpdatePreviewLayout();
 
             UpdateFooter();
             UpdateSearchVisibility();
         }
-        catch (Exception)
+        catch (Exception error)
         {
-            // Layout races during teardown are ignored.
+            App.UiLog($"Clipboard list render failed: {error.GetType().Name}");
         }
-    }
-
-    private void SelectFirstRowBaseline()
-    {
-        var items = CurrentItems;
-        _selectedItemId = items.Count > 0 ? items[0].Id : null;
     }
 
     /// <summary>Mac validateSourceAppSelection: a stale app selection falls back to all.</summary>
@@ -339,28 +393,28 @@ public partial class ClipboardListPanel : UserControl
     /// <summary>Builds one day/favorites card, yielding between row chunks.</summary>
     private async Task<Border> BuildSectionAsync(
         string title, IReadOnlyList<ClipboardItem> items, bool allowDayDelete,
-        int generation, StrongBox<int> rowCounter)
+        int generation)
     {
         var card = new Border
         {
-            CornerRadius = new CornerRadius(16),
+            CornerRadius = new CornerRadius(12),
             Background = (Brush)FindResource("SectionCard.Background"),
             BorderBrush = (Brush)FindResource("Card.Border"),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(7),
+            Padding = new Thickness(5, 3, 5, 5),
             Margin = new Thickness(0, 0, 0, _popoverMode ? 8 : 12),
         };
         var stack = new StackPanel();
 
         var header = new Grid
         {
-            Margin = _popoverMode ? new Thickness(9, 1, 8, 2) : new Thickness(9, 4, 8, 6),
+            Margin = new Thickness(10, 1, 6, 2),
             MinHeight = _popoverMode ? 26 : 30,
         };
         header.Children.Add(new TextBlock
         {
-            Text = title,
-            FontSize = 11,
+            Text = $"{title}   {items.Count}",
+            FontSize = 12,
             FontWeight = FontWeights.SemiBold,
             Foreground = (Brush)FindResource("Text.Secondary"),
             VerticalAlignment = VerticalAlignment.Center,
@@ -372,8 +426,11 @@ public partial class ClipboardListPanel : UserControl
                 Style = (Style)FindResource("IconIconButton"),
                 HorizontalAlignment = HorizontalAlignment.Right,
                 Content = new TextBlock { Text = "\uE74D", FontSize = 11, FontFamily = GlyphFont },
-                ToolTip = L10n.T("menu.delete"),
+                Width = 26, Height = 26,
+                Foreground = (Brush)FindResource("Text.Secondary"),
+                ToolTip = L10n.Format("panel.confirm_delete_count", items.Count),
             };
+            AutomationProperties.SetName(deleteDay, (string)deleteDay.ToolTip);
             deleteDay.Click += (_, _) => ShowDeleteDayConfirm(items);
             header.Children.Add(deleteDay);
         }
@@ -385,7 +442,7 @@ public partial class ClipboardListPanel : UserControl
             var chunkEnd = Math.Min(index + RowBuildChunkSize, items.Count);
             for (; index < chunkEnd; index++)
             {
-                var row = BuildRow(items[index], rowCounter.Value++);
+                var row = BuildRow(items[index]);
                 _flatRows.Add(row);
                 stack.Children.Add(row.Border!);
             }
@@ -403,7 +460,7 @@ public partial class ClipboardListPanel : UserControl
         return card;
     }
 
-    private RowModel BuildRow(ClipboardItem item, int index)
+    private RowModel BuildRow(ClipboardItem item)
     {
         var row = new RowModel
         {
@@ -413,16 +470,15 @@ public partial class ClipboardListPanel : UserControl
             Time = L10n.TimeText(item.CreatedAt),
             IconGlyph = IconGlyphFor(item),
             IconBrush = IconBrushFor(item),
-            IconBackground = null,
         };
 
         var border = new Border
         {
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(8),
             Padding = _popoverMode ? new Thickness(9, 6, 9, 6) : new Thickness(9, 8, 9, 8),
-            Tag = (row, index),
+            Tag = row,
             Cursor = Cursors.Hand,
-            ContextMenu = BuildRowContextMenu(item),
+            ContextMenu = new ContextMenu { Style = (Style)FindResource("ListMenu") },
         };
         _rowBorders[item.Id] = border;
 
@@ -435,8 +491,8 @@ public partial class ClipboardListPanel : UserControl
         {
             var thumbBorder = new Border
             {
-                Width = 44,
-                Height = 44,
+                Width = 36,
+                Height = 36,
                 CornerRadius = new CornerRadius(8),
                 Background = (Brush)FindResource("IconBlock.Background"),
                 ClipToBounds = true,
@@ -453,21 +509,21 @@ public partial class ClipboardListPanel : UserControl
             };
             thumbBorder.Child = placeholder;
             grid.Children.Add(thumbBorder);
-            LoadThumbnail(row, thumbBorder, placeholder);
+            LoadThumbnail(row, thumbBorder);
         }
         else
         {
             var iconBorder = new Border
             {
-                Width = 16,
-                Height = 16,
-                CornerRadius = new CornerRadius(4),
-                Background = (Brush)FindResource("IconBlock.Background"),
+                Width = 36,
+                Height = 36,
+                CornerRadius = new CornerRadius(9),
+                Background = new SolidColorBrush(((SolidColorBrush)row.IconBrush).Color) { Opacity = _app.Theme.IsDarkMode ? 0.17 : 0.10 },
                 Margin = new Thickness(0, 0, 10, 0),
                 Child = new TextBlock
                 {
                     Text = row.IconGlyph,
-                    FontSize = 9,
+                    FontSize = 17,
                     FontFamily = GlyphFont,
                     Foreground = row.IconBrush,
                     HorizontalAlignment = HorizontalAlignment.Center,
@@ -477,12 +533,13 @@ public partial class ClipboardListPanel : UserControl
             grid.Children.Add(iconBorder);
         }
 
-        var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        var textStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true };
         var titleBlock = new TextBlock
         {
             Text = row.Title,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
+            FontFamily = ClipboardContentFont,
+            FontSize = 14,
+            FontWeight = FontWeights.Normal,
             Foreground = (Brush)FindResource("Text.Primary"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxHeight = 32,
@@ -535,60 +592,64 @@ public partial class ClipboardListPanel : UserControl
             HorizontalAlignment = _popoverMode ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
             Margin = new Thickness(8, 0, 0, 0),
         };
-        if (!_batchMode)
+        if (!_batchMode && item.Content.FileOffer is null)
         {
             row.CopyHint = new TextBlock
             {
                 Text = L10n.T("menu.command_c_copy"),
-                FontSize = 8.5,
+                FontSize = 10,
                 Foreground = (Brush)FindResource("Text.Secondary"),
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = _popoverMode ? new Thickness(8, 0, 0, 0) : new Thickness(0, 0, 6, 0),
                 Visibility = Visibility.Collapsed,
             };
-            if (_popoverMode)
-            {
-                row.CopyHint.HorizontalAlignment = HorizontalAlignment.Right;
-                Grid.SetColumn(row.CopyHint, 2);
-                grid.Children.Add(row.CopyHint);
-            }
-            else
-            {
-                tailStack.Children.Add(row.CopyHint);
-            }
+            row.CopyHint.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(row.CopyHint, 2);
+            grid.Children.Add(row.CopyHint);
         }
-        if (_batchMode)
+        Button? quickCopy = null;
+        if (!_batchMode)
         {
-            if (item.IsFavorite)
+            quickCopy = new Button
             {
-                tailStack.Children.Add(new TextBlock
-                {
-                    Text = "\uE735",
-                    FontSize = 11,
-                    Foreground = (Brush)FindResource("Favorite"),
-                });
-            }
-            tailStack.Children.Add(new TextBlock
+                Style = (Style)FindResource("IconIconButton"),
+                Content = new TextBlock { Text = item.Content.FileOffer is null ? "\uE8C8" : "\uE896", FontFamily = GlyphFont, FontSize = 14 },
+                Visibility = Visibility.Collapsed,
+                Focusable = false,
+                Width = 30,
+                Height = 28,
+            };
+            SetIconLabel(quickCopy, item.Content.FileOffer is null ? "menu.copy" : "file_sync.receive");
+            quickCopy.Click += (_, e) =>
             {
-                Name = "BatchGlyph",
-                Text = _batchSelection.Contains(item.Id) ? "\uE73E" : "\uE739",
-                FontSize = 13,
-                FontFamily = GlyphFont,
-                Foreground = _batchSelection.Contains(item.Id)
-                    ? (Brush)FindResource("AccentTextBrush")
-                    : (Brush)FindResource("Text.Secondary"),
-            });
+                e.Handled = true;
+                CancelPendingPrimaryAction();
+                CopyOrReceive(item);
+            };
+            tailStack.Children.Add(quickCopy);
         }
-        else if (item.IsFavorite)
+        if (item.IsFavorite)
         {
             tailStack.Children.Add(new TextBlock
             {
                 Text = "\uE735",
-                FontSize = 11,
+                FontSize = 12,
                 FontFamily = GlyphFont,
                 Foreground = (Brush)FindResource("Favorite"),
+                Margin = new Thickness(4, 2, 0, 0),
             });
         }
+        if (_batchMode)
+        {
+            row.BatchGlyph = new TextBlock
+            {
+                FontSize = 15,
+                FontFamily = GlyphFont,
+                Margin = new Thickness(8, 0, 0, 0),
+            };
+            tailStack.Children.Add(row.BatchGlyph);
+        }
+        if (!_batchMode) tailStack.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetColumn(tailStack, 2);
         grid.Children.Add(tailStack);
 
@@ -596,47 +657,102 @@ public partial class ClipboardListPanel : UserControl
 
         border.MouseEnter += (_, _) =>
         {
-            if (_selectedItemId != item.Id)
+            if (quickCopy is not null) quickCopy.Visibility = Visibility.Visible;
+            if (_selectedItemId != item.Id && !_batchSelection.Contains(item.Id))
             {
                 border.Background = (System.Windows.Media.Brush)FindResource("Row.Hover");
             }
         };
-        border.MouseLeave += (_, _) => UpdateRowVisual(item.Id);
+        border.MouseLeave += (_, _) =>
+        {
+            if (quickCopy is not null) quickCopy.Visibility = Visibility.Collapsed;
+            UpdateRowVisual(item.Id);
+        };
         Point? dragOrigin = null;
+        void EndDragGesture()
+        {
+            dragOrigin = null;
+            if (border.IsMouseCaptured)
+            {
+                border.ReleaseMouseCapture();
+            }
+        }
+        border.LostMouseCapture += (_, _) => dragOrigin = null;
         var suppressRelease = false;
+        var rowMenu = border.ContextMenu;
+        border.ContextMenuOpening += (_, _) =>
+        {
+            if (rowMenu.Items.Count == 0) PopulateRowMenu(rowMenu, item);
+        };
+        rowMenu.Opened += (_, _) =>
+        {
+            _rowMenu = rowMenu;
+            _pressedRow = null;
+            EndDragGesture();
+            CancelPendingPrimaryAction();
+        };
+        rowMenu.Closed += (_, _) =>
+        {
+            // WPF can close the popup before routing the mouse event that dismissed it.
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+            {
+                if (ReferenceEquals(_rowMenu, rowMenu) && !rowMenu.IsOpen) _rowMenu = null;
+            });
+        };
         border.PreviewMouseLeftButtonDown += (_, e) =>
         {
             CancelPendingPrimaryAction();
+            if (_rowMenu is not null)
+            {
+                e.Handled = true;
+                return;
+            }
+            if (quickCopy?.IsMouseOver == true)
+            {
+                _pressedRow = null;
+                return;
+            }
+            Focus();
+            _pressedRow = border;
             suppressRelease = e.ClickCount > 1;
             if (suppressRelease)
             {
-                dragOrigin = null;
+                EndDragGesture();
                 if (!_batchMode && e.ClickCount == 2)
                 {
                     SelectRow(item.Id);
-                    if (_popoverMode)
-                    {
-                        CloseRequested?.Invoke();
-                    }
-                    _app.Coordinator.OpenPreview(item);
+                    ShowDetails(item);
                 }
                 return;
             }
             SelectRow(item.Id);
-            dragOrigin = DragOutService.CanDrag(item) ? e.GetPosition(border) : null;
+            if (!_batchMode && DragOutService.CanDrag(item) && Mouse.Capture(border, CaptureMode.SubTree))
+            {
+                dragOrigin = e.GetPosition(border);
+            }
         };
         border.PreviewMouseRightButtonDown += (_, _) =>
         {
             CancelPendingPrimaryAction();
+            _pressedRow = null;
+            EndDragGesture();
+            if (_rowMenu is not null) return;
             if (!_batchMode)
             {
                 SelectRow(item.Id);
             }
         };
-        border.PreviewMouseLeftButtonUp += (_, _) =>
+        border.PreviewMouseLeftButtonUp += (_, e) =>
         {
-            dragOrigin = null;
-            if (!suppressRelease && !_batchMode)
+            EndDragGesture();
+            var pressedHere = ReferenceEquals(_pressedRow, border);
+            _pressedRow = null;
+            if (_rowMenu is not null)
+            {
+                e.Handled = true;
+                return;
+            }
+            if (pressedHere && !suppressRelease && !_batchMode && border.IsMouseOver)
             {
                 SchedulePendingPrimaryAction(item);
             }
@@ -645,10 +761,10 @@ public partial class ClipboardListPanel : UserControl
         {
             if (e.LeftButton != MouseButtonState.Pressed)
             {
-                dragOrigin = null;
+                EndDragGesture();
                 return;
             }
-            if (_batchMode || dragOrigin is not Point origin)
+            if (_rowMenu is not null || !ReferenceEquals(_pressedRow, border) || _batchMode || dragOrigin is not Point origin)
             {
                 return;
             }
@@ -658,7 +774,7 @@ public partial class ClipboardListPanel : UserControl
             {
                 return;
             }
-            dragOrigin = null;
+            EndDragGesture();
             suppressRelease = true;
             CancelPendingPrimaryAction();
             var full = item.IsImage ? _app.Store.RestoreFullResolutionItem(item) : item;
@@ -680,53 +796,22 @@ public partial class ClipboardListPanel : UserControl
         return row;
     }
 
-    private void LoadThumbnail(RowModel row, Border thumbBorder, FrameworkElement placeholder)
+    private async void LoadThumbnail(RowModel row, Border thumbnail)
     {
-        Task.Run(() =>
+        var image = await Task.Run(() =>
         {
-            try
-            {
-                if (row.Item.IsImage)
-                {
-                    return ThumbnailProvider.Shared.GetImageThumbnail(row.Item);
-                }
-                return row.Item.SingleFilePath is { } path
-                    ? ThumbnailProvider.Shared.GetFileThumbnail(path)
-                    : null;
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }).ContinueWith(task =>
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (_flatRows.All(r => r.Item.Id != row.Item.Id))
-                {
-                    return;
-                }
-                if (task.Result is not { Length: > 0 } bytes)
-                {
-                    return;
-                }
-                var image = new BitmapImage();
-                using var stream = new MemoryStream(bytes);
-                image.BeginInit();
-                image.CacheOption = BitmapCacheOption.OnLoad;
-                image.StreamSource = stream;
-                image.EndInit();
-                image.Freeze();
-                thumbBorder.Child = new Image
-                {
-                    Source = image,
-                    Stretch = Stretch.UniformToFill,
-                    MaxWidth = 44,
-                    MaxHeight = 44,
-                };
-            });
+            var bytes = row.Item.IsImage
+                ? ThumbnailProvider.Shared.GetImageThumbnail(row.Item)
+                : row.Item.SingleFilePath is { } file ? ThumbnailProvider.Shared.GetFileThumbnail(file) : null;
+            return bytes is null ? null : ClipboardWriter.DecodeBitmap(bytes);
         });
-        _ = placeholder;
+        if (image is null) return;
+        await Dispatcher.InvokeAsync(() =>
+        {
+            if (!_rowBorders.TryGetValue(row.Item.Id, out var active) || active != row.Border) return;
+            thumbnail.Child = null;
+            thumbnail.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+        });
     }
 
     private void SchedulePendingPrimaryAction(ClipboardItem item)
@@ -759,11 +844,17 @@ public partial class ClipboardListPanel : UserControl
         _pendingPrimaryAction = null;
     }
 
+    private void CopyOrReceive(ClipboardItem item)
+    {
+        if (item.Content.FileOffer is null) _app.Coordinator.CopyOnly(item);
+        else ShowDetails(item);
+    }
+
     private void RunPrimaryAction(ClipboardItem item)
     {
-        if (_popoverMode)
+        if (_popoverMode || item.Content.FileOffer is not null)
         {
-            _app.Coordinator.CopyOnly(item);
+            CopyOrReceive(item);
         }
         else if (_app.Settings.AutoPasteEnabled)
         {
@@ -779,29 +870,22 @@ public partial class ClipboardListPanel : UserControl
     {
         if (_batchMode && id is { } batchId)
         {
-            if (!_batchSelection.Add(batchId))
-            {
-                _batchSelection.Remove(batchId);
-            }
-            if (_rowBorders.TryGetValue(batchId, out var border))
-            {
-                foreach (var glyph in FindVisualChildren<TextBlock>(border)
-                    .Where(t => t.Text == "\uE73E" || t.Text == "\uE739"))
-                {
-                    glyph.Text = _batchSelection.Contains(batchId) ? "\uE73E" : "\uE739";
-                    glyph.Foreground = _batchSelection.Contains(batchId)
-                        ? (System.Windows.Media.Brush)FindResource("AccentTextBrush")
-                        : (System.Windows.Media.Brush)FindResource("Text.Secondary");
-                }
-            }
+            if (!_batchSelection.Add(batchId)) _batchSelection.Remove(batchId);
+            SetActiveRow(batchId);
             UpdateFooter();
             return;
         }
+        SetActiveRow(id);
+    }
+
+    private void SetActiveRow(Guid? id)
+    {
+        var previous = _selectedItemId;
         _selectedItemId = id;
-        foreach (var (itemId, border) in _rowBorders)
-        {
-            UpdateRowVisual(itemId);
-        }
+        if (previous is Guid oldId) UpdateRowVisual(oldId);
+        if (id is Guid newId) UpdateRowVisual(newId);
+        UpdatePreviewLayout();
+        UpdatePrimaryButton();
     }
 
     private void UpdateRowVisual(Guid itemId)
@@ -810,20 +894,21 @@ public partial class ClipboardListPanel : UserControl
         {
             return;
         }
-        var isSelected = _selectedItemId == itemId;
-        if (border.Tag is ValueTuple<RowModel, int> rowTag && rowTag.Item1.CopyHint is { } copyHint)
+        var active = _selectedItemId == itemId;
+        var selected = _batchMode ? _batchSelection.Contains(itemId) : active;
+        if (border.Tag is RowModel row)
         {
-            copyHint.Visibility = isSelected && !_batchMode ? Visibility.Visible : Visibility.Collapsed;
+            if (row.CopyHint is { } hint)
+                hint.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+            if (row.BatchGlyph is { } glyph)
+            {
+                glyph.Text = selected ? "\uE73E" : "\uE739";
+                glyph.Foreground = (Brush)FindResource(selected ? "AccentTextBrush" : "Text.Secondary");
+            }
         }
-        var inBatch = _batchSelection.Contains(itemId);
-        border.Background = _batchMode && inBatch
-            ? (Brush)FindResource("Row.Selected.Background")
-            : isSelected
-                ? (Brush)FindResource("Row.Selected.Background")
-                : Brushes.Transparent;
-        border.BorderBrush = isSelected
-            ? (Brush)FindResource("Row.Selected.Border")
-            : Brushes.Transparent;
+        border.Background = selected ? (Brush)FindResource("Row.Selected.Background") : Brushes.Transparent;
+        border.BorderBrush = _batchMode && active ? (Brush)FindResource("AccentBrush")
+            : selected ? (Brush)FindResource("Row.Selected.Border") : Brushes.Transparent;
         border.BorderThickness = new Thickness(1);
     }
 
@@ -841,12 +926,10 @@ public partial class ClipboardListPanel : UserControl
         {
             nextIndex = 0;
         }
-        _selectedItemId = _flatRows[nextIndex].Item.Id;
-        foreach (var itemId in _rowBorders.Keys)
-        {
-            UpdateRowVisual(itemId);
-        }
-        var border = _rowBorders[_selectedItemId.Value];
+        CancelPendingPrimaryAction();
+        var nextId = _flatRows[nextIndex].Item.Id;
+        SetActiveRow(nextId);
+        var border = _rowBorders[nextId];
         border.BringIntoView();
     }
 
@@ -854,7 +937,7 @@ public partial class ClipboardListPanel : UserControl
 
     private void AddEmptyState()
     {
-        var searching = !_query.IsEmpty;
+        var searching = !_query.IsEmpty || !_sourceSelection.Equals(ClipboardSourceSelection.AllApps);
         var card = new Border
         {
             CornerRadius = new CornerRadius(16),
@@ -905,16 +988,23 @@ public partial class ClipboardListPanel : UserControl
                 },
             },
         };
-        if (searching)
+        if (searching || _selectedFilter != ClipboardFilter.All)
         {
             var clearButton = new Button
             {
                 Style = (Style)FindResource("CapsuleButton"),
-                Content = L10n.T("panel.clear_search"),
+                Content = L10n.T("panel.reset_filters"),
                 Margin = new Thickness(0, 12, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
-            clearButton.Click += (_, _) => ToggleSearch(open: false);
+            clearButton.Click += (_, _) =>
+            {
+                _selectedFilter = ClipboardFilter.All;
+                _sourceSelection = ClipboardSourceSelection.AllApps;
+                RebuildChips();
+                FilterScroll.ScrollToLeftEnd();
+                ToggleSearch(open: false);
+            };
             ((StackPanel)card.Child).Children.Add(clearButton);
         }
         SectionHost.Children.Add(card);
@@ -958,16 +1048,16 @@ public partial class ClipboardListPanel : UserControl
 
     private void ShowDeleteDayConfirm(IReadOnlyList<ClipboardItem> items)
     {
-        var day = items.Count > 0 ? items[0].CreatedAt.ToLocalTime().Date : DateTime.Today;
+        // Freeze the visible IDs so a filter, tray limit or incoming copy cannot widen the deletion.
+        var ids = items.Select(item => item.Id).ToArray();
         var overlay = BuildConfirmDialog(
-            title: L10n.T("menu.delete_day_title"),
-            message: L10n.Format("menu.delete_day_message", L10n.SectionTitle(day)),
+            title: L10n.T("menu.delete"),
+            message: L10n.Format("panel.confirm_delete_count", ids.Length),
             confirmText: L10n.T("menu.delete"),
             onConfirm: () =>
             {
-                var deleted = _app.Store.DeleteAllItemsOnDay(day);
-                _app.Toast.Show(deleted is { } count
-                    ? L10n.Format("panel.batch_delete_success", count)
+                _app.Toast.Show(_app.Store.DeleteItems(ids)
+                    ? L10n.Format("panel.batch_delete_success", ids.Length)
                     : L10n.T("menu.delete_failed"));
             });
         ShowOverlay(overlay);
@@ -1064,6 +1154,37 @@ public partial class ClipboardListPanel : UserControl
 
     // ---- filter chips -------------------------------------------------------------------
 
+    private void OnChipsScrolled(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.ViewportWidthChange == 0 && e.ExtentWidthChange == 0) return;
+        var available = FilterScroll.ViewportWidth + (FilterOverflow.IsVisible ? FilterOverflow.ActualWidth : 0);
+        FilterOverflow.Visibility = FilterScroll.ExtentWidth > available + 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnFilterOverflow(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            Placement = PlacementMode.Bottom,
+            PlacementTarget = FilterOverflow,
+            Style = (Style)FindResource("ListMenu"),
+        };
+        foreach (var chip in FilterChips.Children.OfType<Border>())
+        {
+            var filter = (ClipboardFilter)chip.Tag;
+            var entry = new MenuItem
+            {
+                Header = FilterLabel(filter),
+                Style = (Style)FindResource("ListMenuEntry"),
+                Icon = new TextBlock { Text = filter.IconGlyph(), FontFamily = GlyphFont, FontSize = 15 },
+                IsChecked = filter == _selectedFilter,
+            };
+            entry.Click += (_, _) => SelectFilter(filter);
+            menu.Items.Add(entry);
+        }
+        OpenFilterMenu(menu);
+    }
+
     private void RebuildChips()
     {
         if (FilterChips is null)
@@ -1107,7 +1228,8 @@ public partial class ClipboardListPanel : UserControl
                     new TextBlock
                     {
                         Text = L10n.T(filter.LocalizationKey()),
-                        FontSize = 11,
+                        FontSize = 12,
+                        FontWeight = FontWeights.SemiBold,
                         Margin = new Thickness(5, 0, 0, 0),
                         VerticalAlignment = VerticalAlignment.Center,
                     },
@@ -1120,42 +1242,45 @@ public partial class ClipboardListPanel : UserControl
         }
         UpdateChipVisual(chip, filter, isSelected);
 
+        Point? start = null;
         chip.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ClickCount == 1)
-            {
-                SelectFilter(filter);
-            }
+            if (chip.CaptureMouse()) start = e.GetPosition(chip);
+            e.Handled = true;
+        };
+        chip.LostMouseCapture += (_, _) => start = null;
+        chip.MouseLeftButtonUp += (_, e) =>
+        {
+            if (start is null) return;
+            var inside = new Rect(chip.RenderSize).Contains(e.GetPosition(chip));
+            chip.ReleaseMouseCapture();
+            if (inside) SelectFilter(filter);
+            e.Handled = true;
         };
 
-        var menu = new ContextMenu();
-        var moveFirst = new MenuItem { Header = L10n.T("filter.move_first") };
-        moveFirst.Click += (_, _) => MoveChip(filter, toFront: true);
-        var moveLast = new MenuItem { Header = L10n.T("filter.move_last") };
-        moveLast.Click += (_, _) => MoveChip(filter, toFront: false);
-        var reset = new MenuItem { Header = L10n.T("filter.reset_order") };
-        reset.Click += (_, _) =>
+        var menu = new ContextMenu { Style = (Style)FindResource("ListMenu") };
+        if (ClipboardFilterExtensions.ReorderableCases.Contains(filter))
         {
-            _app.Settings.FilterOrder = new List<string>();
-            RebuildChips();
-        };
-        menu.Items.Add(moveFirst);
-        menu.Items.Add(moveLast);
-        menu.Items.Add(reset);
+            AddMenuItem(menu, "\uE72B", L10n.T("filter.move_first"), () => MoveChip(filter, true));
+            AddMenuItem(menu, "\uE72A", L10n.T("filter.move_last"), () => MoveChip(filter, false));
+        }
+        AddMenuItem(menu, "\uE777", L10n.T("filter.reset_order"), () => _app.Settings.FilterOrder = []);
         chip.ContextMenu = menu;
 
         chip.AllowDrop = true;
         chip.MouseMove += (_, e) =>
         {
-            if (e.LeftButton == MouseButtonState.Pressed
-                && ClipboardFilterExtensions.ReorderableCases.Contains(filter))
-            {
-                DragDrop.DoDragDrop(chip, filter.ToString(), DragDropEffects.Move);
-            }
+            if (start is not Point origin || e.LeftButton != MouseButtonState.Pressed
+                || !ClipboardFilterExtensions.ReorderableCases.Contains(filter)) return;
+            var delta = e.GetPosition(chip) - origin;
+            if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance
+                && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            chip.ReleaseMouseCapture();
+            DragDrop.DoDragDrop(chip, new DataObject(typeof(ClipboardFilter), filter), DragDropEffects.Move);
         };
         chip.DragOver += (_, e) =>
         {
-            if (e.Data.GetDataPresent(DataFormats.StringFormat))
+            if (e.Data.GetDataPresent(typeof(ClipboardFilter)))
             {
                 e.Effects = DragDropEffects.Move;
             }
@@ -1167,21 +1292,16 @@ public partial class ClipboardListPanel : UserControl
         };
         chip.Drop += (_, e) =>
         {
-            if (e.Data.GetData(DataFormats.StringFormat) is string raw
-                && Enum.TryParse<ClipboardFilter>(raw, out var dragged)
+            if (e.Data.GetData(typeof(ClipboardFilter)) is ClipboardFilter dragged
                 && dragged != filter
                 && ClipboardFilterExtensions.ReorderableCases.Contains(dragged))
             {
-                var orderList = _app.Settings.FilterOrder.Select(s =>
-                    Enum.TryParse<ClipboardFilter>(s, out var f) ? f : ClipboardFilter.Text).ToList();
-                var targetList = new List<ClipboardFilter>(ClipboardFilterExtensions.ReorderableCases);
+                var targetList = CurrentFilterOrder();
                 targetList.Remove(dragged);
-                var insertIndex = filter == ClipboardFilter.All || filter == ClipboardFilter.Favorites
-                    ? targetList.Count
-                    : targetList.IndexOf(filter);
+                var insertIndex = filter == ClipboardFilter.All ? 0
+                    : filter == ClipboardFilter.Favorites ? targetList.Count : targetList.IndexOf(filter);
                 targetList.Insert(Math.Max(0, insertIndex), dragged);
                 _app.Settings.FilterOrder = targetList.Select(f => f.ToString()).ToList();
-                RebuildChips();
                 e.Handled = true;
             }
         };
@@ -1208,11 +1328,13 @@ public partial class ClipboardListPanel : UserControl
         }
     }
 
+    private List<ClipboardFilter> CurrentFilterOrder() =>
+        FilterChips.Children.OfType<Border>().Select(chip => (ClipboardFilter)chip.Tag)
+            .Where(ClipboardFilterExtensions.ReorderableCases.Contains).ToList();
+
     private void MoveChip(ClipboardFilter filter, bool toFront)
     {
-        var current = _app.Settings.FilterOrder
-            .Select(s => Enum.TryParse<ClipboardFilter>(s, out var f) ? f : ClipboardFilter.Text)
-            .ToList();
+        var current = CurrentFilterOrder();
         current.Remove(filter);
         if (toFront)
         {
@@ -1223,21 +1345,15 @@ public partial class ClipboardListPanel : UserControl
             current.Add(filter);
         }
         _app.Settings.FilterOrder = current.Select(f => f.ToString()).ToList();
-        RebuildChips();
     }
 
     private void SelectFilter(ClipboardFilter filter)
     {
         _selectedFilter = filter;
         ValidateSourceSelection();
-        SelectFirstRowBaseline();
         RebuildChips();
-        if (_popoverMode)
-        {
-            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, CenterSelectedFilter);
-        }
-        Rebuild();
-        UpdateSourceMenuLabel();
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, CenterSelectedFilter);
+        ResetResults();
     }
 
     private void CenterSelectedFilter()
@@ -1294,9 +1410,9 @@ public partial class ClipboardListPanel : UserControl
 
     private void OnSourceMenuClick(object sender, RoutedEventArgs e)
     {
-        if (_sourceMenu is { IsOpen: true })
+        if (_filterMenu is { IsOpen: true })
         {
-            CloseSourceMenu();
+            CloseFilterMenu();
             return;
         }
 
@@ -1332,39 +1448,45 @@ public partial class ClipboardListPanel : UserControl
                     ClipboardSourceSelection.ForApp(option.ProcessId), option));
             }
         }
-        _sourceMenu = menu;
+        OpenFilterMenu(menu);
+    }
+
+    private void OpenFilterMenu(ContextMenu menu)
+    {
+        CloseFilterMenu();
+        _filterMenu = menu;
         menu.Closed += (_, _) =>
         {
-            if (_sourceMenu == menu)
+            if (_filterMenu == menu)
             {
-                CloseSourceMenu();
+                CloseFilterMenu();
             }
         };
-        InputManager.Current.PreProcessInput += OnSourceMenuInput;
+        InputManager.Current.PreProcessInput += OnFilterMenuInput;
         menu.IsOpen = true;
     }
 
-    private void OnSourceMenuInput(object sender, PreProcessInputEventArgs e)
+    private void OnFilterMenuInput(object sender, PreProcessInputEventArgs e)
     {
-        if (_sourceMenu is { IsOpen: true }
+        if (_filterMenu is { IsOpen: true, PlacementTarget: Button trigger }
             && e.StagingItem.Input is MouseButtonEventArgs { ChangedButton: MouseButton.Left } mouse
             && mouse.RoutedEvent == Mouse.PreviewMouseDownEvent
-            && new Rect(SourceMenuButton.RenderSize).Contains(mouse.GetPosition(SourceMenuButton)))
+            && new Rect(trigger.RenderSize).Contains(mouse.GetPosition(trigger)))
         {
             // Consume the press before the context menu dismisses and forwards it to the button.
             e.Cancel();
-            CloseSourceMenu();
+            CloseFilterMenu();
         }
     }
 
-    private void CloseSourceMenu()
+    private void CloseFilterMenu()
     {
-        if (_sourceMenu is not { } menu)
+        if (_filterMenu is not { } menu)
         {
             return;
         }
-        _sourceMenu = null;
-        InputManager.Current.PreProcessInput -= OnSourceMenuInput;
+        _filterMenu = null;
+        InputManager.Current.PreProcessInput -= OnFilterMenuInput;
         menu.IsOpen = false;
     }
 
@@ -1382,69 +1504,84 @@ public partial class ClipboardListPanel : UserControl
         {
             _sourceSelection = selection;
             UpdateSourceMenuLabel();
-            SelectFirstRowBaseline();
-            Rebuild();
+            ResetResults();
         };
         return item;
     }
 
     // ---- search ------------------------------------------------------------------------------
 
-    private void OnSearchToggleClick(object sender, RoutedEventArgs e) => ToggleSearch();
+    private void OnSearchSurfaceClick(object sender, MouseButtonEventArgs e) => SearchBox.Focus();
+
+    private void OnSettings(object sender, RoutedEventArgs e) => _app.Coordinator.ShowSettings();
+    private void OnStatistics(object sender, RoutedEventArgs e) => _app.Coordinator.ShowStatistics();
+
+    private void ShowDetails(ClipboardItem item)
+    {
+        CancelPendingPrimaryAction();
+        if (_popoverMode) CloseRequested?.Invoke();
+        _app.Coordinator.OpenPreview(item);
+    }
 
     internal void ToggleSearch() => ToggleSearch(SearchBar.Visibility != Visibility.Visible);
 
     private void ToggleSearch(bool open)
     {
-        SearchBar.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        CancelPendingPrimaryAction();
+        SearchBar.Visibility = open || !_popoverMode ? Visibility.Visible : Visibility.Collapsed;
         if (open)
         {
             SearchBox.Focus();
+            SearchBox.SelectAll();
+            return;
         }
-        else
-        {
-            _suppressSearchCallback = true;
-            SearchBox.Text = string.Empty;
-            _suppressSearchCallback = false;
-            _searchDebounce?.Stop();
-            _query = new SearchQuery(string.Empty);
-            Dispatcher.BeginInvoke(Rebuild);
-        }
+        _searchDebounce?.Stop();
+        _suppressSearchCallback = true;
+        SearchBox.Clear();
+        _suppressSearchCallback = false;
+        _query = new SearchQuery(string.Empty);
+        UpdateSearchVisibility();
+        if (_popoverMode) Focus();
+        else SearchBox.Focus();
+        ResetResults();
     }
 
     private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
     {
-        if (_suppressSearchCallback)
+        if (_suppressSearchCallback) return;
+        CancelPendingPrimaryAction();
+        UpdateSearchVisibility();
+        if (_searchDebounce is null)
         {
-            return;
+            _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            _searchDebounce.Tick += (_, _) => ApplyPendingSearch();
         }
-        SearchClear.Visibility = SearchBox.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _searchDebounce?.Stop();
-        _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-        _searchDebounce.Tick += (_, _) =>
-        {
-            _searchDebounce?.Stop();
-            _query = new SearchQuery(SearchBox.Text);
-            Rebuild();
-        };
+        _searchDebounce.Stop();
         _searchDebounce.Start();
     }
 
-    private void OnSearchBoxKeyDown(object sender, KeyEventArgs e)
+    private void ApplyPendingSearch()
     {
-        if (e.Key == Key.Escape)
-        {
-            ToggleSearch(false);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter)
-        {
-            SearchBox.MoveFocus(new TraversalRequest(FocusNavigationDirection.Down));
-            e.Handled = true;
-        }
+        if (_searchDebounce?.IsEnabled != true) return;
+        _searchDebounce.Stop();
+        _query = new SearchQuery(SearchBox.Text);
+        ResetResults();
     }
 
-    private void OnSearchClearClick(object sender, RoutedEventArgs e) => ToggleSearch(false);
+    private void ResetResults()
+    {
+        CancelPendingPrimaryAction();
+        _selectedItemId = null;
+        ContentScroll.ScrollToTop();
+        Rebuild();
+    }
+
+    private void OnSearchClearClick(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Clear();
+        ApplyPendingSearch();
+        SearchBox.Focus();
+    }
 
     private void OnFilterScroll(object sender, MouseWheelEventArgs e)
     {
@@ -1455,7 +1592,9 @@ public partial class ClipboardListPanel : UserControl
 
     private void UpdateSearchVisibility()
     {
-        SearchClear.Visibility = SearchBox.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var empty = SearchBox.Text.Length == 0;
+        SearchClear.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        SearchPlaceholder.Visibility = SearchShortcut.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- batch mode ---------------------------------------------------------------------------
@@ -1466,6 +1605,7 @@ public partial class ClipboardListPanel : UserControl
     {
         CancelPendingPrimaryAction();
         _batchMode = !_batchMode;
+        Focus();
         _batchSelection.Clear();
         if (_batchMode && _selectedItemId is { } id)
         {
@@ -1476,6 +1616,10 @@ public partial class ClipboardListPanel : UserControl
 
     private void UpdateFooter()
     {
+        HeaderHint.Visibility = _popoverMode || _batchMode ? Visibility.Collapsed : Visibility.Visible;
+        SetIconLabel(BatchToggle, _batchMode ? "panel.batch_done" : "panel.batch_select");
+        _primaryButton = null;
+        _copyButton = null;
         FooterNormal.Children.Clear();
         TrayFooter.Children.Clear();
         FooterBatch.Children.Clear();
@@ -1485,6 +1629,13 @@ public partial class ClipboardListPanel : UserControl
 
         if (_batchMode)
         {
+            FooterBatch.Children.Add(new TextBlock
+            {
+                Text = $"{_batchSelection.Count} / {_flatRows.Count}",
+                Foreground = (Brush)FindResource("Text.Secondary"),
+                Margin = new Thickness(0, 0, 12, 4),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
             var allSelected = _flatRows.Count > 0
                               && _flatRows.All(r => _batchSelection.Contains(r.Item.Id));
             var selectAllButton = NewFooterButton(
@@ -1522,18 +1673,18 @@ public partial class ClipboardListPanel : UserControl
             FooterBatch.Children.Add(favoriteButton);
             var deleteButton = NewFooterButton(L10n.T("panel.batch_delete_selected"), () =>
             {
-                var count = _batchSelection.Count;
-                if (!_app.Store.DeleteItems(_batchSelection.ToList()))
-                {
-                    ShowBatchBanner(L10n.T("menu.delete_failed"));
-                    return;
-                }
-                _batchSelection.Clear();
-                ShowBatchBanner(L10n.Format("panel.batch_delete_success", count));
-                if (_flatRows.Count == 0)
-                {
-                    _batchMode = false;
-                }
+                var ids = _batchSelection.ToList();
+                ShowOverlay(BuildConfirmDialog(L10n.T("panel.batch_delete_selected"),
+                    L10n.Format("panel.confirm_delete_count", ids.Count), L10n.T("menu.delete"), () =>
+                    {
+                        if (!_app.Store.DeleteItems(ids))
+                        {
+                            ShowBatchBanner(L10n.T("menu.delete_failed"));
+                            return;
+                        }
+                        ToggleBatchMode();
+                        ShowBatchBanner(L10n.Format("panel.batch_delete_success", ids.Count));
+                    }));
             }, danger: true);
             deleteButton.IsEnabled = _batchSelection.Count > 0;
             FooterBatch.Children.Add(deleteButton);
@@ -1546,19 +1697,15 @@ public partial class ClipboardListPanel : UserControl
         }
         else
         {
-            var primaryLabel = _popoverMode
-                ? L10n.T("menu.copy_selected")
-                : _app.Settings.AutoPasteEnabled
-                    ? L10n.T("panel.paste_selected")
-                    : L10n.T("menu.copy_and_close");
-            var primaryButton = NewFooterButton(primaryLabel, () =>
+            var primaryButton = NewFooterButton(string.Empty, () =>
             {
-                if (SelectedRow is { } row)
-                {
-                    RunPrimaryAction(row.Item);
-                }
+                CancelPendingPrimaryAction();
+                if (SelectedRow is { } row) RunPrimaryAction(row.Item);
             });
-            primaryButton.IsEnabled = SelectedRow is not null;
+            _primaryButton = primaryButton;
+            primaryButton.SetResourceReference(BackgroundProperty, "AccentBrush");
+            primaryButton.SetResourceReference(ForegroundProperty, "Text.OnAccent");
+            primaryButton.SetResourceReference(BorderBrushProperty, "AccentBrush");
             if (_popoverMode)
             {
                 TrayFooter.Children.Add(primaryButton);
@@ -1590,18 +1737,37 @@ public partial class ClipboardListPanel : UserControl
             }
             else
             {
-                FooterNormal.Children.Add(primaryButton);
                 var copyButton = NewFooterButton(L10n.T("menu.copy"), () =>
                 {
+                    CancelPendingPrimaryAction();
                     if (SelectedRow is { } row)
                     {
                         _app.Coordinator.CopyOnly(row.Item);
                     }
                 });
-                copyButton.IsEnabled = SelectedRow is not null;
+                _copyButton = copyButton;
                 FooterNormal.Children.Add(copyButton);
+                primaryButton.Margin = new Thickness(0, 0, 0, 4);
+                FooterNormal.Children.Add(primaryButton);
             }
+            UpdatePrimaryButton();
         }
+    }
+
+    private Button? _primaryButton;
+    private Button? _copyButton;
+
+    private void UpdatePrimaryButton()
+    {
+        if (_primaryButton is null) return;
+        var row = SelectedRow;
+        var incoming = row?.Item.Content.FileOffer is not null;
+        var label = L10n.T(incoming ? "file_sync.receive" : _popoverMode ? "menu.copy_selected"
+            : _app.Settings.AutoPasteEnabled ? "panel.paste_selected" : "menu.copy_and_close");
+        if (_primaryButton.Content is TextBlock text) text.Text = label;
+        else _primaryButton.Content = label;
+        _primaryButton.IsEnabled = row is not null;
+        if (_copyButton is not null) _copyButton.IsEnabled = row is not null && !incoming;
     }
 
     private Button NewFooterButton(string text, Action onClick, bool danger = false)
@@ -1622,18 +1788,13 @@ public partial class ClipboardListPanel : UserControl
 
     // ---- context menu ------------------------------------------------------------------------------
 
-    private ContextMenu BuildRowContextMenu(ClipboardItem item)
+    private void PopulateRowMenu(ContextMenu menu, ClipboardItem item)
     {
-        var menu = new ContextMenu();
-        if (_popoverMode)
-        {
-            menu.Style = (Style)FindResource("ListMenu");
-        }
         if (item.Content.FileOffer is not null)
         {
-            AddMenuItem(menu, "\uE896", L10n.T("file_sync.receive"), () => _app.Coordinator.OpenPreview(item));
+            AddMenuItem(menu, "\uE896", L10n.T("file_sync.receive"), () => ShowDetails(item));
             AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () => _app.Store.DeleteItem(item));
-            return menu;
+            return;
         }
         AddMenuItem(menu, "\uE8C8", L10n.T("menu.copy"), () => _app.Coordinator.CopyOnly(item));
         AddMenuItem(menu, "\uE72D", L10n.T("menu.share"), () =>
@@ -1672,14 +1833,18 @@ public partial class ClipboardListPanel : UserControl
                 _app.Coordinator.OpenEmail(item.MailtoUrl));
         }
 
+        if (item.IsFileCollection)
+        {
+            AddMenuItem(menu, "\uE946", L10n.T("preview.file_system_section_info"), () => ShowDetails(item));
+        }
         if (item.IsImage)
         {
-            AddMenuItem(menu, "\uE91B", L10n.T("preview.open"), () => _app.Coordinator.OpenPreview(item));
+            AddMenuItem(menu, "\uE91B", L10n.T("preview.open"), () => ShowDetails(item));
         }
 
         if (item.SupportsTextPreview)
         {
-            AddMenuItem(menu, "\uE8A5", L10n.T("preview.text_open"), () => _app.Coordinator.OpenPreview(item));
+            AddMenuItem(menu, "\uE8A5", L10n.T("preview.text_open"), () => ShowDetails(item));
         }
         if (AppCoordinator.CanTranslate(item))
         {
@@ -1691,10 +1856,7 @@ public partial class ClipboardListPanel : UserControl
             item.IsFavorite ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite"),
             () => _app.Store.SetFavorite(item, !item.IsFavorite));
 
-        if (_popoverMode)
-        {
-            menu.Items.Add(new Separator { Style = (Style)FindResource("ListMenuSeparator") });
-        }
+        menu.Items.Add(new Separator { Style = (Style)FindResource("ListMenuSeparator") });
         AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () =>
         {
             if (!_app.Store.DeleteItem(item))
@@ -1702,7 +1864,6 @@ public partial class ClipboardListPanel : UserControl
                 _app.Toast.Show(L10n.T("menu.delete_failed"));
             }
         }, danger: true);
-        return menu;
     }
 
     private void OpenItem(ClipboardItem item) =>
@@ -1741,12 +1902,9 @@ public partial class ClipboardListPanel : UserControl
         var item = new MenuItem
         {
             Header = header,
-            Icon = new TextBlock { Text = glyph, FontSize = _popoverMode ? 14 : 11, FontFamily = GlyphFont },
+            Style = (Style)FindResource("ListMenuEntry"),
+            Icon = new TextBlock { Text = glyph, FontSize = 14, FontFamily = GlyphFont },
         };
-        if (_popoverMode)
-        {
-            item.Style = (Style)FindResource("ListMenuEntry");
-        }
         if (danger)
         {
             item.SetResourceReference(Control.ForegroundProperty, "Danger");
@@ -1756,24 +1914,6 @@ public partial class ClipboardListPanel : UserControl
     }
 
     // ---- icons ---------------------------------------------------------------------------
-
-    private static System.Collections.Generic.IEnumerable<T> FindVisualChildren<T>(System.Windows.DependencyObject root)
-        where T : System.Windows.DependencyObject
-    {
-        var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-        {
-            var child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
-            if (child is T typed)
-            {
-                yield return typed;
-            }
-            foreach (var descendant in FindVisualChildren<T>(child))
-            {
-                yield return descendant;
-            }
-        }
-    }
 
     private static string IconGlyphFor(ClipboardItem item) =>
         item switch
@@ -1787,16 +1927,17 @@ public partial class ClipboardListPanel : UserControl
             _ => "\uE8D2",
         };
 
-    private static Brush IconBrushFor(ClipboardItem item)
+    private Brush IconBrushFor(ClipboardItem item)
     {
+        var dark = _app.Theme.IsDarkMode;
         var color = item switch
         {
-            _ when item.IsEmail => Color.FromRgb(0x1A, 0x6B, 0xE8),
-            _ when item.IsUrl => Color.FromRgb(0x1F, 0xA3, 0xD1),
-            _ when item.IsCode => Color.FromRgb(0x1F, 0x9E, 0x8C),
-            _ when item.IsFileCollection && item.ContainsFolders => Color.FromRgb(0xFF, 0x95, 0x00),
-            _ when item.IsFileCollection => Color.FromRgb(0x58, 0x56, 0xD6),
-            _ => Color.FromRgb(0x8A, 0x8A, 0x8E),
+            _ when item.IsEmail => dark ? Colors.LightPink : Color.FromRgb(183, 54, 97),
+            _ when item.IsUrl => dark ? Colors.LightSkyBlue : Color.FromRgb(0, 112, 165),
+            _ when item.IsCode => dark ? Colors.Turquoise : Color.FromRgb(0, 125, 112),
+            _ when item.ContainsFolders => dark ? Colors.SandyBrown : Color.FromRgb(166, 98, 0),
+            _ when item.IsFileCollection => dark ? Colors.Plum : Color.FromRgb(111, 73, 184),
+            _ => dark ? Color.FromRgb(152, 184, 255) : Color.FromRgb(49, 93, 181),
         };
         var brush = new SolidColorBrush(color);
         brush.Freeze();

@@ -88,7 +88,13 @@ public sealed class ClipboardStore
     public event Action<IReadOnlyList<string>>? LocalFilesCopied;
 
     /// <summary>Records a clipboard item and optionally publishes a fresh local copy.</summary>
-    public void Add(ClipboardItem rawItem, bool publishLocalCopy = false)
+    public void Add(ClipboardItem rawItem, bool publishLocalCopy = false) =>
+        Add(rawItem, publishLocalCopy, refreshTop: publishLocalCopy);
+
+    public void RecordHistoryCopy(ClipboardItem item) =>
+        Add(RecreateWithTimestamp(item, DateTime.UtcNow, item.Id), publishLocalCopy: false, refreshTop: true, recordStatistic: false);
+
+    private void Add(ClipboardItem rawItem, bool publishLocalCopy, bool refreshTop, bool recordStatistic = true)
     {
         if (!_settings.CapturePhoneClipboard && rawItem.SourceApp?.IsPhoneClipboard == true)
         {
@@ -110,17 +116,16 @@ public sealed class ClipboardStore
             rawItem.IsFavorite = existingFavorite.Value;
         }
 
-        // Top-of-list duplicate: refresh timestamp only when something meaningful changed.
+        // Fresh copies refresh the timestamp. Startup capture only refreshes changed metadata.
         if (Items.Count > 0 && Items[0].Fingerprint == rawItem.Fingerprint)
         {
-            if (!ShouldRefreshTopItem(Items[0], rawItem))
+            if (!refreshTop && !ShouldRefreshTopItem(Items[0], rawItem))
             {
                 PublishLocalCopy();
                 return;
             }
-            // Mac semantics: the refreshed copy is a NEW item (new id) persisted
-            // without recording statistics again.
-            var refreshed = RecreateWithTimestamp(rawItem, DateTime.UtcNow);
+            // Refresh the existing top entry without recording statistics again.
+            var refreshed = RecreateWithTimestamp(rawItem, DateTime.UtcNow, rawItem.Id);
             var result = PersistWithoutStatistic(refreshed);
             if (result == HistoryWriteResult.Trimmed)
             {
@@ -137,7 +142,7 @@ public sealed class ClipboardStore
 
         // Mac order: persist the ORIGINAL first, then keep the memory-optimized
         // copy in the list (full resolution lives in SQLite).
-        var writeResult = Persist(rawItem);
+        var writeResult = recordStatistic ? Persist(rawItem) : PersistWithoutStatistic(rawItem);
         Items.RemoveAll(i => i.Fingerprint == rawItem.Fingerprint);
         if (writeResult != HistoryWriteResult.Trimmed)
         {
@@ -198,12 +203,13 @@ public sealed class ClipboardStore
 
     private void AddDesktopCopy(Guid id, ClipboardContent content, string fingerprint, string deviceName, string? platform)
     {
-        if (Items.Any(item => item.Id == id || item.Fingerprint == fingerprint))
+        if (Items.Any(item => item.Id == id))
         {
             return;
         }
         Add(new ClipboardItem(id, DateTime.UtcNow, content, fingerprint,
-            ClipboardSource.DesktopDevice, new ClipboardSourceApp("desktop", deviceName), desktopPlatform: platform));
+            ClipboardSource.DesktopDevice, new ClipboardSourceApp("desktop", deviceName), desktopPlatform: platform),
+            publishLocalCopy: false, refreshTop: true);
     }
 
     private static bool ShouldRefreshTopItem(ClipboardItem oldItem, ClipboardItem newItem) =>
@@ -215,12 +221,10 @@ public sealed class ClipboardStore
         || oldItem.Subtitle != newItem.Subtitle
         || oldItem.IsFavorite != newItem.IsFavorite;
 
-    private static ClipboardItem RecreateWithTimestamp(ClipboardItem item, DateTime utcNow)
+    private static ClipboardItem RecreateWithTimestamp(ClipboardItem item, DateTime utcNow, Guid id)
     {
-        // Mac: the refreshed copy is a NEW decoded item (new UUID) persisted
-        // via remove-by-fingerprint + insert.
         var replacement = new ClipboardItem(
-            Guid.NewGuid(), utcNow, item.Content, item.Fingerprint, item.Source,
+            id, utcNow, item.Content, item.Fingerprint, item.Source,
             item.SourceApp ?? (item.DeviceName is null ? null : new ClipboardSourceApp("device", item.DeviceName)),
             item.IsFavorite, item.DesktopPlatform);
         return replacement;

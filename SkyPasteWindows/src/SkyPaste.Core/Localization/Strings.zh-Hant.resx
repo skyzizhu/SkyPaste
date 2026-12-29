@@ -303,4 +303,8 @@
   <data name="file_sync.missing" xml:space="preserve"><value>來源檔案已無法使用，請在來源電腦上重新複製。</value></data>
   <data name="file_sync.unsupported" xml:space="preserve"><value>包含不相容的名稱，或超出傳輸上限。</value></data>
   <data name="file_sync.failed" xml:space="preserve"><value>傳輸失敗，請重試。</value></data>
+  <data name="settings.tray_hotkey" xml:space="preserve"><value>系統匣列表快捷鍵</value></data>
+  <data name="panel.confirm_delete_count" xml:space="preserve"><value>確定刪除選取的 %d 筆記錄嗎？</value></data>
+  <data name="panel.categories" xml:space="preserve"><value>全部分類</value></data>
+  <data name="panel.reset_filters" xml:space="preserve"><value>清除篩選</value></data>
 </root>

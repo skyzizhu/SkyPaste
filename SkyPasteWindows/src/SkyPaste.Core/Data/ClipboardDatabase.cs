@@ -119,10 +119,10 @@ public sealed class ClipboardDatabase
                OR id IN (
                     SELECT id FROM clipboard_items
                     WHERE is_favorite = 0
-                    ORDER BY created_at DESC
+                    ORDER BY created_at DESC, rowid DESC
                     LIMIT $limit
                )
-            ORDER BY created_at DESC
+            ORDER BY created_at DESC, rowid DESC
             """;
         command.Parameters.AddWithValue("$limit", historyLimit);
         using var reader = command.ExecuteReader();
@@ -348,7 +348,7 @@ public sealed class ClipboardDatabase
               AND id NOT IN (
                     SELECT id FROM clipboard_items
                     WHERE is_favorite = 0
-                    ORDER BY created_at DESC
+                    ORDER BY created_at DESC, rowid DESC
                     LIMIT $limit
               )
             """;

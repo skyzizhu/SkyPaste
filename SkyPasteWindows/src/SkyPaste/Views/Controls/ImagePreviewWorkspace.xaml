@@ -37,22 +37,22 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="16,14,16,0">
+        <StackPanel Grid.Row="0" Margin="20,18,20,0">
             <DockPanel x:Name="WorkspaceHeading">
-                <TextBlock x:Name="PreviewTitle" DockPanel.Dock="Left" Text="Image Preview" FontSize="16" FontWeight="SemiBold"
+                <TextBlock x:Name="PreviewTitle" DockPanel.Dock="Left" Text="Image Preview" FontSize="20" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
                 <TextBlock x:Name="PreviewSubtitle" DockPanel.Dock="Left" Margin="10,2,6,0" FontSize="11"
                            Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
                 <ContentControl x:Name="PreviewSource" Margin="0,2,0,0" HorizontalContentAlignment="Stretch" />
             </DockPanel>
-            <WrapPanel x:Name="ImageActions" Margin="0,8,0,0">
+            <WrapPanel x:Name="ImageActions" Margin="0,12,0,0">
                 <Button Style="{DynamicResource CapsuleButton}" Click="OnOpenImage" Margin="0,0,8,4">
                     <TextBlock x:Name="OpenImageLabel" />
                 </Button>
                 <Button x:Name="FavoriteButton" Style="{DynamicResource CapsuleButton}" Click="OnFavorite">
                     <TextBlock x:Name="FavoriteButtonLabel" Text="Favorite" />
                 </Button>
-                <Button Style="{DynamicResource CapsuleButton}" Click="OnCopy" Margin="8,0,0,0">
+                <Button Style="{DynamicResource PrimaryButton}" Click="OnCopy" Margin="8,0,0,0">
                     <TextBlock x:Name="CopyButtonLabel" Text="Copy" />
                 </Button>
                 <Button Style="{DynamicResource CapsuleButton}" Click="OnSaveAs" Margin="8,0,0,0">

@@ -303,4 +303,8 @@
   <data name="file_sync.missing" xml:space="preserve"><value>Les fichiers source ne sont plus disponibles. Copiez-les de nouveau sur l’ordinateur source.</value></data>
   <data name="file_sync.unsupported" xml:space="preserve"><value>Un nom est incompatible ou la limite de transfert est dépassée.</value></data>
   <data name="file_sync.failed" xml:space="preserve"><value>Le transfert a échoué. Réessayez.</value></data>
+  <data name="settings.tray_hotkey" xml:space="preserve"><value>Raccourci de la liste de la zone de notification</value></data>
+  <data name="panel.confirm_delete_count" xml:space="preserve"><value>Supprimer les %d éléments sélectionnés ?</value></data>
+  <data name="panel.categories" xml:space="preserve"><value>Toutes les catégories</value></data>
+  <data name="panel.reset_filters" xml:space="preserve"><value>Réinitialiser les filtres</value></data>
 </root>

@@ -77,7 +77,8 @@ public partial class TrayPopoverWindow : Window
         {
             const int leftButton = 0x01;
             const int rightButton = 0x02;
-            if (NativeMethods.GetAsyncKeyState(leftButton) < 0 || NativeMethods.GetAsyncKeyState(rightButton) < 0)
+            if (_panel.IsContextMenuOpen
+                || NativeMethods.GetAsyncKeyState(leftButton) < 0 || NativeMethods.GetAsyncKeyState(rightButton) < 0)
             {
                 return;
             }

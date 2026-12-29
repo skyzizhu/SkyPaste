@@ -31,6 +31,7 @@ public class AppSettingsServiceTests : IDisposable
         Assert.True(settings.HotKeyCtrl);
         Assert.True(settings.HotKeyShift);
         Assert.False(settings.HotKeyAlt);
+        Assert.Equal("Ctrl+Alt+Z", settings.TrayHotKey.DisplayText);
         Assert.True(settings.LaunchAtLogin);
         Assert.False(settings.AutoPasteEnabled);
         Assert.False(settings.PrivacyFilteringEnabled);
@@ -38,6 +39,16 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal("system", settings.LanguageCode);
         Assert.Equal("system", settings.AppearanceMode);
         Assert.Equal("center", settings.PanelPosition);
+    }
+
+    [Fact]
+    public void TrayShortcutPersistsIndependentlyOfTheMainPanel()
+    {
+        var settings = MakeSettings();
+        settings.TrayHotKey = new ClipboardHotKey("k", true, true, false, false);
+        var reopened = MakeSettings();
+        Assert.Equal("Ctrl+Shift+K", reopened.TrayHotKey.DisplayText);
+        Assert.Equal("Ctrl+Shift+V", reopened.HotKeyDisplayText);
     }
 
     [Fact]

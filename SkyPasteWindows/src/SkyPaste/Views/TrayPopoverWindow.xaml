@@ -53,7 +53,7 @@
                 <Image Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality"
                        Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" />
                 <TextBlock x:Name="CaptionTitle" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
-                           Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"
+                           Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" />
             </StackPanel>
             <UniformGrid x:Name="CaptionActions" Grid.Column="1" Rows="1" Columns="2" Width="70"

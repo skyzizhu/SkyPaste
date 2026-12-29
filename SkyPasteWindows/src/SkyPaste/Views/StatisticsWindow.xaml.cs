@@ -2,7 +2,6 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -63,13 +62,7 @@ public partial class StatisticsWindow : Window
         ApplyLocalization();
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-            }
-        };
+        WindowCloseShortcut.Enable(this);
 
         TrendCanvas.SizeChanged += (_, _) =>
         {
@@ -276,7 +269,7 @@ public partial class StatisticsWindow : Window
             .Select(value => (Value: value, Label: new TextBlock
             {
                 Text = value.ToString("N0", L10n.Culture),
-                FontSize = 9,
+                FontSize = 10,
                 Foreground = labelBrush,
             })).ToList();
         foreach (var (_, label) in ticks)
@@ -349,7 +342,7 @@ public partial class StatisticsWindow : Window
             var label = new TextBlock
             {
                 Text = time.ToString(labelFormat, L10n.Culture),
-                FontSize = 9,
+                FontSize = 10,
                 Foreground = (Brush)FindResource("Text.Secondary"),
             };
             label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

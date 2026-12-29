@@ -303,4 +303,8 @@
   <data name="file_sync.missing" xml:space="preserve"><value>The source files are no longer available. Copy them again on the source computer.</value></data>
   <data name="file_sync.unsupported" xml:space="preserve"><value>This selection includes an unsupported name or exceeds the transfer limit.</value></data>
   <data name="file_sync.failed" xml:space="preserve"><value>Transfer failed. Try again.</value></data>
+  <data name="settings.tray_hotkey" xml:space="preserve"><value>Tray list shortcut</value></data>
+  <data name="panel.confirm_delete_count" xml:space="preserve"><value>Delete %d selected items?</value></data>
+  <data name="panel.categories" xml:space="preserve"><value>Categories</value></data>
+  <data name="panel.reset_filters" xml:space="preserve"><value>Reset filters</value></data>
 </root>

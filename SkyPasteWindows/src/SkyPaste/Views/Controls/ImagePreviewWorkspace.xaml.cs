@@ -91,6 +91,7 @@ public partial class ImagePreviewWorkspace : UserControl
                 FitImageToViewport();
             }
         };
+        PreviewScroll.LostMouseCapture += (_, _) => ClearPointerGesture();
     }
 
     private void ApplyLocalization()
@@ -215,11 +216,12 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private void OnPreviewMouseMove(object sender, MouseEventArgs e)
     {
-        if (_annotating)
+        if (_annotating || e.LeftButton != MouseButtonState.Pressed)
         {
+            EndPointerGesture();
             return;
         }
-        if (e.LeftButton == MouseButtonState.Pressed && _dragStart is Point start)
+        if (_dragStart is Point start)
         {
             var scroll = (ScrollViewer)sender;
             var position = e.GetPosition(scroll);
@@ -230,14 +232,19 @@ public partial class ImagePreviewWorkspace : UserControl
                 {
                     return;
                 }
-                _dragStart = null;
+                EndPointerGesture();
                 var dragItem = _favoriteTarget.IsFileCollection && AnnotationCanvas.Strokes.Count == 0
                     ? _favoriteTarget : ImageForExport();
-                if (dragItem is not null && DragOutService.BuildDataObject(dragItem) is { } data)
+                if (dragItem is null || DragOutService.BuildDataObject(dragItem) is not { } data)
                 {
-                    DragPreviewService.AttachPreview(dragItem, data);
-                    DragOutService.StartDrag(PreviewImage, data);
+                    var missing = dragItem is null ? null : DragOutService.MissingFiles(dragItem).FirstOrDefault();
+                    _app.Toast.Show(missing is not null
+                        ? L10n.Format("drag.missing_item_message", missing)
+                        : L10n.T("preview.unavailable_message"));
+                    return;
                 }
+                DragPreviewService.AttachPreview(dragItem, data);
+                DragOutService.StartDrag(PreviewImage, data);
                 return;
             }
             if (_panPoint is Point last)
@@ -255,7 +262,8 @@ public partial class ImagePreviewWorkspace : UserControl
         {
             return;
         }
-        if (e.ChangedButton == MouseButton.Left && e.ClickCount == 1 && PreviewImage.IsMouseOver)
+        if (e.ChangedButton == MouseButton.Left && e.ClickCount == 1 && PreviewImage.IsMouseOver
+            && Mouse.Capture(PreviewScroll, CaptureMode.SubTree))
         {
             var scroll = (ScrollViewer)sender;
             _dragStart = _panPoint = e.GetPosition(scroll);
@@ -264,6 +272,23 @@ public partial class ImagePreviewWorkspace : UserControl
     }
 
     private void OnPreviewMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left)
+        {
+            EndPointerGesture();
+        }
+    }
+
+    private void EndPointerGesture()
+    {
+        ClearPointerGesture();
+        if (PreviewScroll.IsMouseCaptured)
+        {
+            PreviewScroll.ReleaseMouseCapture();
+        }
+    }
+
+    private void ClearPointerGesture()
     {
         _dragStart = null;
         _panPoint = null;

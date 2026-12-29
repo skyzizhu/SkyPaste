@@ -311,21 +311,25 @@ public static class ClipboardWriter
                     throw new InvalidDataException("Could not decode the clipboard image.");
                 }
                 var dataObject = new DataObject();
-                dataObject.SetImage(bitmap);
                 var png = ClipboardDecoder.HasPngSignature(data) ? data : ClipboardDecoder.EncodePng(bitmap);
-                dataObject.SetData("PNG", new MemoryStream(png), autoConvert: false);
-                // CF_DIB for legacy apps (Paint, some Office paths) that ignore PNG/Bitmap formats.
-                var dib = ConvertToDib(bitmap);
-                if (dib is not null)
-                {
-                    dataObject.SetData(DataFormats.Dib, dib, autoConvert: false);
-                }
+                AddImageFormats(dataObject, bitmap, png);
                 return dataObject;
             }
             case ClipboardContentKind.FileRefs:
                 return CreateFileDropObject(item.Content.FilePaths ?? Array.Empty<string>());
             default:
                 throw new InvalidDataException("Unsupported clipboard content.");
+        }
+    }
+
+    internal static void AddImageFormats(DataObject data, BitmapSource bitmap, byte[] png)
+    {
+        data.SetImage(bitmap);
+        data.SetData("PNG", new MemoryStream(png), autoConvert: false);
+        // CF_DIB for legacy apps (Paint, some Office paths) that ignore PNG/Bitmap formats.
+        if (ConvertToDib(bitmap) is { } dib)
+        {
+            data.SetData(DataFormats.Dib, dib, autoConvert: false);
         }
     }
 

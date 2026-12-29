@@ -106,6 +106,7 @@ internal static class SourceIcon
             : null;
         var label = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
         var icon = Create(app, 14, item.Source.IsDeviceSynced() ? DeviceGlyph : DesktopGlyph);
+        icon.SetResourceReference(TextElement.ForegroundProperty, "Text.Secondary");
         icon.Margin = new Thickness(0, 0, 5, 0);
         label.Children.Add(icon);
 
@@ -113,7 +114,7 @@ internal static class SourceIcon
         var text = new TextBlock
         {
             Text = $"{L10n.T("preview.source_label")} {sourceName}",
-            FontSize = 11,
+            FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };

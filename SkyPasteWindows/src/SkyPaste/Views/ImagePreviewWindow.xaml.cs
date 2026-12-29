@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Input;
 using SkyPaste.Core.Localization;
 using SkyPaste.Core.Models;
 using SkyPaste.Services;
@@ -23,14 +22,7 @@ public partial class ImagePreviewWindow : Window
         Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalization;
 
         SourceInitialized += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-                e.Handled = true;
-            }
-        };
+        WindowCloseShortcut.Enable(this);
     }
 
     private void ApplyLocalization() => Title = L10n.T("preview.title");

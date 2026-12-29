@@ -18,7 +18,7 @@
                             <DockPanel LastChildFill="True">
                                 <TextBlock DockPanel.Dock="Left" Text="{TemplateBinding Tag}" FontFamily="{DynamicResource GlyphFont}"
                                            FontSize="15" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                <TextBlock Text="{TemplateBinding Content}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                <TextBlock Text="{TemplateBinding Content}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
                             </DockPanel>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -26,9 +26,9 @@
                                 <Setter TargetName="Item" Property="Background" Value="{DynamicResource Row.Hover}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Item" Property="Background" Value="{DynamicResource SectionCard.Background}" />
-                                <Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource Card.Border}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+                                <Setter TargetName="Item" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
                                 <Setter Property="FontWeight" Value="SemiBold" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
@@ -106,10 +106,10 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="GroupBox">
                         <Border Background="{DynamicResource SectionCard.Background}" BorderBrush="{DynamicResource Card.Border}"
-                                BorderThickness="1" CornerRadius="16" Padding="22,20">
+                                BorderThickness="1" CornerRadius="12" Padding="24,22">
                             <StackPanel>
                                 <ContentPresenter ContentSource="Header" TextBlock.FontWeight="SemiBold"
-                                                  TextBlock.FontSize="20" Margin="0,0,0,15" />
+                                                  TextBlock.FontSize="22" Margin="0,0,0,18" />
                                 <ContentPresenter />
                             </StackPanel>
                         </Border>
@@ -120,12 +120,12 @@
     </Window.Resources>
     <Grid Background="{DynamicResource Window.Background}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="188" />
+            <ColumnDefinition Width="206" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <Border Background="{DynamicResource Header.Background}" BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,1,0">
+        <Border Background="{DynamicResource SectionCard.Background}" BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,1,0">
             <DockPanel>
-                <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" FontSize="10" Margin="18,0,14,16" TextWrapping="Wrap"
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" FontSize="12" Margin="18,0,14,16" TextWrapping="Wrap"
                            Foreground="{DynamicResource Text.Secondary}" />
                 <StackPanel Margin="14,22,14,16">
                     <StackPanel Orientation="Horizontal" Margin="4,0,0,22">
@@ -159,8 +159,8 @@
             <StackPanel x:Name="SettingsSections" MaxWidth="760" Margin="22,22,22,24">
                     <GroupBox x:Name="SectionGeneral" Header="General">
                         <StackPanel Margin="4,6,4,4">
-                            <Grid Margin="0,4">
-                                <TextBlock x:Name="AppearanceLabel" Text="Theme" VerticalAlignment="Center"
+                            <Grid Margin="0,7">
+                                <TextBlock x:Name="AppearanceLabel" Margin="0,0,212,0" TextWrapping="Wrap" Text="Theme" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Text.Primary}" />
                                 <ComboBox x:Name="AppearanceMode" Width="200" HorizontalAlignment="Right"
                                           AutomationProperties.LabeledBy="{Binding ElementName=AppearanceLabel}"
@@ -170,15 +170,15 @@
                                     <ComboBoxItem Content="Dark Mode" />
                                 </ComboBox>
                             </Grid>
-                            <Grid Margin="0,4">
-                                <TextBlock x:Name="LanguageLabel" Text="Language" VerticalAlignment="Center"
+                            <Grid Margin="0,7">
+                                <TextBlock x:Name="LanguageLabel" Margin="0,0,212,0" TextWrapping="Wrap" Text="Language" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Text.Primary}" />
                                 <ComboBox x:Name="LanguageMode" Width="200" HorizontalAlignment="Right"
                                           AutomationProperties.LabeledBy="{Binding ElementName=LanguageLabel}"
                                           SelectionChanged="OnLanguageChanged" />
                             </Grid>
-                            <Grid Margin="0,4">
-                                <TextBlock x:Name="PanelPositionLabel" Text="Panel position" VerticalAlignment="Center"
+                            <Grid Margin="0,7">
+                                <TextBlock x:Name="PanelPositionLabel" Margin="0,0,212,0" TextWrapping="Wrap" Text="Panel position" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Text.Primary}" />
                                 <ComboBox x:Name="PanelPosition" Width="200" HorizontalAlignment="Right"
                                           AutomationProperties.LabeledBy="{Binding ElementName=PanelPositionLabel}"
@@ -189,7 +189,7 @@
                                 </ComboBox>
                             </Grid>
                             <Border Height="1" Margin="0,9" Background="{DynamicResource Divider}" />
-                            <Grid Margin="0,5">
+                            <Grid Margin="0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -197,7 +197,7 @@
                                 <StackPanel>
                                     <TextBlock x:Name="LaunchAtLoginLabel" Text="Launch at login"
                                                Foreground="{DynamicResource Text.Primary}" />
-                                    <TextBlock x:Name="LaunchAtLoginHint" FontSize="12" TextWrapping="Wrap"
+                                    <TextBlock x:Name="LaunchAtLoginHint" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
                                                Foreground="{DynamicResource Text.Secondary}" />
                                 </StackPanel>
                                 <CheckBox x:Name="LaunchAtLoginToggle" Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource SettingSwitch}"
@@ -205,7 +205,7 @@
                                           VerticalAlignment="Center"
                                           Checked="OnToggleChanged" Unchecked="OnToggleChanged" />
                             </Grid>
-                            <Grid Margin="0,5">
+                            <Grid Margin="0,8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -213,7 +213,7 @@
                                 <StackPanel>
                                     <TextBlock x:Name="AutoPasteLabel" Text="Auto copy on selection"
                                                Foreground="{DynamicResource Text.Primary}" />
-                                    <TextBlock x:Name="AutoPasteHint" FontSize="12" TextWrapping="Wrap"
+                                    <TextBlock x:Name="AutoPasteHint" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
                                                Foreground="{DynamicResource Text.Secondary}" />
                                 </StackPanel>
                                 <CheckBox x:Name="AutoPasteToggle" Grid.Column="1" Margin="12,0,0,0" Style="{StaticResource SettingSwitch}"
@@ -226,7 +226,41 @@
 
                     <GroupBox x:Name="SectionHotkey" Header="Hotkey" Visibility="Collapsed">
                         <StackPanel Margin="4,6,4,4">
-                            <Grid Margin="0,4">
+                            <Grid Margin="0,7">
+                                <TextBlock x:Name="TrayKeyLabel" Text="Tray list shortcut" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Text.Primary}" />
+                                <ComboBox x:Name="TrayKeyMode" Width="100" HorizontalAlignment="Right"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=TrayKeyLabel}"
+                                          SelectionChanged="OnTrayHotKeyChanged" />
+                            </Grid>
+                            <UniformGrid Columns="4" Margin="0,10,-8,0">
+                                <CheckBox x:Name="TrayCtrlToggle" Style="{StaticResource ModifierKey}"
+                                          Checked="OnTrayHotKeyChanged" Unchecked="OnTrayHotKeyChanged">
+                                    <TextBlock x:Name="TrayCtrlToggleLabel" Text="Ctrl" />
+                                </CheckBox>
+                                <CheckBox x:Name="TrayShiftToggle" Style="{StaticResource ModifierKey}"
+                                          Checked="OnTrayHotKeyChanged" Unchecked="OnTrayHotKeyChanged">
+                                    <TextBlock x:Name="TrayShiftToggleLabel" Text="Shift" />
+                                </CheckBox>
+                                <CheckBox x:Name="TrayAltToggle" Style="{StaticResource ModifierKey}"
+                                          Checked="OnTrayHotKeyChanged" Unchecked="OnTrayHotKeyChanged">
+                                    <TextBlock x:Name="TrayAltToggleLabel" Text="Alt" />
+                                </CheckBox>
+                                <CheckBox x:Name="TrayWinToggle" Style="{StaticResource ModifierKey}"
+                                          Checked="OnTrayHotKeyChanged" Unchecked="OnTrayHotKeyChanged">
+                                    <TextBlock x:Name="TrayWinToggleLabel" Text="Win" />
+                                </CheckBox>
+                            </UniformGrid>
+                            <Border Background="{DynamicResource Window.Background}" CornerRadius="8" Padding="11,8" Margin="0,13,0,0">
+                                <StackPanel>
+                                    <TextBlock x:Name="TrayHotKeyDisplay" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource Text.Primary}" />
+                                    <TextBlock x:Name="TrayHotKeyWarning" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Danger}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Height="1" Margin="0,16,0,10" Background="{DynamicResource Divider}" />
+                            <Grid Margin="0,7">
                                 <TextBlock x:Name="KeyLabel" Text="Main panel key" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Text.Primary}" />
                                 <ComboBox x:Name="KeyMode" Width="100" HorizontalAlignment="Right"
@@ -264,7 +298,7 @@
 
                     <GroupBox x:Name="SectionSync" Header="Sync &amp; Privacy" Visibility="Collapsed">
                         <StackPanel Margin="4,6,4,4">
-                            <Grid Margin="0,4">
+                            <Grid Margin="0,7">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -294,7 +328,7 @@
                                           Checked="OnToggleChanged" Unchecked="OnToggleChanged" />
                             </Grid>
                             <Border Height="1" Margin="0,9" Background="{DynamicResource Divider}" />
-                            <Grid Margin="0,4">
+                            <Grid Margin="0,7">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -371,8 +405,9 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <Grid Height="64">
-                                                <Border Width="{Binding IconSize}" Height="{Binding IconSize}" CornerRadius="13"
+                                                <Border Width="52" Height="52" CornerRadius="13"
                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                        SnapsToDevicePixels="True"
                                                         RenderOptions.BitmapScalingMode="HighQuality">
                                                     <Border.Background>
                                                         <ImageBrush ImageSource="{Binding Icon}" Stretch="UniformToFill" />

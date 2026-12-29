@@ -49,6 +49,9 @@ SkyPaste 的 Windows 版支持保存、搜索、预览和收藏文本、链接�
 
 ```powershell
 .\scripts\Build-Windows.ps1
+# 精简安装包，缺少 .NET 8 Desktop Runtime 时在安装过程中联网下载。
+# 系统可能要求管理员授权安装微软运行时。
+.\scripts\Build-Windows.ps1 -DownloadRuntime
 ```
 
 ```bash

@@ -127,7 +127,7 @@ public sealed class AppCoordinator
             OpenPreview(item);
             return false;
         }
-        if (!TryWriteClipboard(() => ClipboardWriter.Write(_app.Store.RestoreFullResolutionItem(item))))
+        if (!TryCopyHistoryItem(item, out _))
         {
             return false;
         }
@@ -178,7 +178,7 @@ public sealed class AppCoordinator
             OpenPreview(item);
             return;
         }
-        if (!TryWriteClipboard(() => ClipboardWriter.Write(_app.Store.RestoreFullResolutionItem(item)), out var clipboardSequence))
+        if (!TryCopyHistoryItem(item, out var clipboardSequence))
         {
             return;
         }
@@ -200,6 +200,14 @@ public sealed class AppCoordinator
     }
 
     // ---- tray popover ----------------------------------------------------------
+
+    internal void ToggleTrayPopoverFromHotKey()
+    {
+        var monitor = NativeMethods.GetCursorPos(out var point)
+            ? NativeMethods.MonitorFromPoint(point, NativeMethods.MONITOR_DEFAULTTONEAREST)
+            : IntPtr.Zero;
+        ToggleTrayPopover(monitor);
+    }
 
     internal void ToggleTrayPopover(IntPtr monitor)
     {
@@ -486,6 +494,14 @@ public sealed class AppCoordinator
     }
 
     private bool TryWriteClipboard(Action write) => TryWriteClipboard(write, out _);
+
+    private bool TryCopyHistoryItem(ClipboardItem item, out uint sequence)
+    {
+        var full = _app.Store.RestoreFullResolutionItem(item);
+        if (!TryWriteClipboard(() => ClipboardWriter.Write(full), out sequence)) return false;
+        _app.Store.RecordHistoryCopy(full);
+        return true;
+    }
 
     private bool TryWriteClipboard(Action write, out uint clipboardSequence)
     {

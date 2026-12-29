@@ -9,6 +9,7 @@
                 <!-- WPF-UI Fluent theme + control styles (Windows 11 look). -->
                 <ui:ThemesDictionary Theme="Light" />
                 <ui:ControlsDictionary />
+                <ResourceDictionary Source="pack://application:,,,/SkyPaste;component/Views/Styles/Buttons.xaml" />
                 <!-- App-specific brushes/styles; swapped at runtime by ThemeService. -->
                 <ResourceDictionary Source="pack://application:,,,/SkyPaste;component/Views/Styles/Theme.Light.xaml" />
             </ResourceDictionary.MergedDictionaries>

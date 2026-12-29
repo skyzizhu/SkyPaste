@@ -303,4 +303,8 @@
   <data name="file_sync.missing" xml:space="preserve"><value>送信元のファイルにアクセスできません。送信元でもう一度コピーしてください。</value></data>
   <data name="file_sync.unsupported" xml:space="preserve"><value>使用できない名前が含まれているか、転送上限を超えています。</value></data>
   <data name="file_sync.failed" xml:space="preserve"><value>転送に失敗しました。もう一度お試しください。</value></data>
+  <data name="settings.tray_hotkey" xml:space="preserve"><value>トレイ一覧のショートカット</value></data>
+  <data name="panel.confirm_delete_count" xml:space="preserve"><value>選択した %d 件を削除しますか？</value></data>
+  <data name="panel.categories" xml:space="preserve"><value>すべてのカテゴリ</value></data>
+  <data name="panel.reset_filters" xml:space="preserve"><value>絞り込みを解除</value></data>
 </root>

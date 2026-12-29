@@ -2,7 +2,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using SkyPaste.Core.Localization;
 using SkyPaste.Core.Models;
@@ -46,13 +45,7 @@ public partial class FilePreviewWindow : Window
         L10n.LanguageChanged += ApplyLocalization;
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-            }
-        };
+        WindowCloseShortcut.Enable(this);
 
         Loaded += async (_, _) => await LoadPreviewModeAsync();
         Activated += (_, _) => UpdateFavoriteLabel();

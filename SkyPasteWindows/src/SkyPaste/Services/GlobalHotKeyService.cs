@@ -12,16 +12,19 @@ namespace SkyPaste.Services;
 public sealed class GlobalHotKeyService : IDisposable
 {
     private const int HotKeyId = 1;
+    private const int TrayHotKeyId = 2;
 
     private readonly AppSettingsService _settings;
     private HwndSource? _hwndSource;
     private bool _registered;
 
     public bool IsRegistered => _registered;
+    public bool IsTrayRegistered { get; private set; }
 
     /// <summary>Raised after each (re-)registration attempt so UI can show conflicts.</summary>
     public event Action? RegistrationChanged;
     public event Action? Pressed;
+    public event Action? TrayPressed;
 
     public GlobalHotKeyService(AppSettingsService settings)
     {
@@ -48,12 +51,17 @@ public sealed class GlobalHotKeyService : IDisposable
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == NativeMethods.WM_HOTKEY && wParam.ToInt32() == HotKeyId)
+        if (msg == NativeMethods.WM_HOTKEY && wParam.ToInt64() is HotKeyId or TrayHotKeyId)
         {
+            var id = wParam.ToInt32();
             handled = true;
             if (_hwndSource is not null)
             {
-                _hwndSource.Dispatcher.BeginInvoke(() => Pressed?.Invoke());
+                _hwndSource.Dispatcher.BeginInvoke(() =>
+                {
+                    if (id == HotKeyId) Pressed?.Invoke();
+                    else TrayPressed?.Invoke();
+                });
             }
         }
         return IntPtr.Zero;
@@ -66,30 +74,36 @@ public sealed class GlobalHotKeyService : IDisposable
             return;
         }
         Unregister();
-        if (!_settings.HasHotKeyModifier || !TryGetVirtualKey(_settings.HotKeyKey, out var virtualKey))
+        _registered = Register(_hwndSource.Handle, HotKeyId, _settings.MainPanelHotKey);
+        IsTrayRegistered = _settings.TrayHotKey != _settings.MainPanelHotKey
+            && Register(_hwndSource.Handle, TrayHotKeyId, _settings.TrayHotKey);
+        RegistrationChanged?.Invoke();
+    }
+
+    private static bool Register(IntPtr handle, int id, ClipboardHotKey shortcut)
+    {
+        if (!shortcut.HasModifier || !TryGetVirtualKey(shortcut.Key, out var virtualKey))
         {
-            RegistrationChanged?.Invoke();
-            return;
+            return false;
         }
         var modifiers = NativeMethods.MOD_NOREPEAT;
-        if (_settings.HotKeyCtrl)
+        if (shortcut.Ctrl)
         {
             modifiers |= NativeMethods.MOD_CONTROL;
         }
-        if (_settings.HotKeyShift)
+        if (shortcut.Shift)
         {
             modifiers |= NativeMethods.MOD_SHIFT;
         }
-        if (_settings.HotKeyAlt)
+        if (shortcut.Alt)
         {
             modifiers |= NativeMethods.MOD_ALT;
         }
-        if (_settings.HotKeyWin)
+        if (shortcut.Win)
         {
             modifiers |= NativeMethods.MOD_WIN;
         }
-        _registered = NativeMethods.RegisterHotKey(_hwndSource.Handle, HotKeyId, modifiers, virtualKey);
-        RegistrationChanged?.Invoke();
+        return NativeMethods.RegisterHotKey(handle, id, modifiers, virtualKey);
     }
 
     private void Unregister()
@@ -99,6 +113,11 @@ public sealed class GlobalHotKeyService : IDisposable
             NativeMethods.UnregisterHotKey(_hwndSource.Handle, HotKeyId);
         }
         _registered = false;
+        if (IsTrayRegistered && _hwndSource is not null)
+        {
+            NativeMethods.UnregisterHotKey(_hwndSource.Handle, TrayHotKeyId);
+        }
+        IsTrayRegistered = false;
     }
 
     private static bool TryGetVirtualKey(string key, out uint virtualKey)

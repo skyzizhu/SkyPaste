@@ -104,6 +104,7 @@ public partial class App : Application
         Monitor.ClipboardCaptured += OnClipboardCaptured;
 
         HotKeys.Pressed += Coordinator.TogglePanel;
+        HotKeys.TrayPressed += Coordinator.ToggleTrayPopoverFromHotKey;
         HotKeys.Initialize();
         HotKeys.RegistrationChanged += () =>
         {

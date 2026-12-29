@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using SkyPaste.Views.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using SkyPaste.Core.Localization;
 using SkyPaste.Core.Models;
@@ -47,13 +46,7 @@ public partial class TextPreviewWindow : Window
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
         Activated += (_, _) => UpdateFavoriteLabel();
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-            }
-        };
+        WindowCloseShortcut.Enable(this);
     }
 
     private void ApplyLocalization()
