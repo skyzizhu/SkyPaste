@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://apps.apple.com/us/app/skypaste-clipboard-manager/id6760884520?mt=12">Mac App Store</a> ·
-  <a href="https://github.com/skyzizhu/SkyPaste/releases/latest">Windows Releases (x64 / x86 / installer)</a>
+  <a href="https://github.com/skyzizhu/SkyPaste/releases/latest">Windows Downloads (x64)</a>
 </p>
 
 SkyPaste records searchable clipboard history, groups items by type, and provides quick access from the menu bar on macOS or the system tray on Windows.
@@ -25,8 +25,7 @@ SkyPaste records searchable clipboard history, groups items by type, and provide
 | Platform | Package | Notes |
 |---|---|---|
 | macOS | [Mac App Store](https://apps.apple.com/us/app/skypaste-clipboard-manager/id6760884520?mt=12) · [SkyPaste-macOS.zip](https://github.com/skyzizhu/SkyPaste/releases/latest) | macOS 13+ |
-| Windows 10/11 (64-bit) | `SkyPaste-windows-portable.zip` or `SkyPaste-Setup-*.exe` from [Releases](https://github.com/skyzizhu/SkyPaste/releases/latest) | Recommended |
-| Windows 10 (32-bit) | `SkyPaste-windows-x86-portable.zip` from [Releases](https://github.com/skyzizhu/SkyPaste/releases/latest) | Legacy portable |
+| Windows 10/11 (x64) | `SkyPaste-windows-portable.zip` or `SkyPaste-Setup-*-x64.exe` from [Releases](https://github.com/skyzizhu/SkyPaste/releases/latest) | Portable or installer |
 
 ## Features (both platforms)
 

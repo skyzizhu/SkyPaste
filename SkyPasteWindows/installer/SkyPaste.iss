@@ -8,9 +8,6 @@
 #endif
 #define MyAppPublisher "SkyPaste"
 #define MyAppExeName "SkyPaste.exe"
-#ifndef MyAppArch
-  #define MyAppArch "x64"
-#endif
 #ifndef MyPublishDir
   #define MyPublishDir "..\publish"
 #endif
@@ -21,21 +18,15 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 MinVersion=10.0.19041
-#if MyAppArch == "x64"
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-#elif MyAppArch == "x86"
-ArchitecturesAllowed=x86compatible
-#else
-  #error Unsupported architecture
-#endif
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 ; Per-user install so no admin rights are needed (clipboard apps usually are per-user)
 PrivilegesRequired=lowest
 OutputDir=..\output
-OutputBaseFilename=SkyPaste-Setup-{#MyAppVersion}-{#MyAppArch}
+OutputBaseFilename=SkyPaste-Setup-{#MyAppVersion}-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

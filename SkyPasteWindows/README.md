@@ -1,6 +1,6 @@
 # SkyPaste for Windows（Windows 10 / Windows 11，64 位）
 
-> 主推 **64 位（x64）** 版本（Windows 11 全系及绝大多数 Windows 10 电脑）。仍保留极老旧 32 位 Windows 10 用的便携 zip（无安装器）；Windows 11 无 32 位版本。
+> Windows 发布版为 **64 位（x64）**，适用于兼容 x64 的 Windows 10 和 Windows 11。
 
 SkyPaste 的 Windows 版支持保存、搜索、预览和收藏文本、链接、图片、文件、文件夹、代码和邮箱。
 
@@ -43,9 +43,9 @@ SkyPaste 的 Windows 版支持保存、搜索、预览和收藏文本、链接�
 
 ## 从源码构建
 
-要求：.NET 8 SDK（Windows / macOS / Linux 均可构建）。目标系统为 Windows 10 2004（Build 19041）及以上和 Windows 11。
+要求：.NET 8 SDK（Windows / macOS / Linux 均可构建）。目标系统为兼容 x64 的 Windows 10 2004（Build 19041）及以上和 Windows 11。
 
-在 Windows 上安装 Inno Setup 6.3 或更新版本后，从 `SkyPasteWindows` 运行以下命令生成 x64、x86 的安装器和便携包。产物位于 `output/`。
+在 Windows 上安装 Inno Setup 6.3 或更新版本后，从 `SkyPasteWindows` 运行以下命令生成 x64 安装器和便携包。产物位于 `output/`。
 
 ```powershell
 .\scripts\Build-Windows.ps1

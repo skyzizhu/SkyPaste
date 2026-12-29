@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://apps.apple.com/us/app/skypaste-clipboard-manager/id6760884520?mt=12">Mac App Store</a> ·
-  <a href="https://github.com/skyzizhu/SkyPaste/releases/latest">Windows 下载（x64 / x86 / 安装器）</a>
+  <a href="https://github.com/skyzizhu/SkyPaste/releases/latest">Windows 下载（x64）</a>
 </p>
 
 SkyPaste 会记录剪贴板历史，支持按类型分组和搜索，可从 macOS 菜单栏或 Windows 系统托盘快速打开。
@@ -25,8 +25,7 @@ SkyPaste 会记录剪贴板历史，支持按类型分组和搜索，可从 macO
 | 平台 | 安装方式 | 说明 |
 |---|---|---|
 | macOS 13+ | [Mac App Store](https://apps.apple.com/us/app/skypaste-clipboard-manager/id6760884520?mt=12) 或 Releases 中的 `SkyPaste-macOS.zip` | 上架版本 |
-| Windows 10/11（64 位） | Releases 中的 `SkyPaste-windows-portable.zip`（便携）或 `SkyPaste-Setup-*.exe`（安装器） | 推荐 |
-| Windows 10（32 位） | Releases 中的 `SkyPaste-windows-x86-portable.zip` | 老机器兼容 |
+| Windows 10/11（x64） | Releases 中的 `SkyPaste-windows-portable.zip` 或 `SkyPaste-Setup-*-x64.exe` | 便携包或安装器 |
 
 ## 功能特性（双平台）
 
@@ -117,7 +116,7 @@ Windows 使用 SendInput 粘贴回之前的应用。
 - App Store 清单：[docs/APP_STORE.md](docs/APP_STORE.md)
 - 元数据清单：[docs/APP_STORE_CHECKLIST.md](docs/APP_STORE_CHECKLIST.md)
 - 隐私政策模板：[docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md)
-- Windows：打 tag 后创建 GitHub Release，CI 自动附加 x64 / x86 便携包与安装器
+- Windows：打 tag 后创建 GitHub Release，CI 自动附加 x64 便携包与安装器
 
 ## 协议
 
