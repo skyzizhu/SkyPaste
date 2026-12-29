@@ -49,12 +49,6 @@ jobs:
       - name: Zip portable exe (x64)
         run: Compress-Archive -Path publish/* -DestinationPath SkyPaste-windows-portable.zip
 
-      - name: Publish x86 (32-bit portable)
-        run: dotnet publish src/SkyPaste/SkyPaste.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=${{ steps.version.outputs.version }} -o publish-x86
-
-      - name: Zip portable exe (x86)
-        run: Compress-Archive -Path publish-x86/* -DestinationPath SkyPaste-windows-x86-portable.zip
-
       - name: Build installer (Inno Setup)
         if: github.event_name == 'release'
         shell: pwsh
@@ -116,8 +110,7 @@ jobs:
           name: SkyPaste-windows-${{ github.sha }}
           path: |
             SkyPasteWindows/SkyPaste-windows-portable.zip
-            SkyPasteWindows/SkyPaste-windows-x86-portable.zip
-            SkyPasteWindows/output/
+            SkyPasteWindows/output/SkyPaste-Setup-*-x64.exe
           if-no-files-found: error
 
       - name: Attach files to release (tag releases only)
@@ -130,6 +123,5 @@ jobs:
           # paths are relative to it (no SkyPasteWindows/ prefix here).
           gh release upload ${{ github.event.release.tag_name }} `
             SkyPaste-windows-portable.zip `
-            SkyPaste-windows-x86-portable.zip `
-            output/SkyPaste-Setup-*.exe `
+            output/SkyPaste-Setup-${{ steps.version.outputs.version }}-x64.exe `
             --clobber
