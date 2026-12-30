@@ -98,11 +98,11 @@
 "menu.preferences" = "偏好設定";
 "menu.quit" = "結束";
 "menu.copy_success" = "複製成功";
-"menu.delete_day_title" = "刪除當天全部紀錄？";
+"menu.delete_day_title" = "刪除目前顯示的記錄？";
 "menu.delete" = "刪除";
 "menu.ok" = "好";
 "menu.cancel" = "取消";
-"menu.delete_day_message" = "將刪除 %@ 的所有剪貼簿紀錄。";
+"menu.delete_day_message" = "將刪除此分組的 %d 筆記錄，其中包含 %d 筆收藏。";
 "panel.search_placeholder" = "搜尋剪貼簿";
 "panel.search_empty_title" = "找不到符合的內容";
 "panel.search_empty_message" = "試試其他關鍵字，或清除搜尋以查看全部剪貼簿內容。";
@@ -334,3 +334,8 @@
 "file_sync.missing" = "來源檔案已無法使用，請在來源電腦上重新複製。";
 "file_sync.unsupported" = "包含不相容的名稱，或超出傳輸上限。";
 "file_sync.failed" = "傳輸失敗，請重試。";
+"paste.interrupted" = "已停止貼上，請檢查目標視窗和剪貼簿。";
+"sync.imageLimit" = "圖片未同步，請檢查格式、尺寸及 24 MiB 大小限制。";
+"sync.imageQueue" = "圖片同步佇列已滿，請稍後重新複製。";
+"panel.transferHint" = "Enter 開啟檔案傳輸";
+"transfer.quit" = "暫停傳輸並結束？重新開啟後，可在有效期內從「檔案傳輸」繼續接收。";

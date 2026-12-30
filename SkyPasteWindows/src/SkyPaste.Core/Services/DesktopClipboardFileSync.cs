@@ -200,7 +200,9 @@ public sealed partial class DesktopClipboardSync
                 || state.Received > 0 && manifest.Revision != state.Revision) throw new IOException("invalid");
             var staging = state.Staging ??= Path.Combine(root, ".partial-" + Guid.NewGuid().ToString("N"));
             state.Revision = manifest.Revision;
+            state.Total = total;
             Directory.CreateDirectory(staging);
+            if (File.GetAttributes(staging).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("changed");
             var drive = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(staging))!);
             if (drive.IsReady && total - state.Received > drive.AvailableFreeSpace) throw new IOException("no_space");
             using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

@@ -2,6 +2,17 @@ import AppKit
 import Combine
 import Foundation
 
+// Freeze exactly the rendered rows when the confirmation opens.
+struct DayDeletion {
+    let ids: Set<UUID>
+    let favoriteCount: Int
+
+    init(_ items: [ClipboardItem]) {
+        ids = Set(items.map(\.id))
+        favoriteCount = items.filter(\.isFavorite).count
+    }
+}
+
 @MainActor
 final class ClipboardStore: ObservableObject {
     @Published private(set) var items: [ClipboardItem] = []
@@ -109,7 +120,7 @@ final class ClipboardStore: ObservableObject {
         let memoryItem = ClipboardImageOptimizer.memoryOptimizedItem(item)
 
         if let first = items.first, first.fingerprint == item.fingerprint {
-            if shouldRefreshTopItem(current: first, incoming: memoryItem) {
+            if publishLocalCopy || item.source == .desktopDevice || shouldRefreshTopItem(current: first, incoming: memoryItem) {
                 persist(item)
                 items[0] = memoryItem
                 if item.source == .local {
@@ -186,7 +197,9 @@ final class ClipboardStore: ObservableObject {
     }
 
     private func addDesktopCopy(id: UUID, content: ClipboardContent, fingerprint: String, deviceName: String, platform: String?) {
-        guard !items.contains(where: { $0.id == id || $0.fingerprint == fingerprint }) else { return }
+        // A new message can deliberately repeat a previous copy. add() preserves
+        // favorites and coalesces the content while refreshing origin and time.
+        guard !items.contains(where: { $0.id == id }) else { return }
         let sourceID = switch platform ?? "" {
         case "mac": "desktop-platform:mac:\(deviceName)"
         case "windows": "desktop-platform:windows:\(deviceName)"
@@ -286,33 +299,6 @@ final class ClipboardStore: ObservableObject {
                 try ClipboardDatabase.deleteItems(ids: idsToDelete, in: fileURL)
             } catch {
                 print("[ClipboardStore] Failed to delete selected items: \(error)")
-            }
-        }
-    }
-
-    func deleteAllItems(onDay day: Date) {
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: day)
-        guard let end = calendar.date(byAdding: .day, value: 1, to: start) else { return }
-
-        var idsToDelete: [UUID] = []
-        let remainingItems = items.filter { item in
-            let shouldDelete = item.createdAt >= start && item.createdAt < end
-            if shouldDelete {
-                idsToDelete.append(item.id)
-            }
-            return !shouldDelete
-        }
-        guard !idsToDelete.isEmpty else { return }
-
-        replaceItemsForImmediateDisplay(remainingItems)
-
-        guard let fileURL = database?.fileURL else { return }
-        databaseWriteQueue.async {
-            do {
-                try ClipboardDatabase.deleteItems(ids: idsToDelete, in: fileURL)
-            } catch {
-                print("[ClipboardStore] Failed to delete day items: \(error)")
             }
         }
     }

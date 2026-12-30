@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SkyPaste.Core.Localization;
+using SkyPaste.Core.Services;
 using SkyPaste.Services;
 
 namespace SkyPaste.Views.Controls;
@@ -19,6 +20,15 @@ public partial class ClipboardListPanel
     {
         CancelPendingPrimaryAction();
         if (SelectedRow?.Item is not { } item) return;
+        if (item.Content.FileOffer != null)
+        {
+            var job = _app.Transfers.Register(item);
+            if (job.Phase is TransferPhase.Queued or TransferPhase.Running)
+                _app.Transfers.Stop(job, true);
+            else if (_app.Transfers.CanReceive(job))
+                TransferWindow.Receive(Window.GetWindow(this), _app.Transfers, job);
+            return;
+        }
         if (item.IsUrl) _app.Coordinator.OpenInBrowser(item.BrowserUrl);
         else if (item.IsEmail) _app.Coordinator.OpenEmail(item.MailtoUrl);
         else if (item.IsCode) _app.Coordinator.OpenInEditor(item);
@@ -34,6 +44,27 @@ public partial class ClipboardListPanel
     }
 
     private RowModel? _previewRow;
+
+    private void OnTransferProgress(TransferJob job)
+    {
+        if (_previewRow?.Item.Id == job.Record.Id) UpdateTransferPreview();
+    }
+
+    private void UpdateTransferPreview()
+    {
+        if (_previewRow?.Item is not { Content.FileOffer: not null } item) return;
+        var job = _app.Transfers.Jobs.FirstOrDefault(j => j.Record.Id == item.Id);
+        var active = job?.Phase is TransferPhase.Running or TransferPhase.Queued;
+        var status = L10n.T(job is null ? "file_sync.pending" : _app.Transfers.StatusKey(job));
+        if (job?.Progress is { Total: > 0 } p)
+            status += $" · {FilePreviewSnapshot.FormatSize(p.Received)} / {FilePreviewSnapshot.FormatSize(p.Total)}";
+        PreviewMeta.Text = status;
+        QuickAction.Visibility = job != null && (active || _app.Transfers.CanReceive(job))
+            ? Visibility.Visible : Visibility.Collapsed;
+        QuickAction.IsEnabled = job?.Stopping != true;
+        QuickAction.Content = L10n.T(active ? "transfer.pause" : job?.Phase == TransferPhase.Paused
+            ? "transfer.resume" : job?.Phase == TransferPhase.Failed ? "file_sync.retry" : "file_sync.receive");
+    }
 
     private async void UpdatePreviewLayout()
     {
@@ -57,7 +88,8 @@ public partial class ClipboardListPanel
             : item.TextValue is not null ? "preview.text_title" : "preview.file_system_title");
         PreviewMeta.Text = $"{row.Subtitle}  ·  {item.CreatedAt.ToLocalTime().ToString("g", L10n.Culture)}";
         PreviewOrigin.Content = SourceIcon.CreatePreviewLabel(item);
-        QuickOpen.Content = L10n.T(item.Content.FileOffer is not null ? "transfer.title" : "preview.file_system_section_info");
+        QuickOpen.Visibility = item.Content.FileOffer is null ? Visibility.Visible : Visibility.Collapsed;
+        QuickOpen.Content = L10n.T("preview.file_system_section_info");
         QuickAction.Visibility = item.IsUrl || item.IsEmail || item.IsCode || item.SupportsSaveAs ? Visibility.Visible : Visibility.Collapsed;
         QuickAction.Content = L10n.T(item.IsUrl ? "menu.open_in_browser" : item.IsEmail ? "menu.open_email"
             : item.IsCode ? "menu.open_in_editor" : "menu.save_as");
@@ -66,7 +98,14 @@ public partial class ClipboardListPanel
         FavoriteGlyph.Text = item.IsFavorite ? "\uE735" : "\uE734";
         FavoriteGlyph.Foreground = (Brush)FindResource(item.IsFavorite ? "Favorite" : "Text.Secondary");
         QuickText.FontFamily = item.IsCode ? new FontFamily("Cascadia Mono, Consolas") : ClipboardContentFont;
-        QuickText.Text = item.PreviewText ?? row.Title;
+        if (item.Content.FileOffer is { } offer)
+        {
+            PreviewHeading.Text = row.Title;
+            QuickText.Text = string.Join("\n\n", offer.Entries.Select(e => e.Directory
+                ? e.Path + "/" : $"{e.Path}   ·   {FilePreviewSnapshot.FormatSize(e.Size)}"));
+            UpdateTransferPreview();
+        }
+        else QuickText.Text = item.PreviewText ?? row.Title;
         QuickText.ScrollToHome();
         if (!row.ShowThumbnail) return;
 

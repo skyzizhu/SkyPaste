@@ -50,7 +50,8 @@ final class DesktopClipboardSync: ObservableObject {
     private var deadlines: [ObjectIdentifier: DispatchTime] = [:]
     private var sendCompletions: [ObjectIdentifier: () -> Void] = [:]
     private var largeFrames: Set<ObjectIdentifier> = []
-    private var pendingImages = 0
+    var onImageSkipped: ((String) -> Void)?
+    private var images: [(data: Data, recipients: [String])] = []
     private let imageQueue = DispatchQueue(label: "com.huaibor.skypaste.desktop-image", qos: .userInitiated)
     private var received: [UUID: Int64] = [:]
     private struct OfferedFiles: Codable {
@@ -203,6 +204,7 @@ final class DesktopClipboardSync: ObservableObject {
         discovery = nil
         listener?.cancel()
         listener = nil
+        images.removeAll()
         for connection in Array(connections.values) { finish(connection) }
         identity = nil
         nearby.removeAll()
@@ -253,7 +255,7 @@ final class DesktopClipboardSync: ObservableObject {
         guard previous != nil || nearby.count < Self.maxNearby else { return }
         nearby[packet.key] = Peer(name: packet.name, address: address, port: packet.port, lastSeen: Date(),
                                   supportsImages: packet.supportsImages == true, supportsFiles: packet.supportsFiles == true)
-        if previous?.name != packet.name { refreshDevices() }
+        if previous?.name != packet.name || previous?.supportsFiles != (packet.supportsFiles == true) { refreshDevices() }
     }
 
     private func refreshDevices() {
@@ -282,21 +284,36 @@ final class DesktopClipboardSync: ObservableObject {
 
     func sendImage(_ data: Data) {
         let peers = eligiblePeers(imagesOnly: true)
-        guard running, let listener, let identity, !peers.isEmpty, pendingImages < 2 else { return }
-        pendingImages += 1
+        guard running, listener != nil, identity != nil, !peers.isEmpty else { return }
+        guard images.count < 8, images.reduce(data.count, { $0 + $1.data.count }) <= 160 * 1024 * 1024 else {
+            onImageSkipped?("sync.imageQueue")
+            return
+        }
+        images.append((data, peers.map(\.key)))
+        if images.count == 1 { startNextImage() }
+    }
+
+    private func startNextImage() {
+        guard let entry = images.first, let listener, let identity else { return }
         imageQueue.async { [weak self, weak listener] in
-            let png = DesktopClipboardProtocol.pngForTransfer(data)
+            let png = DesktopClipboardProtocol.pngForTransfer(entry.data)
             DispatchQueue.main.async { [weak self, weak listener] in
-                guard let self else { return }
-                guard let png, let listener, self.listener === listener else {
-                    self.pendingImages -= 1
+                guard let self, let listener, self.listener === listener else { return }
+                guard let png else {
+                    self.onImageSkipped?("sync.imageLimit")
+                    self.finishImage()
                     return
                 }
                 let copy = DesktopClipboardProtocol.Copy(id: UUID(), sentAt: Int64(Date().timeIntervalSince1970),
                                                          text: nil, platform: "mac", image: png)
-                self.sendImage(copy, to: peers.map(\.key), listener: listener, identity: identity)
+                self.sendImage(copy, to: entry.recipients, listener: listener, identity: identity)
             }
         }
+    }
+
+    private func finishImage() {
+        images.removeFirst()
+        startNextImage()
     }
 
     private func eligiblePeers(imagesOnly: Bool) -> [(key: String, value: Peer)] {
@@ -307,10 +324,8 @@ final class DesktopClipboardSync: ObservableObject {
 
     private func sendImage(_ copy: DesktopClipboardProtocol.Copy, to keys: [String], listener: NWListener,
                            identity: P256.KeyAgreement.PrivateKey) {
-        guard self.listener === listener, let key = keys.first else {
-            pendingImages -= 1
-            return
-        }
+        guard self.listener === listener else { return }
+        guard let key = keys.first else { finishImage(); return }
         let remaining = Array(keys.dropFirst())
         guard trusted[key] != nil, let peer = nearby[key], peer.supportsImages,
               Date().timeIntervalSince(peer.lastSeen) <= Self.timeout,
@@ -322,10 +337,7 @@ final class DesktopClipboardSync: ObservableObject {
             let frame = try? DesktopClipboardProtocol.encrypt(copy, identity: identity, recipient: recipient)
             DispatchQueue.main.async { [weak self, weak listener] in
                 guard let self else { return }
-                guard let listener, self.listener === listener else {
-                    self.pendingImages -= 1
-                    return
-                }
+                guard let listener, self.listener === listener else { return }
                 if let frame, self.trusted[key] != nil {
                     self.send(frame, to: peer, timeout: 20) {
                         self.sendImage(copy, to: remaining, listener: listener, identity: identity)
@@ -559,6 +571,11 @@ extension DesktopClipboardSync {
         { [weak self] in
             await self?.mayTransferFiles(with: key, on: connection) == true
         }
+    }
+
+    func canReceiveFiles(from key: String) -> Bool {
+        guard enabled, filesEnabled, trusted[key] != nil, let peer = nearby[key] else { return false }
+        return peer.supportsFiles && Date().timeIntervalSince(peer.lastSeen) <= Self.timeout
     }
 
     func receiveFiles(id: UUID, offer: DesktopFileOffer, checkpoint: DesktopFileCheckpoint? = nil,

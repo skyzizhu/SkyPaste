@@ -256,14 +256,15 @@ struct SettingsView: View {
 
             SettingsSection(
                 title: L10n.tr("transfer.title"), icon: "tray.and.arrow.down",
-                headingToggle: Binding(get: { desktopSync.filesEnabled }, set: { desktopSync.setFilesEnabled($0) }),
+                headingToggle: Binding(get: { desktopSync.enabled && desktopSync.filesEnabled }, set: { desktopSync.setFilesEnabled($0) }),
                 contentSpacing: 8
             ) {
                 hint(L10n.tr(desktopSync.enabled ? "transfer.syncHint" : "transfer.requiresSync"))
-                if desktopSync.filesEnabled {
+                if desktopSync.enabled && desktopSync.filesEnabled {
                     TransferPreferences()
                 }
             }
+            .disabled(!desktopSync.enabled)
 
             SettingsSection(title: L10n.tr("settings.privacy_filter"), icon: "lock.shield",
                             headingToggle: animatedToggleBinding($settings.privacyContentFilteringEnabled)) {

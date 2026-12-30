@@ -35,6 +35,7 @@ final class AppCoordinator {
         self.desktopSync = desktopSync
         let transfers = TransferCenter(sync: desktopSync, store: store)
         self.transfers = transfers
+        desktopSync.onImageSkipped = { [weak self] key in self?.showGlobalCopyToast(key) }
         desktopSync.onText = { [weak store] id, text, name, platform in
             store?.addDesktopText(id: id, text: text, deviceName: name, platform: platform)
         }
@@ -585,14 +586,28 @@ extension AppCoordinator {
             return
         }
         store.copyToPasteboard(item)
+        let changeCount = NSPasteboard.general.changeCount
+        let target = previousApp
         closePanel()
-        previousApp?.activate(options: [])
+        target?.activate(options: [])
 
         guard settings.autoPasteEnabled else { return }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-            self?.sendCommandV()
+            guard let self else { return }
+            guard let target, !target.isTerminated, self.settings.autoPasteEnabled,
+                  Self.canPaste(target: target.processIdentifier,
+                                frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                                expected: changeCount, current: NSPasteboard.general.changeCount) else {
+                self.showGlobalCopyToast("paste.interrupted")
+                return
+            }
+            self.sendCommandV()
         }
+    }
+
+    static func canPaste(target: pid_t, frontmost: pid_t?, expected: Int, current: Int) -> Bool {
+        target == frontmost && expected == current
     }
 
     private func sendCommandV() {
@@ -647,15 +662,14 @@ extension AppCoordinator {
     }
 
     private func captureFrontApp() {
-        guard let current = NSWorkspace.shared.frontmostApplication else { return }
-        if current.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            previousApp = current
-        }
+        let current = NSWorkspace.shared.frontmostApplication
+        previousApp = current?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : current
     }
 
-    private func showGlobalCopyToast() {
+    private func showGlobalCopyToast(_ key: String = "menu.copy_success") {
+        toastModel.warning = key != "menu.copy_success"
         if toastWindow == nil {
-            toastModel.message = L10n.tr("menu.copy_success")
+            toastModel.message = L10n.tr(key)
             let toastView = GlobalToastView(model: toastModel)
             let controller = NSHostingController(rootView: toastView)
             controller.view.wantsLayer = true
@@ -681,7 +695,7 @@ extension AppCoordinator {
             toastWindow = panel
             toastHostingController = controller
         } else {
-            toastModel.message = L10n.tr("menu.copy_success")
+            toastModel.message = L10n.tr(key)
         }
 
         guard let toastWindow, let toastHostingController else { return }
@@ -715,7 +729,7 @@ extension AppCoordinator {
         }
 
         toastDismissWorkItem = dismissWorkItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.95, execute: dismissWorkItem)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (toastModel.warning ? 2.8 : 0.95), execute: dismissWorkItem)
     }
 
     private func positionToastWindow(_ window: NSWindow) {

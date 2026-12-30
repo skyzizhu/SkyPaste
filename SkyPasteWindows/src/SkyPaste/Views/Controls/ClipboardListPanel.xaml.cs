@@ -71,6 +71,8 @@ public partial class ClipboardListPanel : UserControl
         else
         {
             SizeChanged += (_, _) => UpdatePreviewLayout();
+            _app.Transfers.Changed += UpdateTransferPreview;
+            _app.Transfers.Advanced += OnTransferProgress;
             FooterNormal.SizeChanged += (_, _) => HeaderHint.Margin = new Thickness(0, 0, FooterNormal.ActualWidth + 12, 0);
         }
 
@@ -99,6 +101,8 @@ public partial class ClipboardListPanel : UserControl
 
     internal void ReleaseSubscriptions()
     {
+        _app.Transfers.Changed -= UpdateTransferPreview;
+        _app.Transfers.Advanced -= OnTransferProgress;
         _app.Settings.FilterOrderSettingsChanged -= RebuildChips;
         _app.Settings.PropertyChanged -= OnSettingsChanged;
         L10n.LanguageChanged -= RefreshLocalization;
@@ -130,6 +134,7 @@ public partial class ClipboardListPanel : UserControl
     private void UpdateShortcutHint() =>
         HeaderHint.Text = _popoverMode
             ? L10n.T("menu.clipboard_manager")
+            : SelectedRow?.Item.Content.FileOffer is not null ? L10n.T("panel.transferHint")
             : (_app.Settings.AutoPasteEnabled
                 ? L10n.T("panel.shortcut_hint")
                 : L10n.T("panel.shortcut_hint_copy_only"));
@@ -550,13 +555,16 @@ public partial class ClipboardListPanel : UserControl
             titleBlock.FontFamily = new FontFamily("Cascadia Mono, Consolas");
             titleBlock.TextTrimming = TextTrimming.CharacterEllipsis;
         }
+        if (row.Title.Length > 24)
+            titleBlock.ToolTip = new TextBlock { MaxWidth = 460, TextWrapping = TextWrapping.Wrap,
+                Text = row.Title.Length > 500 ? row.Title[..500] + "…" : row.Title };
         textStack.Children.Add(titleBlock);
 
         var metaStack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
         var metadata = new TextBlock
         {
             Text = row.Subtitle + "  ·  " + row.Time,
-            FontSize = 11,
+            FontSize = 12,
             Foreground = (Brush)FindResource("Text.Secondary"),
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -566,10 +574,20 @@ public partial class ClipboardListPanel : UserControl
             void UpdateTransfer()
             {
                 var current = _app.Transfers.Jobs.FirstOrDefault(j => j.Record.Id == item.Id);
-                if (current is null) { metadata.Text = row.Subtitle + "  ·  " + row.Time; return; }
+                if (current is null) { metadata.ToolTip = null; metadata.Text = row.Subtitle + "  ·  " + row.Time; return; }
                 var pct = current.Phase == TransferPhase.Running && current.Progress is { Total: > 0 } p
                     ? string.Create(L10n.Culture, $" {(double)p.Received / p.Total:P0}") : "";
-                metadata.Text = L10n.T(current.Expired && current.Phase != TransferPhase.Running ? "transfer.expired" : current.Status) + pct + "  ·  " + row.Time;
+                var status = _app.Transfers.StatusKey(current);
+                metadata.ToolTip = L10n.T(status);
+                var shortKey = status switch
+                {
+                    "transfer.disabled" => "transfer.off",
+                    "file_sync.offline" => "settings.desktop_sync_offline",
+                    "transfer.expired" => "transfer.expiredShort",
+                    _ when current.Phase == TransferPhase.Failed => "transfer.issue",
+                    _ => status
+                };
+                metadata.Text = L10n.T(shortKey) + pct + "  ·  " + row.Time;
             }
             void ProgressChanged(TransferJob job) { if (job.Record.Id == item.Id) UpdateTransfer(); }
             metadata.Loaded += (_, _) =>
@@ -592,15 +610,18 @@ public partial class ClipboardListPanel : UserControl
             var icon = SourceIcon.Create(sourceApp, 14, item.IsDeviceContent ? SourceIcon.DeviceGlyph : SourceIcon.DesktopGlyph);
             icon.Margin = new Thickness(6, 0, 0, 0);
             icon.SetResourceReference(TextElement.ForegroundProperty, "Text.Secondary");
-            AutomationProperties.SetName(icon, item.SourceApp?.DisplayName ?? item.DeviceName ?? item.Source.BadgeText());
+            var sourceName = item.SourceApp?.DisplayName ?? item.DeviceName ?? item.Source.BadgeText();
+            icon.ToolTip = sourceName;
+            AutomationProperties.SetName(icon, sourceName);
             metaStack.Children.Add(icon);
             if (item.DesktopPlatformLabel is { } platform)
             {
                 metaStack.Children.Add(new TextBlock
                 {
                     Text = platform,
+                    ToolTip = item.DeviceName,
                     Margin = new Thickness(4, 0, 0, 0),
-                    FontSize = 11,
+                    FontSize = 12,
                     Foreground = (Brush)FindResource("Text.Secondary"),
                     VerticalAlignment = VerticalAlignment.Center,
                 });
@@ -1789,10 +1810,12 @@ public partial class ClipboardListPanel : UserControl
         if (_primaryButton is null) return;
         var row = SelectedRow;
         var incoming = row?.Item.Content.FileOffer is not null;
+        UpdateShortcutHint();
         var label = L10n.T(incoming ? "transfer.title" : _popoverMode ? "menu.copy_selected"
             : _app.Settings.AutoPasteEnabled ? "panel.paste_selected" : "menu.copy_and_close");
         if (_primaryButton.Content is TextBlock text) text.Text = label;
         else _primaryButton.Content = label;
+        AutomationProperties.SetName(_primaryButton, label);
         _primaryButton.IsEnabled = row is not null;
         if (_copyButton is not null)
         {

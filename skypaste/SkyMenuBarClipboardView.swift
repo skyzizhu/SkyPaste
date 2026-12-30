@@ -42,7 +42,7 @@ struct MenuBarClipboardView: View {
     let onQuit: () -> Void
 
     @State private var selectedID: ClipboardItem.ID?
-    @State private var pendingDeleteDay: Date?
+    @State private var pendingDeleteDay: DayDeletion?
     @State private var selectedFilter: ClipboardFilter = .all
     @State private var isSearchVisible = false
     @State private var pendingPrimaryAction: DispatchWorkItem?
@@ -380,7 +380,7 @@ struct MenuBarClipboardView: View {
         }
     }
 
-    private func deleteDayConfirmationOverlay(for day: Date) -> some View {
+    private func deleteDayConfirmationOverlay(for selection: DayDeletion) -> some View {
         ZStack {
             Color.black
                 .opacity(colorScheme == .dark ? 0.32 : 0.14)
@@ -394,7 +394,7 @@ struct MenuBarClipboardView: View {
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.primary)
 
-                Text(L10n.format("menu.delete_day_message", L10n.sectionTitle(for: day)))
+                Text(L10n.format("menu.delete_day_message", selection.ids.count, selection.favoriteCount))
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -407,7 +407,7 @@ struct MenuBarClipboardView: View {
                     confirmationButton(title: L10n.tr("menu.delete"), role: .destructive) {
                         dismissDeleteConfirmation()
                         DispatchQueue.main.async {
-                            store.deleteAllItems(onDay: day)
+                            store.deleteItems(selection.ids)
                         }
                     }
                 }
@@ -902,7 +902,7 @@ struct MenuBarClipboardView: View {
                                 items: section.items,
                                 allowDeleteDay: true,
                                 onDeleteDay: {
-                                    pendingDeleteDay = section.day
+                                    pendingDeleteDay = DayDeletion(section.items)
                                 }
                             )
                         }

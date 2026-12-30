@@ -24,6 +24,10 @@ public partial class ImagePreviewWorkspace : UserControl
     private readonly ClipboardItem _favoriteTarget;
     private BitmapSource? _source;
     private bool _annotating;
+    private bool _replaying;
+    private bool _saved;
+    private readonly Stack<Stroke[]> _undo = new();
+    private readonly Stack<Stroke[]> _redo = new();
     private double _fitScale = 1.0;
     private double _zoom = 1.0;
     private AnnotationColor _color = AnnotationColor.Red;
@@ -58,12 +62,19 @@ public partial class ImagePreviewWorkspace : UserControl
             choice.Checked += OnPickColor;
         }
         AnnotationCanvas.DefaultDrawingAttributes.IgnorePressure = true;
-        AnnotationCanvas.Strokes.StrokesChanged += (_, _) =>
+        AnnotationCanvas.Strokes.StrokesChanged += (_, change) =>
         {
             _annotatedPng = null;
-            var hasStrokes = AnnotationCanvas.Strokes.Count > 0;
-            UndoButton.IsEnabled = hasStrokes;
-            ClearButton.IsEnabled = hasStrokes;
+            _saved = false;
+            if (!_replaying)
+            {
+                _redo.Clear();
+                if (change.Added.Count > 0) _undo.Push(change.Added.ToArray());
+                else _undo.Clear();
+            }
+            UndoButton.IsEnabled = _undo.Count > 0;
+            RedoButton.IsEnabled = _redo.Count > 0;
+            ClearButton.IsEnabled = HasAnnotations;
         };
         LoadImage(bitmap ?? ClipboardWriter.DecodeBitmap(_item.Content.ImageData ?? Array.Empty<byte>()));
         ApplyLocalization();
@@ -98,6 +109,9 @@ public partial class ImagePreviewWorkspace : UserControl
         AnnotateButtonLabel.Text = L10n.T(_annotating ? "preview.annotation_done" : "preview.annotate");
         FavoriteButton.Content = L10n.T(_app.Store.IsFavorite(_favoriteTarget) ? "menu.unfavorite" : "menu.favorite");
         UndoLabel.Text = L10n.T("preview.annotation_undo");
+        RedoLabel.Text = L10n.T("preview.annotation_redo");
+        UndoButton.ToolTip = "Ctrl+Z";
+        RedoButton.ToolTip = "Ctrl+Y";
         ClearLabel.Text = L10n.T("preview.annotation_clear");
         AnnotationHintLabel.Text = L10n.T("preview.annotation_hint");
         PenWidthLabel.Text = L10n.T("preview.annotation_width");
@@ -336,16 +350,63 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private void OnUndoStroke(object sender, RoutedEventArgs e)
     {
-        var strokes = AnnotationCanvas.Strokes;
-        if (strokes.Count > 0)
+        if (!_undo.TryPop(out var strokes)) return;
+        _redo.Push(strokes);
+        Replay(strokes);
+    }
+
+    private void OnRedoStroke(object sender, RoutedEventArgs e)
+    {
+        if (!_redo.TryPop(out var strokes)) return;
+        _undo.Push(strokes);
+        Replay(strokes);
+    }
+
+    private void Replay(Stroke[] strokes)
+    {
+        _replaying = true;
+        try
         {
-            strokes.RemoveAt(strokes.Count - 1);
+            if (AnnotationCanvas.Strokes.Contains(strokes[0]))
+                AnnotationCanvas.Strokes.Remove(new StrokeCollection(strokes));
+            else
+                AnnotationCanvas.Strokes.Add(new StrokeCollection(strokes));
         }
+        finally { _replaying = false; }
+    }
+
+    internal void AttachWindow(Window owner)
+    {
+        owner.PreviewKeyDown += (_, e) =>
+        {
+            if (!IsVisible || Keyboard.Modifiers != ModifierKeys.Control) return;
+            if (e.Key == Key.Z) OnUndoStroke(this, e);
+            else if (e.Key == Key.Y) OnRedoStroke(this, e);
+            else return;
+            e.Handled = true;
+        };
+        owner.Closing += (_, e) =>
+        {
+            if (!e.Cancel && HasAnnotations && !_saved)
+                e.Cancel = MessageBox.Show(owner, L10n.T("preview.annotation_discard"), L10n.T("preview.annotate"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes;
+        };
+    }
+
+    internal void MarkSaved() => _saved = true;
+
+    private void ClearWithUndo()
+    {
+        if (!HasAnnotations) return;
+        _redo.Clear();
+        var strokes = AnnotationCanvas.Strokes.ToArray();
+        _undo.Push(strokes);
+        Replay(strokes);
     }
 
     private void OnClearStrokes(object sender, RoutedEventArgs e)
     {
-        AnnotationCanvas.Strokes.Clear();
+        ClearWithUndo();
     }
 
     // ---- actions ---------------------------------------------------------------------------
@@ -405,7 +466,7 @@ public partial class ImagePreviewWorkspace : UserControl
     {
         if (ImageForExport() is { } item)
         {
-            SaveAsService.SaveImage(Window.GetWindow(this), item);
+            if (SaveAsService.SaveImage(Window.GetWindow(this), item)) MarkSaved();
         }
     }
 

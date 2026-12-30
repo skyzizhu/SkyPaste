@@ -25,6 +25,75 @@ public class ClipboardStoreTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     [Fact]
+    public void RepeatRemoteCopyPreservesFavoriteAndRefreshesDeviceWithoutEcho()
+    {
+        var (store, _) = MakeStore();
+        store.AddDesktopText(Guid.NewGuid(), "A", "One", "windows");
+        store.SetFavorite(store.Items[0], true);
+        store.AddDesktopText(Guid.NewGuid(), "B", "One", "windows");
+        store.LocalTextCopied += _ => throw new InvalidOperationException("Echo");
+        var id = Guid.NewGuid();
+        store.AddDesktopText(id, "A", "Two", "mac");
+        store.AddDesktopText(id, "A", "Ignored", "mac");
+        Assert.Equal(2, store.Items.Count);
+        Assert.Equal("Two", store.Items[0].DeviceName);
+        Assert.True(store.Items[0].IsFavorite);
+        Assert.Equal("Mac", store.Items[0].DesktopPlatformLabel);
+    }
+
+    [Fact]
+    public void CleanupRetainsInternalDownloadsAndUnfinishedJobs()
+    {
+        var (store, _) = MakeStore();
+        using var sync = new DesktopClipboardSync(_fixture.Directory, new SynchronizationContext());
+        var center = new TransferCenter(sync, store, _fixture.Directory);
+        TransferJob Register()
+        {
+            store.AddDesktopFileOffer(Guid.NewGuid(), new("key", [new("test.txt", false, 3)]), "Peer", "mac");
+            return center.Register(store.Items[0]);
+        }
+        var pending = Register();
+        var expired = Register();
+        expired.Record = expired.Record with { Date = DateTime.UtcNow.AddDays(-2) };
+        var kept = Register();
+        kept.Phase = TransferPhase.Complete;
+        kept.Record = kept.Record with { Paths = [Path.Combine(_fixture.Directory, "received-files", "id", "test.txt")] };
+        var exported = Register();
+        var path = Path.Combine(_fixture.Directory, "test.txt");
+        File.WriteAllText(path, "abc");
+        exported.Phase = TransferPhase.Complete;
+        exported.Record = exported.Record with { Paths = [path] };
+        center.ClearRecords(center.Jobs.ToArray());
+        center.Flush();
+        Assert.Contains(pending, center.Jobs);
+        Assert.Contains(kept, center.Jobs);
+        Assert.DoesNotContain(expired, center.Jobs);
+        Assert.DoesNotContain(exported, center.Jobs);
+        Assert.Equal("abc", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void PausedTransferCanBeCancelledAfterRestartWithoutReappearing()
+    {
+        var (store, _) = MakeStore();
+        using var sync = new DesktopClipboardSync(_fixture.Directory, new SynchronizationContext());
+        store.AddDesktopFileOffer(Guid.NewGuid(), new("key", [new("demo.txt", false, 10)]), "Studio", "mac");
+        TransferCenter Load() => new(sync, store, _fixture.Directory);
+        var center = Load();
+        var job = Assert.Single(center.Jobs);
+        Assert.False(center.CanReceive(job));
+        Assert.Equal("transfer.disabled", center.StatusKey(job));
+        center.Stop(job, true);
+        center.Flush();
+        var restored = Load();
+        job = Assert.Single(restored.Jobs);
+        Assert.Equal(TransferPhase.Paused, job.Phase);
+        restored.Stop(job, false);
+        restored.Flush();
+        Assert.Equal(TransferPhase.Pending, Assert.Single(Load().Jobs).Phase);
+    }
+
+    [Fact]
     public void SavedPhoneClipboardItemsUseDeviceFilterInsteadOfAnAppOption()
     {
         var (store, _) = MakeStore();
@@ -386,8 +455,8 @@ public class ClipboardStoreTests : IDisposable
         var buckets = store.FilteredItemsByFilter;
         Assert.Equal(2, buckets[ClipboardFilter.All].Count);
         // URL items are not plain text, so the text bucket holds only the plain note.
-        Assert.Equal(1, buckets[ClipboardFilter.Text].Count);
-        Assert.Equal(1, buckets[ClipboardFilter.Url].Count);
+        Assert.Single(buckets[ClipboardFilter.Text]);
+        Assert.Single(buckets[ClipboardFilter.Url]);
     }
 
 }

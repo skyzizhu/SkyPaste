@@ -71,6 +71,11 @@ public sealed partial class DesktopClipboardSync : IDisposable
         public string Identifier => DesktopClipboardProtocol.Identifier(Key);
     }
 
+    internal bool CanReceiveFilesFrom(string key) =>
+        Enabled && FilesEnabled && _trusted.ContainsKey(key)
+        && _session?.Nearby.TryGetValue(key, out var peer) == true && peer.SupportsFiles
+        && DateTimeOffset.UtcNow - peer.LastSeen <= DiscoveryLifetime;
+
     public IReadOnlyList<Device> Devices
     {
         get
@@ -156,34 +161,58 @@ public sealed partial class DesktopClipboardSync : IDisposable
         }
     }
 
+    public event Action<string>? ImageSkipped;
+
     public void SendImage(byte[] image)
     {
-        if (_session is not { } session || !DesktopClipboardProtocol.IsSendableImage(image))
+        if (_session is not { } session) return;
+        var recipients = session.Nearby.Where(entry => entry.Value.SupportsImages && _trusted.ContainsKey(entry.Key)
+            && DateTimeOffset.UtcNow - entry.Value.LastSeen <= DiscoveryLifetime).Select(e => e.Key).ToArray();
+        if (recipients.Length == 0) return;
+        if (!DesktopClipboardProtocol.IsSendableImage(image))
         {
+            ImageSkipped?.Invoke("sync.imageLimit");
             return;
         }
-        var peers = session.Nearby.Where(entry => entry.Value.SupportsImages && _trusted.ContainsKey(entry.Key)
-            && DateTimeOffset.UtcNow - entry.Value.LastSeen <= DiscoveryLifetime).ToArray();
-        if (peers.Length == 0 || !session.OutgoingImageSlots.Wait(0))
+        lock (session.Images)
         {
-            return;
-        }
-        var copy = new DesktopClipboardProtocol.Copy(Guid.NewGuid(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
-            null, "windows", image);
-        _ = Task.Run(async () =>
-        {
-            try
+            // Include the in-flight item in both limits. Never send queued
+            // history to a device trusted after the clipboard event.
+            if (session.Images.Count < 8 && session.ImageBytes + image.Length <= 96 * 1024 * 1024)
             {
-                foreach (var (key, peer) in peers)
-                {
+                session.Images.Enqueue((image, recipients));
+                session.ImageBytes += image.Length;
+                if (session.Images.Count == 1) _ = Task.Run(() => DrainImagesAsync(session));
+                return;
+            }
+        }
+        ImageSkipped?.Invoke("sync.imageQueue");
+    }
+
+    private async Task DrainImagesAsync(Session session)
+    {
+        while (!session.Token.IsCancellationRequested)
+        {
+            (byte[] image, string[] recipients) entry;
+            lock (session.Images)
+            {
+                if (!session.Images.TryPeek(out entry)) return;
+            }
+            var copy = new DesktopClipboardProtocol.Copy(Guid.NewGuid(), DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                null, "windows", entry.image);
+            foreach (var key in entry.recipients)
+            {
+                if (session.Nearby.TryGetValue(key, out var peer) && peer.SupportsImages &&
+                    DateTimeOffset.UtcNow - peer.LastSeen <= DiscoveryLifetime)
                     await SendAsync(session, key, peer.EndPoint, copy).ConfigureAwait(false);
-                }
             }
-            finally
+            lock (session.Images)
             {
-                session.OutgoingImageSlots.Release();
+                session.Images.Dequeue();
+                session.ImageBytes -= entry.image.Length;
+                if (session.Images.Count == 0) return;
             }
-        });
+        }
     }
 
     private void Start()
@@ -276,7 +305,7 @@ public sealed partial class DesktopClipboardSync : IDisposable
                 var peer = new Peer(announce.Name, new IPEndPoint(packet.RemoteEndPoint.Address, announce.Port),
                     DateTimeOffset.UtcNow, announce.SupportsImages, announce.SupportsFiles);
                 session.Nearby[announce.Key] = peer;
-                if (previous is null || previous.Name != peer.Name)
+                if (previous is null || previous.Name != peer.Name || previous.SupportsFiles != peer.SupportsFiles)
                 {
                     Post(session, () => DevicesChanged?.Invoke());
                 }
@@ -546,6 +575,12 @@ public sealed partial class DesktopClipboardSync : IDisposable
             var stream = client.GetStream();
             await stream.WriteAsync(prefix, deadline.Token).ConfigureAwait(false);
             await stream.WriteAsync(frame, deadline.Token).ConfigureAwait(false);
+            if (copy.Image != null)
+            {
+                // Both receivers close the connection after decoding the image.
+                client.Client.Shutdown(SocketShutdown.Send);
+                await stream.ReadAsync(new byte[1], deadline.Token).ConfigureAwait(false);
+            }
         }
         catch (Exception error) when (error is IOException or SocketException or CryptographicException
             or ArgumentException or ObjectDisposedException or OperationCanceledException)
@@ -626,7 +661,8 @@ public sealed partial class DesktopClipboardSync : IDisposable
         internal Dictionary<Guid, long> RecentCopies { get; } = new();
         internal SemaphoreSlim ConnectionSlots { get; } = new(12);
         internal SemaphoreSlim LargeFrameSlots { get; } = new(2);
-        internal SemaphoreSlim OutgoingImageSlots { get; } = new(2);
+        internal Queue<(byte[] Image, string[] Recipients)> Images { get; } = new();
+        internal long ImageBytes;
         internal SemaphoreSlim FileSlots { get; } = new(2);
         internal SemaphoreSlim OfferSlots { get; } = new(2);
         internal ConcurrentDictionary<Guid, OfferedFiles> OfferedFiles { get; } = new();

@@ -52,10 +52,10 @@ SkyPaste records searchable clipboard history, groups items by type, and provide
 
 Transfer files and folders between Macs, Windows PCs, or both. On the same LAN, enable computer and file sync on each device, verify the device IDs and trust each other. Copy files on the source computer. The receiver sees names and the source device before downloading anything by default.
 
-- Open **File Transfers** from the menu bar, tray, or a pending item. Queue, pause, resume, cancel, or retry downloads. Closing the window keeps downloads running. Quitting the receiving app interrupts them; restart the download after relaunching.
+- Open **File Transfers** from the menu bar, tray, or a pending item. Queue, pause, resume, cancel, or retry downloads. Closing the window keeps downloads running. When quitting normally, confirm the pause and choose Resume in File Transfers after relaunching.
 - Under **Sync & Privacy**, choose a folder, ask where to save, enable notifications, or set concurrent downloads to one or two. Automatic reception from trusted devices is off by default and mutually exclusive with asking for a folder.
 - Files stay in SkyPaste by default. Custom folders keep both copies on name conflicts; if the move fails, SkyPaste retains the download internally. Transfer records are separate from clipboard history. Removing a record does not delete files saved to a user folder.
-- The sender retains up to 256 offers for up to 24 hours. Keep it online and the originals accessible. Copy again if an offer expires. Updated peers support resuming within a receiving app session; older versions may restart from zero.
+- The sender retains up to 256 offers for up to 24 hours. Keep it online and the originals accessible. Copy again if an offer expires. Updated peers support resuming after pausing or quitting normally. Older peers, missing partial files or changes to the source may require starting over.
 
 ## Screenshots
 

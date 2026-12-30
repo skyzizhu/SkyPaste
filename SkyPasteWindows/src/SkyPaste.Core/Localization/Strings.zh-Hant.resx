@@ -355,4 +355,17 @@
   <data name="panel.confirm_delete_count" xml:space="preserve"><value>確定刪除選取的 %d 筆記錄嗎？</value></data>
   <data name="panel.categories" xml:space="preserve"><value>全部分類</value></data>
   <data name="panel.reset_filters" xml:space="preserve"><value>清除篩選</value></data>
+  <data name="sync.imageLimit" xml:space="preserve"><value>圖片未同步，請檢查格式、尺寸及 24 MiB 大小限制。</value></data>
+  <data name="sync.imageQueue" xml:space="preserve"><value>圖片同步佇列已滿，請稍後重新複製。</value></data>
+  <data name="hotkey.duplicate" xml:space="preserve"><value>系統匣清單和主面板不能使用相同的快速鍵。</value></data>
+  <data name="panel.transferHint" xml:space="preserve"><value>Enter 開啟檔案傳輸</value></data>
+  <data name="transfer.quit" xml:space="preserve"><value>暫停傳輸並結束？重新開啟後，可在有效期內從「檔案傳輸」繼續接收。</value></data>
+  <data name="preview.annotation_redo" xml:space="preserve"><value>重做</value></data>
+  <data name="preview.annotation_discard" xml:space="preserve"><value>關閉並捨棄目前標註？</value></data>
+  <data name="transfer.off" xml:space="preserve"><value>同步未開啟</value></data>
+  <data name="transfer.issue" xml:space="preserve"><value>接收異常</value></data>
+  <data name="transfer.expiredShort" xml:space="preserve"><value>已過期</value></data>
+  <data name="transfer.removeHint" xml:space="preserve"><value>僅移除傳輸記錄，保留已儲存的檔案。</value></data>
+  <data name="transfer.clear" xml:space="preserve"><value>清除已完成與已過期</value></data>
+  <data name="transfer.clearPrompt" xml:space="preserve"><value>移除 %d 筆傳輸記錄？另存至其他位置的檔案將會保留。</value></data>
 </root>

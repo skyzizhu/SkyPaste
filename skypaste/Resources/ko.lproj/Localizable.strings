@@ -98,11 +98,11 @@
 "menu.preferences" = "환경설정";
 "menu.quit" = "종료";
 "menu.copy_success" = "복사 완료";
-"menu.delete_day_title" = "이 날짜의 기록을 모두 삭제할까요?";
+"menu.delete_day_title" = "표시된 항목을 삭제할까요?";
 "menu.delete" = "삭제";
 "menu.ok" = "확인";
 "menu.cancel" = "취소";
-"menu.delete_day_message" = "%@의 클립보드 기록을 모두 삭제합니다.";
+"menu.delete_day_message" = "이 그룹의 항목 %d개를 삭제합니다. 즐겨찾기 %d개가 포함됩니다.";
 "panel.search_placeholder" = "클립보드 검색";
 "panel.search_empty_title" = "일치하는 항목이 없습니다";
 "panel.search_empty_message" = "다른 키워드를 시도하거나 검색을 지워 전체 클립보드 기록을 확인하세요.";
@@ -334,3 +334,8 @@
 "file_sync.missing" = "원본 파일을 사용할 수 없습니다. 원본 컴퓨터에서 다시 복사하세요.";
 "file_sync.unsupported" = "지원하지 않는 이름이 있거나 전송 한도를 초과했습니다.";
 "file_sync.failed" = "전송에 실패했습니다. 다시 시도하세요.";
+"paste.interrupted" = "붙여넣기를 중단했습니다. 창과 클립보드를 확인하세요.";
+"sync.imageLimit" = "이미지 동기화 실패. 형식, 해상도 및 24 MiB 제한을 확인하세요.";
+"sync.imageQueue" = "이미지 대기열이 가득 찼습니다. 잠시 후 다시 복사하세요.";
+"panel.transferHint" = "Enter로 전송 열기";
+"transfer.quit" = "전송을 일시 중지하고 종료할까요? 다시 열면 유효 기간 내에 전송을 계속할 수 있습니다.";

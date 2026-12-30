@@ -97,6 +97,10 @@
                     IsEnabled="False" Margin="12,0,0,0">
                 <TextBlock x:Name="UndoLabel" Text="Undo" />
             </Button>
+            <Button x:Name="RedoButton" Style="{DynamicResource CapsuleButton}" Click="OnRedoStroke"
+                    IsEnabled="False" Margin="8,0,0,0">
+                <TextBlock x:Name="RedoLabel" Text="Redo" />
+            </Button>
             <Button x:Name="ClearButton" Style="{DynamicResource CapsuleButton}" Click="OnClearStrokes"
                     IsEnabled="False" Margin="8,0,0,0">
                 <TextBlock x:Name="ClearLabel" Text="Clear" />

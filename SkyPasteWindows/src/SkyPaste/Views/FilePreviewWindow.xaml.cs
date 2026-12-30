@@ -324,7 +324,9 @@ public partial class FilePreviewWindow : Window
                 Guid.NewGuid(), _item.CreatedAt,
                 ClipboardContent.FromImage(bytes, Path.GetFileNameWithoutExtension(path), bytes.LongLength, previewOnly: false),
                 _item.Fingerprint, _item.Source, _item.SourceApp);
-            ImageModeHost.Content = new ImagePreviewWorkspace(_app, image, _item, bitmap);
+            var workspace = new ImagePreviewWorkspace(_app, image, _item, bitmap);
+            workspace.AttachWindow(this);
+            ImageModeHost.Content = workspace;
         });
     }
 
@@ -357,7 +359,7 @@ public partial class FilePreviewWindow : Window
     // ---- actions -------------------------------------------------------------------------
 
     private ClipboardItem? ExportItem() =>
-        ShowsImage && ImageModeHost.Content is ImagePreviewWorkspace { HasAnnotations: true } workspace
+        ImageModeHost.Content is ImagePreviewWorkspace { HasAnnotations: true } workspace
             ? workspace.ImageForExport() : _item;
 
     private void OnCopy(object sender, RoutedEventArgs e)
@@ -375,7 +377,8 @@ public partial class FilePreviewWindow : Window
         if (ExportItem() is not { } item) return;
         if (item.IsImage)
         {
-            SaveAsService.SaveImage(this, item);
+            if (SaveAsService.SaveImage(this, item) && ImageModeHost.Content is ImagePreviewWorkspace workspace)
+                workspace.MarkSaved();
             return;
         }
         var paths = item.Content.FilePaths ?? Array.Empty<string>();

@@ -355,4 +355,17 @@
   <data name="panel.confirm_delete_count" xml:space="preserve"><value>選択した %d 件を削除しますか？</value></data>
   <data name="panel.categories" xml:space="preserve"><value>すべてのカテゴリ</value></data>
   <data name="panel.reset_filters" xml:space="preserve"><value>絞り込みを解除</value></data>
+  <data name="sync.imageLimit" xml:space="preserve"><value>画像を同期できません。形式、寸法、24 MiB の上限を確認してください。</value></data>
+  <data name="sync.imageQueue" xml:space="preserve"><value>画像の同期が混み合っています。後でもう一度コピーしてください。</value></data>
+  <data name="hotkey.duplicate" xml:space="preserve"><value>トレイとメインパネルには別のショートカットを設定してください。</value></data>
+  <data name="panel.transferHint" xml:space="preserve"><value>Enter で転送を開く</value></data>
+  <data name="transfer.quit" xml:space="preserve"><value>転送を一時停止して終了しますか？再起動後、有効期限内に再開できます。</value></data>
+  <data name="preview.annotation_redo" xml:space="preserve"><value>やり直す</value></data>
+  <data name="preview.annotation_discard" xml:space="preserve"><value>注釈を破棄して閉じますか？</value></data>
+  <data name="transfer.off" xml:space="preserve"><value>同期オフ</value></data>
+  <data name="transfer.issue" xml:space="preserve"><value>要確認</value></data>
+  <data name="transfer.expiredShort" xml:space="preserve"><value>期限切れ</value></data>
+  <data name="transfer.removeHint" xml:space="preserve"><value>履歴のみ削除し、保存済みファイルは残します。</value></data>
+  <data name="transfer.clear" xml:space="preserve"><value>完了・期限切れを消去</value></data>
+  <data name="transfer.clearPrompt" xml:space="preserve"><value>履歴 %d 件を削除しますか？外部に保存したファイルは残ります。</value></data>
 </root>

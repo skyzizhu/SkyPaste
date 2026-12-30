@@ -355,4 +355,17 @@
   <data name="panel.confirm_delete_count" xml:space="preserve"><value>确定删除选中的 %d 条记录吗？</value></data>
   <data name="panel.categories" xml:space="preserve"><value>全部分类</value></data>
   <data name="panel.reset_filters" xml:space="preserve"><value>清除筛选</value></data>
+  <data name="sync.imageLimit" xml:space="preserve"><value>图片未同步，请检查格式、尺寸和 24 MiB 大小限制。</value></data>
+  <data name="sync.imageQueue" xml:space="preserve"><value>图片同步队列已满，请稍后重新复制。</value></data>
+  <data name="hotkey.duplicate" xml:space="preserve"><value>托盘列表和主面板不能使用相同的快捷键。</value></data>
+  <data name="panel.transferHint" xml:space="preserve"><value>Enter 打开文件传输</value></data>
+  <data name="transfer.quit" xml:space="preserve"><value>暂停传输并退出？重新打开后，可在有效期内从「文件传输」继续接收。</value></data>
+  <data name="preview.annotation_redo" xml:space="preserve"><value>重做</value></data>
+  <data name="preview.annotation_discard" xml:space="preserve"><value>关闭并放弃当前标注？</value></data>
+  <data name="transfer.off" xml:space="preserve"><value>同步未开启</value></data>
+  <data name="transfer.issue" xml:space="preserve"><value>接收异常</value></data>
+  <data name="transfer.expiredShort" xml:space="preserve"><value>已过期</value></data>
+  <data name="transfer.removeHint" xml:space="preserve"><value>仅移除传输记录，保留已保存的文件。</value></data>
+  <data name="transfer.clear" xml:space="preserve"><value>清理已完成和已过期</value></data>
+  <data name="transfer.clearPrompt" xml:space="preserve"><value>移除 %d 条传输记录？已另存到其他位置的文件会保留。</value></data>
 </root>

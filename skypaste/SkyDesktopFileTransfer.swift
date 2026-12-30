@@ -45,12 +45,14 @@ final class DesktopFileCheckpoint: @unchecked Sendable {
     var staging: URL?
     var revision: String?
     var received: Int64 = 0
+    var total: Int64 = 0
 
     func reset() {
         if let staging { try? FileManager.default.removeItem(at: staging) }
         staging = nil
         revision = nil
         received = 0
+        total = 0
     }
 }
 
@@ -220,8 +222,11 @@ enum DesktopFileTransfer {
               state.received == 0 || manifest.revision == state.revision else { throw DesktopFileError.invalid }
         let staging = state.staging ?? root.appendingPathComponent(".partial-" + UUID().uuidString, isDirectory: true)
         try manager.createDirectory(at: staging, withIntermediateDirectories: true)
+        guard try staging.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink != true
+        else { throw DesktopFileError.changed }
         state.staging = staging
         state.revision = manifest.revision
+        state.total = total
         if let free = try? staging.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity,
            total - state.received > Int64(free) { throw DesktopFileError.noSpace }
         var skip = state.received
@@ -306,7 +311,7 @@ enum DesktopFileTransfer {
         }
     }
 
-    private static func storageRoot() throws -> URL {
+    static func storageRoot() throws -> URL {
         try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                     appropriateFor: nil, create: true)
             .appendingPathComponent("SkyPaste", isDirectory: true)

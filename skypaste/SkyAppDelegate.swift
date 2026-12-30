@@ -72,6 +72,21 @@ extension AppDelegate {
         setupStatusItem()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard coordinator.transfers.hasActiveTransfers else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = L10n.tr("transfer.title")
+        alert.informativeText = L10n.tr("transfer.quit")
+        alert.addButton(withTitle: L10n.tr("menu.cancel"))
+        alert.addButton(withTitle: L10n.tr("menu.quit"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+        Task { @MainActor in
+            await coordinator.transfers.pauseForExit()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         coordinator.desktopSync.stop()
         coordinator.transfers.flush()

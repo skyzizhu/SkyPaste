@@ -14,6 +14,7 @@ public sealed class TransferCheckpoint
     internal string? Staging;
     internal string? Revision;
     internal long Received;
+    internal long Total;
 
     public void Reset()
     {
@@ -24,7 +25,7 @@ public sealed class TransferCheckpoint
             catch (UnauthorizedAccessException) { }
         }
         Staging = Revision = null;
-        Received = 0;
+        Received = Total = 0;
     }
 }
 

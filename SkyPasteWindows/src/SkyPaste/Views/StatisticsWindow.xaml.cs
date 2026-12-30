@@ -153,8 +153,10 @@ public partial class StatisticsWindow : Window
             _lastSnapshot = snapshot;
             TotalValue.Text = snapshot.Total.ToString("N0", L10n.Culture);
             TopCategory.Text = snapshot.LeadingCategory is { } leading
-                ? L10n.T(leading.LabelKey())
+                ? string.Join(" · ", snapshot.Categories.Where(pair => pair.Value == snapshot.Categories[leading])
+                    .Select(pair => L10n.T(pair.Key.LabelKey())))
                 : L10n.T("stats.no_data");
+            TopCategory.ToolTip = TopCategory.Text;
             RedrawCharts();
         }
         catch (Exception error)
@@ -388,6 +390,7 @@ public partial class StatisticsWindow : Window
         foreach (var category in ordered)
         {
             var count = snapshot.Categories.GetValueOrDefault(category);
+            if (count == 0) continue;
             var fraction = snapshot.Total > 0 ? count / (double)snapshot.Total : 0;
             var label = L10n.T(category.LabelKey());
             var percentage = fraction.ToString("P1", L10n.Culture);

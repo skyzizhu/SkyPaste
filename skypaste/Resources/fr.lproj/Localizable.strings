@@ -98,11 +98,11 @@
 "menu.preferences" = "Préférences";
 "menu.quit" = "Quitter";
 "menu.copy_success" = "Copié";
-"menu.delete_day_title" = "Supprimer tous les éléments de ce jour ?";
+"menu.delete_day_title" = "Supprimer les éléments visibles ?";
 "menu.delete" = "Supprimer";
 "menu.ok" = "OK";
 "menu.cancel" = "Annuler";
-"menu.delete_day_message" = "Cela supprimera tout l'historique du presse-papiers pour %@.";
+"menu.delete_day_message" = "Suppression de %d éléments de ce groupe, dont %d favoris.";
 "panel.search_placeholder" = "Rechercher dans le presse-papiers";
 "panel.search_empty_title" = "Aucun element correspondant";
 "panel.search_empty_message" = "Essayez un autre mot-cle, ou effacez la recherche pour afficher tout l'historique.";
@@ -334,3 +334,8 @@
 "file_sync.missing" = "Les fichiers source ne sont plus disponibles. Copiez-les de nouveau sur l’ordinateur source.";
 "file_sync.unsupported" = "Un nom est incompatible ou la limite de transfert est dépassée.";
 "file_sync.failed" = "Le transfert a échoué. Réessayez.";
+"paste.interrupted" = "Collage interrompu. Vérifiez la fenêtre et le presse-papiers.";
+"sync.imageLimit" = "Image non synchronisée. Vérifiez le format, les dimensions et la limite de 24 Mio.";
+"sync.imageQueue" = "File d’images pleine. Recopiez l’image plus tard.";
+"panel.transferHint" = "Entrée · Ouvrir les transferts";
+"transfer.quit" = "Suspendre les transferts et quitter ? Reprenez-les avant expiration après réouverture.";

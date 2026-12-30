@@ -99,11 +99,11 @@
 "menu.preferences" = "Preferences";
 "menu.quit" = "Quit";
 "menu.copy_success" = "Copied";
-"menu.delete_day_title" = "Delete all records for this day?";
+"menu.delete_day_title" = "Delete visible items?";
 "menu.delete" = "Delete";
 "menu.ok" = "OK";
 "menu.cancel" = "Cancel";
-"menu.delete_day_message" = "This will delete all clipboard records for %@.";
+"menu.delete_day_message" = "Delete %d items in this section, including %d favorites.";
 "panel.search_placeholder" = "Search clipboard";
 "panel.search_empty_title" = "No matching items";
 "panel.search_empty_message" = "Try a different keyword, or clear the search to see all clipboard history.";
@@ -334,3 +334,8 @@
 "file_sync.missing" = "The source files are no longer available. Copy them again on the source computer.";
 "file_sync.unsupported" = "This selection includes an unsupported name or exceeds the transfer limit.";
 "file_sync.failed" = "Transfer failed. Try again.";
+"paste.interrupted" = "Paste stopped. Check the target and clipboard.";
+"sync.imageLimit" = "Image not synced. Check format, dimensions and the 24 MiB limit.";
+"sync.imageQueue" = "Image queue full. Copy again later.";
+"panel.transferHint" = "Enter · Open transfers";
+"transfer.quit" = "Pause transfers and quit? Reopen to resume before expiry.";

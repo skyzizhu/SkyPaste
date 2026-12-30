@@ -142,7 +142,7 @@
                     <RadioButton Style="{StaticResource SettingsNavigation}" Tag="&#xE765;"
                                  Content="{Binding Header, ElementName=SectionHotkey}"
                                  CommandParameter="{Binding ElementName=SectionHotkey}" Checked="OnSectionChanged" />
-                    <RadioButton Style="{StaticResource SettingsNavigation}" Tag="&#xEA18;"
+                    <RadioButton x:Name="SyncNavigation" Style="{StaticResource SettingsNavigation}" Tag="&#xEA18;"
                                  Content="{Binding Header, ElementName=SectionSync}"
                                  CommandParameter="{Binding ElementName=SectionSync}" Checked="OnSectionChanged" />
                     <RadioButton Style="{StaticResource SettingsNavigation}" Tag="&#xE8B7;"

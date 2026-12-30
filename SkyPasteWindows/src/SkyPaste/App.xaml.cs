@@ -109,18 +109,21 @@ public partial class App : Application
 
         Theme.ApplyCurrentSetting();
 
+        DesktopSync.ImageSkipped += key => Toast.Show(L10n.T(key));
         Monitor.ClipboardCaptured += OnClipboardCaptured;
 
         HotKeys.Pressed += Coordinator.TogglePanel;
         HotKeys.TrayPressed += Coordinator.ToggleTrayPopoverFromHotKey;
-        HotKeys.Initialize();
         HotKeys.RegistrationChanged += () =>
         {
-            if (!HotKeys.IsRegistered)
-            {
-                Toast.Show(L10n.T(Settings.HasHotKeyModifier ? "hotkey.register_failed" : "hotkey.requires_modifier"));
-            }
+            if (HotKeys.IsRegistered && HotKeys.IsTrayRegistered) return;
+            var tray = !HotKeys.IsTrayRegistered;
+            var shortcut = tray ? Settings.TrayHotKey : Settings.MainPanelHotKey;
+            var reason = !shortcut.HasModifier ? "hotkey.requires_modifier"
+                : Settings.TrayHotKey == Settings.MainPanelHotKey ? "hotkey.duplicate" : "hotkey.register_failed";
+            Toast.Show($"{shortcut.DisplayText} · {L10n.T(reason)}");
         };
+        HotKeys.Initialize();
         Monitor.Start();
         DesktopSync.ApplySetting();
         DesktopSync.CleanReceivedFiles(Store.Items.SelectMany(item => item.FilePaths ?? Array.Empty<string>())
@@ -244,8 +247,22 @@ public partial class App : Application
         base.OnExit(e);
     }
 
-    public void Quit()
+    private bool _quitting;
+
+    public async void Quit()
     {
+        if (_quitting) return;
+        _quitting = true;
+        if (Transfers.HasActiveTransfers)
+        {
+            if (MessageBox.Show(L10n.T("transfer.quit"), L10n.T("transfer.title"), MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            {
+                _quitting = false;
+                return;
+            }
+            await Transfers.PauseForExitAsync();
+        }
         Shutdown();
     }
 

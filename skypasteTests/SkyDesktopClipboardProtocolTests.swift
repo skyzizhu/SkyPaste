@@ -7,6 +7,36 @@ import Testing
 
 @Suite("Desktop clipboard protocol")
 struct SkyDesktopClipboardProtocolTests {
+    @MainActor @Test func pasteRequiresTheOriginalTargetAndClipboard() {
+        #expect(AppCoordinator.canPaste(target: 12, frontmost: 12, expected: 3, current: 3))
+        #expect(!AppCoordinator.canPaste(target: 12, frontmost: 13, expected: 3, current: 3))
+        #expect(!AppCoordinator.canPaste(target: 12, frontmost: nil, expected: 3, current: 3))
+        #expect(!AppCoordinator.canPaste(target: 12, frontmost: 12, expected: 3, current: 4))
+    }
+
+    @MainActor @Test func dayDeletionFreezesVisibleSelection() {
+        var favorite = ClipboardItem(content: .text("visible"), fingerprint: "visible")
+        favorite.isFavorite = true
+        var visible = [favorite]
+        let pending = DayDeletion(visible)
+        visible.append(ClipboardItem(content: .text("later"), fingerprint: "later"))
+        #expect(pending.ids == Set([favorite.id]))
+        #expect(pending.favoriteCount == 1)
+        #expect(!pending.ids.contains(visible[1].id))
+    }
+
+    @MainActor @Test func pausedTransferSurvivesRelaunch() throws {
+        let offer = DesktopFileOffer(peerKey: "peer", entries: [.init(path: "a.txt", directory: false, size: 30)])
+        let job = TransferJob(TransferRecord(id: UUID(), date: Date(), source: "desktop", device: "PC", offer: offer))
+        job.phase = .paused
+        job.location = Data([1, 2])
+        job.saveResume()
+        let archived = try JSONEncoder().encode(job.record)
+        let restored = TransferJob(try JSONDecoder().decode(TransferRecord.self, from: archived))
+        #expect(restored.phase == .paused)
+        #expect(restored.location == job.location)
+    }
+
     @Test func validatesLargeFilesAndRejectsOverflowingSizes() throws {
         let entry = DesktopFileEntry(path: "large.bin", directory: false, size: 3 * 1024 * 1024 * 1024)
         try DesktopFileTransfer.validate([entry], roots: nil)

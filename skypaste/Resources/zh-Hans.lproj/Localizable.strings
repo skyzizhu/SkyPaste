@@ -98,11 +98,11 @@
 "menu.preferences" = "偏好设置";
 "menu.quit" = "退出";
 "menu.copy_success" = "复制成功";
-"menu.delete_day_title" = "删除当天全部记录？";
+"menu.delete_day_title" = "删除当前显示的记录？";
 "menu.delete" = "删除";
 "menu.ok" = "好";
 "menu.cancel" = "取消";
-"menu.delete_day_message" = "将删除 %@ 的所有剪贴板记录。";
+"menu.delete_day_message" = "将删除本组的 %d 条记录，其中包含 %d 条收藏。";
 "panel.search_placeholder" = "搜索剪贴板";
 "panel.search_empty_title" = "没有找到匹配内容";
 "panel.search_empty_message" = "换一个关键词试试，或者清空搜索来查看全部剪贴板内容。";
@@ -334,3 +334,8 @@
 "file_sync.missing" = "源文件已不可用，请在源电脑上重新复制。";
 "file_sync.unsupported" = "包含不兼容的名称，或超出了传输上限。";
 "file_sync.failed" = "传输失败，请重试。";
+"paste.interrupted" = "已停止粘贴，请检查目标窗口和剪贴板。";
+"sync.imageLimit" = "图片未同步，请检查格式、尺寸和 24 MiB 大小限制。";
+"sync.imageQueue" = "图片同步队列已满，请稍后重新复制。";
+"panel.transferHint" = "Enter 打开文件传输";
+"transfer.quit" = "暂停传输并退出？重新打开后，可在有效期内从「文件传输」继续接收。";

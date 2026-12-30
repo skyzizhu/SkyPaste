@@ -36,6 +36,7 @@ private struct CompactPreviewActionLabelStyle: LabelStyle {
 @MainActor
 final class GlobalToastModel: ObservableObject {
     @Published var message: String = ""
+    @Published var warning = false
 }
 
 struct GlobalToastView: View {
@@ -44,7 +45,7 @@ struct GlobalToastView: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
+            Image(systemName: model.warning ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(iconColor)
 

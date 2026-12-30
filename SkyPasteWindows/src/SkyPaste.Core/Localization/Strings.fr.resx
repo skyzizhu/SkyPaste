@@ -355,4 +355,17 @@
   <data name="panel.confirm_delete_count" xml:space="preserve"><value>Supprimer les %d éléments sélectionnés ?</value></data>
   <data name="panel.categories" xml:space="preserve"><value>Toutes les catégories</value></data>
   <data name="panel.reset_filters" xml:space="preserve"><value>Réinitialiser les filtres</value></data>
+  <data name="sync.imageLimit" xml:space="preserve"><value>Image non synchronisée. Vérifiez le format, les dimensions et la limite de 24 Mio.</value></data>
+  <data name="sync.imageQueue" xml:space="preserve"><value>File d’images pleine. Recopiez l’image plus tard.</value></data>
+  <data name="hotkey.duplicate" xml:space="preserve"><value>Choisissez deux raccourcis distincts pour la liste et le panneau.</value></data>
+  <data name="panel.transferHint" xml:space="preserve"><value>Entrée · Ouvrir les transferts</value></data>
+  <data name="transfer.quit" xml:space="preserve"><value>Suspendre les transferts et quitter ? Reprenez-les avant expiration après réouverture.</value></data>
+  <data name="preview.annotation_redo" xml:space="preserve"><value>Rétablir</value></data>
+  <data name="preview.annotation_discard" xml:space="preserve"><value>Fermer et abandonner les annotations ?</value></data>
+  <data name="transfer.off" xml:space="preserve"><value>Synchro inactive</value></data>
+  <data name="transfer.issue" xml:space="preserve"><value>À vérifier</value></data>
+  <data name="transfer.expiredShort" xml:space="preserve"><value>Expiré</value></data>
+  <data name="transfer.removeHint" xml:space="preserve"><value>Supprimer le transfert et conserver les fichiers enregistrés.</value></data>
+  <data name="transfer.clear" xml:space="preserve"><value>Effacer les transferts terminés et expirés</value></data>
+  <data name="transfer.clearPrompt" xml:space="preserve"><value>Supprimer %d transferts ? Les fichiers enregistrés hors de SkyPaste seront conservés.</value></data>
 </root>

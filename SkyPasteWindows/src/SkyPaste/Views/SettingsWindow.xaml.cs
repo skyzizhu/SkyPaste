@@ -211,7 +211,7 @@ public partial class SettingsWindow : Window
         PrivacyFilterToggle.IsChecked = settings.PrivacyFilteringEnabled;
         PhoneClipboardToggle.IsChecked = settings.CapturePhoneClipboard;
         DesktopSyncToggle.IsChecked = _app.DesktopSync.Enabled;
-        FileSyncToggle.IsChecked = _app.DesktopSync.FilesEnabled;
+        FileSyncToggle.IsChecked = _app.DesktopSync.Enabled && _app.DesktopSync.FilesEnabled;
         var preferences = _app.Transfers.Preferences;
         TransferMode.SelectedItem = preferences.Ask ? AskMode : preferences.Automatic ? AutomaticMode : ManualMode;
         UpdateDestination();
@@ -243,6 +243,8 @@ public partial class SettingsWindow : Window
             TrayKeyMode.Items.Add(c.ToString());
         }
     }
+
+    internal void SelectSync() => SyncNavigation.IsChecked = true;
 
     private void OnSectionChanged(object sender, RoutedEventArgs e)
     {
@@ -435,12 +437,13 @@ public partial class SettingsWindow : Window
         DesktopDevicesHost.Children.Clear();
         var sync = _app.DesktopSync;
         FileSyncHint.Text = L10n.T(sync.Enabled ? "transfer.syncHint" : "transfer.requiresSync");
-        TransferOptions.Visibility = sync.FilesEnabled ? Visibility.Visible : Visibility.Collapsed;
-        if (FileSyncToggle.IsChecked != sync.FilesEnabled)
+        FileSyncToggle.IsEnabled = sync.Enabled;
+        TransferOptions.Visibility = sync.Enabled && sync.FilesEnabled ? Visibility.Visible : Visibility.Collapsed;
+        if (FileSyncToggle.IsChecked != (sync.Enabled && sync.FilesEnabled))
         {
             var wasLoading = _loading;
             _loading = true;
-            FileSyncToggle.IsChecked = sync.FilesEnabled;
+            FileSyncToggle.IsChecked = sync.Enabled && sync.FilesEnabled;
             _loading = wasLoading;
         }
         if (!sync.Enabled)
@@ -544,6 +547,7 @@ public partial class SettingsWindow : Window
         var trayShortcut = _app.Settings.TrayHotKey;
         TrayHotKeyDisplay.Text = L10n.Format("settings.current", trayShortcut.DisplayText);
         TrayHotKeyWarning.Text = !trayShortcut.HasModifier ? L10n.T("hotkey.requires_modifier")
+            : trayShortcut == _app.Settings.MainPanelHotKey ? L10n.T("hotkey.duplicate")
             : _app.HotKeys.IsTrayRegistered ? string.Empty : L10n.T("hotkey.register_failed");
         TrayHotKeyWarning.Visibility = TrayHotKeyWarning.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

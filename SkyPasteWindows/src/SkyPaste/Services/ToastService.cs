@@ -97,7 +97,7 @@ public sealed class ToastService
 
         window.Show();
 
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(950) };
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(compact ? 950 : 2600) };
         _hideTimer = timer;
         timer.Tick += (_, _) =>
         {

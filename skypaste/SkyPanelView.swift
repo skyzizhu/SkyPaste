@@ -38,7 +38,7 @@ struct PanelView: View {
     let onClose: () -> Void
 
     @State private var selectedID: ClipboardItem.ID?
-    @State private var pendingDeleteDay: Date?
+    @State private var pendingDeleteDay: DayDeletion?
     @State private var selectedFilter: ClipboardFilter = .all
     @State private var isSearchVisible = false
     @State private var pendingPrimaryAction: DispatchWorkItem?
@@ -529,7 +529,7 @@ struct PanelView: View {
         }
     }
 
-    private func deleteDayConfirmationOverlay(for day: Date) -> some View {
+    private func deleteDayConfirmationOverlay(for selection: DayDeletion) -> some View {
         ZStack {
             Color.black
                 .opacity(colorScheme == .dark ? 0.30 : 0.12)
@@ -543,7 +543,7 @@ struct PanelView: View {
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .foregroundStyle(Color.primary)
 
-                Text(L10n.format("menu.delete_day_message", L10n.sectionTitle(for: day)))
+                Text(L10n.format("menu.delete_day_message", selection.ids.count, selection.favoriteCount))
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .foregroundStyle(Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -556,7 +556,7 @@ struct PanelView: View {
                     confirmationButton(title: L10n.tr("menu.delete"), role: .destructive) {
                         dismissDeleteConfirmation()
                         DispatchQueue.main.async {
-                            store.deleteAllItems(onDay: day)
+                            store.deleteItems(selection.ids)
                         }
                     }
                 }
@@ -621,7 +621,9 @@ struct PanelView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L10n.tr("app.title"))
                         .font(.system(size: 22, weight: .semibold, design: .rounded))
-                    Text(settings.autoPasteEnabled ? L10n.tr("panel.shortcut_hint") : L10n.tr("panel.shortcut_hint_copy_only"))
+                    Text(presentation.orderedItems.first(where: { $0.id == selectedID })?.desktopFileOffer != nil
+                        ? L10n.tr("panel.transferHint")
+                        : L10n.tr(settings.autoPasteEnabled ? "panel.shortcut_hint" : "panel.shortcut_hint_copy_only"))
                         .font(.system(size: 10, weight: .medium, design: .rounded))
                         .foregroundStyle(.secondary)
                 }
@@ -1054,7 +1056,7 @@ struct PanelView: View {
                                 items: section.items,
                                 allowDeleteDay: true,
                                 onDeleteDay: {
-                                    pendingDeleteDay = section.day
+                                    pendingDeleteDay = DayDeletion(section.items)
                                 }
                             )
                         }

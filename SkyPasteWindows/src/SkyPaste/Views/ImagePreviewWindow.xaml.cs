@@ -17,7 +17,9 @@ public partial class ImagePreviewWindow : Window
         MinWidth = 760;
         MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Content = new ImagePreviewWorkspace(app, item);
+        var workspace = new ImagePreviewWorkspace(app, item);
+        workspace.AttachWindow(this);
+        Content = workspace;
         L10n.LanguageChanged += ApplyLocalization;
         Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalization;
 

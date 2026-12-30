@@ -355,4 +355,17 @@
   <data name="panel.confirm_delete_count" xml:space="preserve"><value>Delete %d selected items?</value></data>
   <data name="panel.categories" xml:space="preserve"><value>Categories</value></data>
   <data name="panel.reset_filters" xml:space="preserve"><value>Reset filters</value></data>
+  <data name="sync.imageLimit" xml:space="preserve"><value>Image not synced. Check format, dimensions and the 24 MiB limit.</value></data>
+  <data name="sync.imageQueue" xml:space="preserve"><value>Image queue full. Copy again later.</value></data>
+  <data name="hotkey.duplicate" xml:space="preserve"><value>Use different shortcuts for the tray and main panel.</value></data>
+  <data name="panel.transferHint" xml:space="preserve"><value>Enter · Open transfers</value></data>
+  <data name="transfer.quit" xml:space="preserve"><value>Pause transfers and quit? Reopen to resume before expiry.</value></data>
+  <data name="preview.annotation_redo" xml:space="preserve"><value>Redo</value></data>
+  <data name="preview.annotation_discard" xml:space="preserve"><value>Close and discard annotations?</value></data>
+  <data name="transfer.off" xml:space="preserve"><value>Sync off</value></data>
+  <data name="transfer.issue" xml:space="preserve"><value>Needs attention</value></data>
+  <data name="transfer.expiredShort" xml:space="preserve"><value>Expired</value></data>
+  <data name="transfer.removeHint" xml:space="preserve"><value>Remove this record. Saved files are kept.</value></data>
+  <data name="transfer.clear" xml:space="preserve"><value>Clear completed and expired</value></data>
+  <data name="transfer.clearPrompt" xml:space="preserve"><value>Remove %d records? Files saved outside SkyPaste will be kept.</value></data>
 </root>

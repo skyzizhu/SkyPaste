@@ -22,8 +22,8 @@ struct TransferCenterView: View {
     private var visible: [TransferJob] {
         center.jobs.filter {
             switch filter {
-            case 1: return [.pending, .failed].contains($0.phase)
-            case 2: return [.queued, .running, .paused].contains($0.phase)
+            case 1: return [.pending, .failed, .paused].contains($0.phase)
+            case 2: return [.queued, .running].contains($0.phase)
             case 3: return $0.phase == .complete
             default: return true
             }
@@ -47,7 +47,7 @@ struct TransferCenterView: View {
                         LazyVStack(spacing: 12) {
                             ForEach(visible) { job in
                                 DesktopFileOfferView(job: job, center: center, focused: job.id == focus,
-                                                     online: center.online(job), preview: preview)
+                                                     enabled: sync.enabled && sync.filesEnabled, online: center.online(job), preview: preview)
                                     .id(job.id)
                             }
                         }
@@ -67,6 +67,7 @@ struct DesktopFileOfferView: View {
     @ObservedObject var job: TransferJob
     let center: TransferCenter
     let focused: Bool
+    let enabled: Bool
     let online: Bool
     let preview: (ClipboardItem) -> Void
     @State private var expanded = false
@@ -129,7 +130,7 @@ struct DesktopFileOfferView: View {
                 VStack(spacing: 6) {
                     ProgressView(value: p.fraction)
                     HStack {
-                        Text("\(p.index)/\(p.count) · " + p.path).lineLimit(1).truncationMode(.middle)
+                        if p.count > 0 { Text("\(p.index)/\(p.count) · " + p.path).lineLimit(1).truncationMode(.middle) }
                         Spacer()
                         let percent = p.fraction.formatted(.percent.locale(L10n.locale).precision(.fractionLength(0)))
                         Text("\(size(p.received)) / \(size(p.total)) · \(percent)")
@@ -157,8 +158,15 @@ struct DesktopFileOfferView: View {
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(focused ? Color.accentColor.opacity(0.48) : Color.primary.opacity(0.07)))
     }
 
+    private var statusKey: String {
+        if job.phase != .running && job.record.expired { return "transfer.expired" }
+        if job.phase == .pending && !enabled { return "transfer.disabled" }
+        if job.phase == .pending && !online { return "file_sync.offline" }
+        return job.status
+    }
+
     private var status: some View {
-        Text(L10n.tr(job.phase != .running && job.record.expired ? "transfer.expired" : job.status))
+        Text(L10n.tr(statusKey))
             .font(.callout).foregroundStyle(job.phase == .failed ? Color.orange : Color.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -176,7 +184,7 @@ struct DesktopFileOfferView: View {
                 if job.phase == .paused || job.progress != nil {
                     Button(L10n.tr("file_sync.cancel")) { center.stop(job, pause: false) }
                 }
-                if !job.record.expired && job.status != "file_sync.missing" {
+                if online && !job.record.expired && job.status != "file_sync.missing" {
                     Button(L10n.tr(job.phase == .paused ? "transfer.resume" : job.phase == .failed ? "file_sync.retry" : "file_sync.receive")) {
                         center.enqueue(job)
                     }.buttonStyle(.borderedProminent)

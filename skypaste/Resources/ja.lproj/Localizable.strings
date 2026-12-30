@@ -98,11 +98,11 @@
 "menu.preferences" = "設定";
 "menu.quit" = "終了";
 "menu.copy_success" = "コピーしました";
-"menu.delete_day_title" = "この日の記録をすべて削除しますか？";
+"menu.delete_day_title" = "表示中の項目を削除しますか？";
 "menu.delete" = "削除";
 "menu.ok" = "OK";
 "menu.cancel" = "キャンセル";
-"menu.delete_day_message" = "%@ のクリップボード履歴をすべて削除します。";
+"menu.delete_day_message" = "このグループの %d 件（お気に入り %d 件を含む）を削除します。";
 "panel.search_placeholder" = "クリップボードを検索";
 "panel.search_empty_title" = "一致する項目がありません";
 "panel.search_empty_message" = "別のキーワードを試すか、検索をクリアしてすべての履歴を表示してください。";
@@ -334,3 +334,8 @@
 "file_sync.missing" = "送信元のファイルにアクセスできません。送信元でもう一度コピーしてください。";
 "file_sync.unsupported" = "使用できない名前が含まれているか、転送上限を超えています。";
 "file_sync.failed" = "転送に失敗しました。もう一度お試しください。";
+"paste.interrupted" = "ペーストを中止しました。ウインドウとクリップボードを確認してください。";
+"sync.imageLimit" = "画像を同期できません。形式、寸法、24 MiB の上限を確認してください。";
+"sync.imageQueue" = "画像の同期が混み合っています。後でもう一度コピーしてください。";
+"panel.transferHint" = "Enter で転送を開く";
+"transfer.quit" = "転送を一時停止して終了しますか？再起動後、有効期限内に再開できます。";

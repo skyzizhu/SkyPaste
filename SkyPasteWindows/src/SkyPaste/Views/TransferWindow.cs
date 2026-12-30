@@ -86,12 +86,34 @@ internal sealed class TransferWindow : Window
         return label;
     }
 
+    private static int Group(TransferJob job) => job.Phase switch
+    {
+        TransferPhase.Pending or TransferPhase.Failed or TransferPhase.Paused => 1,
+        TransferPhase.Complete => 3,
+        _ => 2
+    };
+
     private void Refresh()
     {
         Title = L10n.T("transfer.title");
         _filters.Children.Clear();
         foreach (var i in Enumerable.Range(0, Filters.Length))
-            _filters.Children.Add(ActionButton(Filters[i], () => { _selected = i; Refresh(); }, i == _selected));
+        {
+            var filter = ActionButton(Filters[i], () => { _selected = i; Refresh(); }, i == _selected);
+            var count = _center.Jobs.Count(j => i == 0 || Group(j) == i);
+            filter.Content = $"{L10n.T(Filters[i])}  {count.ToString("N0", L10n.Culture)}";
+            _filters.Children.Add(filter);
+        }
+        var clearable = _center.ClearableJobs();
+        if (clearable.Length > 0)
+        {
+            _filters.Children.Add(ActionButton("transfer.clear", () =>
+            {
+                if (MessageBox.Show(this, L10n.Format("transfer.clearPrompt", clearable.Length), Title,
+                    MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
+                    _center.ClearRecords(clearable);
+            }));
+        }
         _location.Children.Clear();
         var bottom = new DockPanel();
         var choose = ActionButton("transfer.choose", () => ChooseFolder(this, _center));
@@ -113,13 +135,7 @@ internal sealed class TransferWindow : Window
         _visible.Clear();
         foreach (var job in _center.Jobs)
         {
-            var group = job.Phase switch
-            {
-                TransferPhase.Pending or TransferPhase.Failed => 1,
-                TransferPhase.Complete => 3,
-                _ => 2
-            };
-            if (_selected == 0 || _selected == group) BuildCard(job);
+            if (_selected == 0 || _selected == Group(job)) BuildCard(job);
         }
         if (_visible.Count != 0) return;
         _cards.Children.Add(Label(L10n.T("transfer.empty"), true));
@@ -132,14 +148,14 @@ internal sealed class TransferWindow : Window
         if (dialog.ShowDialog(owner) == true) center.Configure(center.Preferences with { Folder = dialog.FolderName });
     }
 
-    private void Receive(TransferJob job)
+    internal static void Receive(Window owner, TransferCenter center, TransferJob job)
     {
-        if (_center.Preferences.Ask && job.Phase != TransferPhase.Paused)
+        if (center.Preferences.Ask && job.Phase != TransferPhase.Paused)
         {
             var dialog = new OpenFolderDialog { Title = L10n.T("transfer.choose") };
-            if (dialog.ShowDialog(this) == true) _center.Enqueue(job, dialog.FolderName);
+            if (dialog.ShowDialog(owner) == true && center.CanReceive(job)) center.Enqueue(job, dialog.FolderName);
         }
-        else _center.Enqueue(job);
+        else center.Enqueue(job);
     }
 
     private void BuildCard(TransferJob job)
@@ -147,7 +163,7 @@ internal sealed class TransferWindow : Window
         var record = job.Record;
         var entries = record.Offer.Entries;
         var body = new StackPanel();
-        var card = new Border { Padding = new Thickness(16), Margin = new Thickness(0, 0, 6, 12),
+        var card = new Border { Padding = new Thickness(14), Margin = new Thickness(0, 0, 6, 10),
             BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Child = body };
         card.SetResourceReference(Border.BackgroundProperty, "Card.Background");
         card.SetResourceReference(Border.BorderBrushProperty, _focus == record.Id ? "AccentBrush" : "Divider");
@@ -162,7 +178,12 @@ internal sealed class TransferWindow : Window
         head.Children.Add(badge);
         if (job.Phase != TransferPhase.Running)
         {
-            var dismiss = ActionButton("transfer.dismiss", () => _center.Remove(job));
+            var dismiss = new Button { ToolTip = L10n.T(job.Phase == TransferPhase.Complete
+                ? "transfer.removeHint" : "transfer.dismiss"),
+                Content = new TextBlock { Text = "\uE711", FontFamily = (FontFamily)FindResource("GlyphFont"), FontSize = 12 } };
+            dismiss.SetResourceReference(StyleProperty, "IconIconButton");
+            System.Windows.Automation.AutomationProperties.SetName(dismiss, L10n.T("transfer.dismiss"));
+            dismiss.Click += (_, _) => _center.Remove(job);
             DockPanel.SetDock(dismiss, Dock.Right);
             head.Children.Add(dismiss);
         }
@@ -177,7 +198,7 @@ internal sealed class TransferWindow : Window
             record.Date.ToLocalTime().ToString("g", L10n.Culture),
             L10n.Format("preview.file_system_item_count", entries.Length),
             size.HasValue ? FilePreviewSnapshot.FormatSize(size.Value) : null,
-            job.Phase == TransferPhase.Complete ? null : L10n.T(_center.Online(job) ? "transfer.online" : "settings.desktop_sync_offline")
+            job.Phase == TransferPhase.Complete || !_center.Enabled ? null : L10n.T(_center.Online(job) ? "transfer.online" : "settings.desktop_sync_offline")
         }.Where(s => !string.IsNullOrWhiteSpace(s)));
         header.Children.Add(Label(device));
         head.Children.Add(header);
@@ -229,6 +250,7 @@ internal sealed class TransferWindow : Window
                 buttons.Children.Add(ActionButton("file_sync.cancel", () => _center.Stop(job, false)));
                 break;
             case TransferPhase.Complete:
+                buttons.Children.Add(ActionButton("menu.copy", () => _app.Coordinator.CopyOnly(record.AsItem())));
                 buttons.Children.Add(ActionButton("menu.reveal_in_explorer", () => _app.Coordinator.RevealInExplorer(record.Paths)));
                 buttons.Children.Add(ActionButton("transfer.preview", () => _app.Coordinator.OpenPreview(
                     _app.Store.Items.FirstOrDefault(i => i.Id == record.Id && i.Content.FileOffer is null) ?? record.AsItem()), true));
@@ -236,16 +258,22 @@ internal sealed class TransferWindow : Window
             default:
                 if (job.Phase == TransferPhase.Paused || job.Progress != null)
                     buttons.Children.Add(ActionButton("file_sync.cancel", () => _center.Stop(job, false)));
-                if (!job.Expired && job.Status != "file_sync.missing")
+                if (_center.CanReceive(job))
                     buttons.Children.Add(ActionButton(job.Phase == TransferPhase.Paused ? "transfer.resume"
                         : job.Phase == TransferPhase.Failed ? "file_sync.retry" : "file_sync.receive",
-                        () => Receive(job), true));
+                        () => Receive(this, _center, job), true));
+                else if (!_center.Enabled && !job.Expired)
+                    buttons.Children.Add(ActionButton("menu.preferences", () =>
+                    {
+                        _app.Coordinator.ShowSettings();
+                        (_app.Coordinator.SettingsWindowView as SettingsWindow)?.SelectSync();
+                    }));
                 break;
         }
 
         void Update()
         {
-            status.Text = L10n.T(job.Expired && job.Phase != TransferPhase.Running ? "transfer.expired" : job.Status);
+            status.Text = L10n.T(_center.StatusKey(job));
             var p = job.Progress;
             var show = job.Phase != TransferPhase.Complete && (p != null || job.Phase == TransferPhase.Running);
             bar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -261,8 +289,9 @@ internal sealed class TransferWindow : Window
                 rate = "  ·  " + L10n.Format("transfer.rate", speed)
                      + "  ·  " + L10n.Format("transfer.remaining", remaining.ToString("g", L10n.Culture));
             }
+            var file = p.Count > 0 ? $"{p.Index}/{p.Count}  ·  {p.Path}\n" : "";
             detail.Text = string.Create(L10n.Culture,
-                $"{p.Index}/{p.Count}  ·  {p.Path}\n{FilePreviewSnapshot.FormatSize(p.Received)} / {FilePreviewSnapshot.FormatSize(p.Total)}  ·  {bar.Value:P0}{rate}");
+                $"{file}{FilePreviewSnapshot.FormatSize(p.Received)} / {FilePreviewSnapshot.FormatSize(p.Total)}  ·  {bar.Value:P0}{rate}");
         }
 
         _cards.Children.Add(card);

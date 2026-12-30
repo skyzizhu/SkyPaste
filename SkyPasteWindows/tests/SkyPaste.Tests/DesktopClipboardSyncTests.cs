@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using SkyPaste.Core.Services;
+using SkyPaste.Core.Data;
 using Xunit;
 
 namespace SkyPaste.Tests;
@@ -166,6 +167,45 @@ public sealed class DesktopClipboardSyncTests
     }
 
     [Fact]
+    public async Task BurstImagesAreSentInOrderAndInvalidImagesReportWhy()
+    {
+        using var a = new DatabaseFixture();
+        using var b = new DatabaseFixture();
+        using var sender = new DesktopClipboardSync(a.Directory, new SerialContext(), 0, IPAddress.Loopback);
+        using var receiver = new DesktopClipboardSync(b.Directory, new SerialContext(), 0, IPAddress.Loopback);
+        sender.SetEnabled(true);
+        receiver.SetEnabled(true);
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        await Announce(a.Directory, sender, receiver, limit.Token);
+        await Announce(b.Directory, receiver, sender, limit.Token);
+        var received = new ConcurrentQueue<byte[]>();
+        var errors = new List<string>();
+        sender.ImageSkipped += errors.Add;
+        receiver.ImageReceived += (_, bytes, _, _) => received.Enqueue(bytes);
+        sender.SendImage(new byte[DesktopClipboardProtocol.MaxImageBytes + 1]);
+        Assert.Equal("sync.imageLimit", Assert.Single(errors));
+        var copies = Enumerable.Range(0, 6).Select(i =>
+        {
+            var png = Convert.FromBase64String(Png);
+            // Insert a valid tEXt chunk before IEND to distinguish the images.
+            var chunk = new byte[] { 0,0,0,3,116,69,88,116,65,0,(byte)(48 + i),0,0,0,0 };
+            uint crc = uint.MaxValue;
+            foreach (var value in chunk[4..11])
+            {
+                crc ^= value;
+                for (var bit = 0; bit < 8; bit++)
+                    crc = (crc >> 1) ^ ((crc & 1) == 1 ? 0xedb88320U : 0U);
+            }
+            BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(11), ~crc);
+            return png[..^12].Concat(chunk).Concat(png[^12..]).ToArray();
+        }).ToArray();
+        foreach (var png in copies) sender.SendImage(png);
+        while (received.Count < copies.Length) await Task.Delay(10, limit.Token);
+        Assert.Equal(copies, received.ToArray());
+        Assert.Single(errors);
+    }
+
+    [Fact]
     public async Task FileOfferHidesSourcePathAndDownloadsFilesAndEmptyFoldersOnDemand()
     {
         using var senderProfile = new DatabaseFixture();
@@ -202,6 +242,23 @@ public sealed class DesktopClipboardSyncTests
             id, offer, null, pause.Token, checkpoint, new PauseAfterChunk(pause)));
         Assert.Equal(DesktopFileTransfer.ChunkSize, checkpoint.Received);
         Assert.NotNull(checkpoint.Revision);
+        // Recreate the receiving queue from disk before asking for the remaining bytes.
+        var settings = new AppSettingsService(receiverProfile.Directory);
+        var store = new ClipboardStore(new ClipboardDatabase(receiverProfile.HistoryPath),
+            new StatisticsDatabase(receiverProfile.StatisticsPath), settings);
+        store.AddDesktopFileOffer(id, offer, "Peer", "mac");
+        var center = new TransferCenter(receiver, store, receiverProfile.Directory);
+        var paused = Assert.Single(center.Jobs);
+        paused.Checkpoint = checkpoint;
+        center.Stop(paused, true);
+        center.Flush();
+        var reopened = new TransferCenter(receiver, store, receiverProfile.Directory);
+        var restored = Assert.Single(reopened.Jobs);
+        Assert.Equal(TransferPhase.Paused, restored.Phase);
+        Assert.Equal(checkpoint.Staging, restored.Checkpoint.Staging);
+        Assert.Equal(checkpoint.Received, restored.Checkpoint.Received);
+        Assert.Equal(bytes.Length, restored.Progress!.Total);
+        checkpoint = restored.Checkpoint;
         var paths = await receiver.ReceiveFilesAsync(id, offer, null, limit.Token, checkpoint);
         Assert.Null(checkpoint.Staging);
         var received = Assert.Single(paths);
@@ -235,7 +292,7 @@ public sealed class DesktopClipboardSyncTests
         identity.ImportECPrivateKey(config.RootElement.GetProperty("PrivateKey").GetBytesFromBase64(), out _);
         var key = Convert.ToBase64String(DesktopClipboardProtocol.PublicKey(identity));
         var announcement = new DesktopClipboardProtocol.Announcement(1, key, "Peer", from.ListeningPort!.Value,
-            SupportsFiles: true);
+            SupportsFiles: true, SupportsImages: true);
         await udp.SendAsync(JsonSerializer.SerializeToUtf8Bytes(announcement, DesktopClipboardProtocol.Json),
             new IPEndPoint(IPAddress.Loopback, to.DiscoveryPort!.Value), token);
         while (!to.Devices.Any(device => device.Key == key && device.IsOnline)) await Task.Delay(20, token);

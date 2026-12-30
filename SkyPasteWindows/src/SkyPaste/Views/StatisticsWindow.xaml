@@ -60,7 +60,7 @@
                 <StackPanel>
                     <TextBlock x:Name="TopCategoryHeader" Text="Top category" FontSize="12"
                                Foreground="{DynamicResource Text.Secondary}" />
-                    <TextBlock x:Name="TopCategory" Text="-" FontSize="16" FontWeight="SemiBold"
+                    <TextBlock x:Name="TopCategory" TextTrimming="CharacterEllipsis" Text="-" FontSize="16" FontWeight="SemiBold"
                                Foreground="{DynamicResource AccentTextBrush}" Margin="0,6,0,0" />
                 </StackPanel>
             </Border>
