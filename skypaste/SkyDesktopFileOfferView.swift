@@ -14,6 +14,7 @@ struct TransferRowStatus: View {
 
 struct TransferCenterView: View {
     @ObservedObject var center: TransferCenter
+    let store: ClipboardStore
     @ObservedObject var sync: DesktopClipboardSync
     let focus: UUID?
     let preview: (ClipboardItem) -> Void
@@ -46,7 +47,7 @@ struct TransferCenterView: View {
                     ScrollView {
                         LazyVStack(spacing: 12) {
                             ForEach(visible) { job in
-                                DesktopFileOfferView(job: job, center: center, focused: job.id == focus,
+                                DesktopFileOfferView(job: job, center: center, store: store, focused: job.id == focus,
                                                      enabled: sync.enabled && sync.filesEnabled, online: center.online(job), preview: preview)
                                     .id(job.id)
                             }
@@ -66,6 +67,7 @@ struct TransferCenterView: View {
 struct DesktopFileOfferView: View {
     @ObservedObject var job: TransferJob
     let center: TransferCenter
+    let store: ClipboardStore
     let focused: Bool
     let enabled: Bool
     let online: Bool
@@ -108,6 +110,7 @@ struct DesktopFileOfferView: View {
                     }.font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
+                PreviewNoteButton(store: store, fingerprint: job.record.fingerprint, compact: true)
                 Text(job.record.date, format: .dateTime.month().day().hour().minute().locale(L10n.locale)).font(.caption).foregroundStyle(.secondary)
                 if job.phase != .running {
                     Button { center.remove(job) } label: { Image(systemName: "xmark") }

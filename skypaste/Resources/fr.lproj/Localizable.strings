@@ -99,6 +99,14 @@
 "menu.quit" = "Quitter";
 "menu.copy_success" = "Copié";
 "menu.delete_day_title" = "Supprimer les éléments visibles ?";
+"note.add" = "Ajouter une note";
+"note.edit" = "Modifier la note";
+"note.delete" = "Supprimer la note";
+"note.save" = "Enregistrer";
+"note.confirm_delete" = "Supprimer cette note ?";
+"note.missing" = "Cet élément ne figure plus dans l’historique.";
+"note.changed" = "La note a été modifiée dans une autre fenêtre. Rouvrez-la avant de la modifier.";
+"note.failed" = "Impossible d’enregistrer la note. Veuillez réessayer.";
 "menu.delete" = "Supprimer";
 "menu.ok" = "OK";
 "menu.cancel" = "Annuler";
@@ -152,6 +160,10 @@
 "debug.raw_types" = "types bruts";
 "debug.preview" = "aperçu";
 "debug.empty" = "(vide)";
+"hotkey.menu_bar" = "Afficher la liste de la barre des menus";
+"hotkey.needs_modifier" = "Sélectionnez au moins une touche parmi Command, Option et Control.";
+"hotkey.duplicate" = "Ce raccourci ouvre déjà le panneau. Choisissez une autre combinaison.";
+"hotkey.unavailable" = "Ce raccourci est indisponible. Essayez une autre combinaison.";
 "hotkey.cmd" = "Cmd";
 "hotkey.shift" = "Shift";
 "hotkey.option" = "Option";
@@ -349,7 +361,7 @@
 "preview.mark_crop" = "Recadrer";
 "preview.mark_strength" = "Intensité";
 "preview.mark_size" = "Taille du texte";
-"preview.mark_text_hint" = "Saisissez le texte puis cliquez pour le placer";
+"preview.mark_text_hint" = "Cliquez pour placer le texte. Faites glisser le texte pour le déplacer ou le point pour le redimensionner.";
 "preview.mark_crop_hint" = "Faites glisser pour choisir la zone à conserver";
 "preview.mark_region_hint" = "Faites glisser pour sélectionner la zone à modifier";
 "preview.annotation_redo" = "Rétablir";

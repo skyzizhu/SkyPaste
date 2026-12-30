@@ -39,10 +39,12 @@ final class ClipboardStore: ObservableObject {
     private var filterGeneration: Int = 0
     private var suppressNextItemsFilterUpdate = false
     private var lastDesktopPasteboardWrite: Int?
+    private var legacyImageKeys: [String: String] = [:]
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, database suppliedDatabase: ClipboardDatabase? = nil) {
         self.settings = settings
-        let initialization = Self.makeDatabase()
+        let initialization = suppliedDatabase.map { DatabaseInitializationResult(database: $0, notice: nil) }
+            ?? Self.makeDatabase()
         self.database = initialization.database
         self.statisticsStore = initialization.database.flatMap { database in
             let url = database.fileURL.deletingLastPathComponent().appendingPathComponent("statistics.sqlite")
@@ -122,8 +124,7 @@ final class ClipboardStore: ObservableObject {
                 }
             }
         }
-        item.isFavorite = preservedFavoriteState(for: item)
-        item.isSnippet = false
+        preserveLocalMetadata(on: &item)
 
         let memoryItem = ClipboardImageOptimizer.memoryOptimizedItem(item)
 
@@ -152,8 +153,7 @@ final class ClipboardStore: ObservableObject {
     func addCloudSyncedItem(_ item: ClipboardItem) {
         var item = item
         guard !shouldFilterSensitiveContent(item) else { return }
-        item.isFavorite = preservedFavoriteState(for: item)
-        item.isSnippet = false
+        preserveLocalMetadata(on: &item)
 
         let existingItem = items.first { $0.fingerprint == item.fingerprint }
         guard CloudClipboardSyncPolicy.shouldApplyIncoming(item, over: existingItem) else {
@@ -173,9 +173,21 @@ final class ClipboardStore: ObservableObject {
         addDesktopCopy(id: id, content: .text(text), fingerprint: "txt:\(text)", deviceName: deviceName, platform: platform)
     }
 
+    private func imageKey(for data: Data) -> String {
+        let key = ClipboardDecoder.imageFingerprint(data)
+        let legacy = ClipboardDecoder.legacyImageFingerprint(data)
+        // A legacy key only describes the header and length. Verify the original, not the thumbnail.
+        guard let candidate = items.first(where: { $0.fingerprint == legacy }) else { return key }
+        if legacyImageKeys[legacy] == nil,
+           let bytes = try? database?.loadItem(id: candidate.id)?.previewImageData {
+            legacyImageKeys[legacy] = ClipboardDecoder.imageFingerprint(bytes)
+        }
+        return legacyImageKeys[legacy] == key ? legacy : key
+    }
+
     func addDesktopImage(id: UUID, png: Data, deviceName: String, platform: String?) {
         let content = ClipboardContent.image(data: png, name: nil, originalByteCount: png.count, previewOnly: false)
-        addDesktopCopy(id: id, content: content, fingerprint: ClipboardDecoder.imageFingerprint(png),
+        addDesktopCopy(id: id, content: content, fingerprint: imageKey(for: png),
                        deviceName: deviceName, platform: platform)
     }
 
@@ -191,7 +203,7 @@ final class ClipboardStore: ObservableObject {
         let pending = items[index]
         let completed = ClipboardItem(id: id, createdAt: pending.createdAt,
             content: .fileURLs(urls: urls, pasteboardPayload: nil), fingerprint: pending.fingerprint,
-            source: pending.source, sourceApp: pending.sourceApp, isFavorite: pending.isFavorite)
+            source: pending.source, sourceApp: pending.sourceApp, isFavorite: pending.isFavorite, note: pending.note)
         do {
             try database.save(completed, maxItems: settings.historyLimit)
             items[index] = completed
@@ -219,7 +231,7 @@ final class ClipboardStore: ObservableObject {
     func captureCurrentPasteboardIfNeeded(acceptsLocalContent: Bool = true, publishLocalCopy: Bool = true) {
         guard !settings.capturePaused else { return }
         if lastDesktopPasteboardWrite == NSPasteboard.general.changeCount { return }
-        switch ClipboardDecoder.decode(from: NSPasteboard.general) {
+        switch ClipboardDecoder.decode(from: NSPasteboard.general, imageKey: imageKey(for:)) {
         case .none:
             return
         case .item(let decodedItem):
@@ -256,6 +268,23 @@ final class ClipboardStore: ObservableObject {
 
     func itemForPreview(_ item: ClipboardItem) -> ClipboardItem {
         fullResolutionItemIfNeeded(for: item) ?? item
+    }
+
+    enum NoteError: Error {
+        case missing, changed, writeFailed
+    }
+
+    func updateNote(_ text: String, for original: ClipboardItem) throws {
+        guard let index = items.firstIndex(where: { $0.fingerprint == original.fingerprint }) else {
+            throw NoteError.missing
+        }
+        let note = text.replacingOccurrences(of: "\0", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if items[index].note == note { return }
+        guard items[index].note == original.note else { throw NoteError.changed }
+        guard let database, try database.setNote(note, forID: items[index].id) else {
+            throw NoteError.writeFailed
+        }
+        items[index].note = note
     }
 
     func toggleFavorite(for itemID: ClipboardItem.ID) {
@@ -453,18 +482,20 @@ final class ClipboardStore: ObservableObject {
         }
     }
 
-    private func preservedFavoriteState(for item: ClipboardItem) -> Bool {
+    private func preserveLocalMetadata(on item: inout ClipboardItem) {
+        item.isSnippet = false
+        // Recopying can replace the UUID, but the local note belongs to the deduplicated content.
         if let existing = items.first(where: { $0.fingerprint == item.fingerprint }) {
-            return existing.isFavorite
+            item.isFavorite = existing.isFavorite
+            item.note = existing.note
+            return
         }
 
-        guard let database else { return item.isFavorite }
-
+        guard let database else { return }
         do {
-            return try database.favoriteState(forFingerprint: item.fingerprint) ?? item.isFavorite
+            item.isFavorite = try database.favoriteState(forFingerprint: item.fingerprint) ?? item.isFavorite
         } catch {
             print("[ClipboardStore] Failed to load favorite state: \(error)")
-            return item.isFavorite
         }
     }
 

@@ -14,51 +14,37 @@ struct ImageAnnotationToolbarView: View {
     @FocusState private var textFocused: Bool
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 5) {
-                ForEach(ImageAnnotationTool.allCases, id: \.self) { option in
-                    Button {
-                        tool = option
-                    } label: {
-                        Image(systemName: option.symbol)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(tool == option ? Color.accentColor : Color.primary)
-                            .frame(width: 34, height: 28)
-                            .background(tool == option ? Color.accentColor.opacity(0.15) : .clear,
-                                        in: RoundedRectangle(cornerRadius: 7))
-                            .contentShape(Rectangle())
+        VStack(spacing: 5) {
+            HStack(spacing: 12) {
+                toolPicker
+                Divider().frame(height: 17)
+                HStack(spacing: 10) {
+                    Button(action: onUndo) {
+                        PreviewActionLabel(L10n.tr("preview.annotation_undo"), systemImage: "arrow.uturn.backward")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.tr(option.titleKey))
-                    .accessibilityAddTraits(tool == option ? .isSelected : [])
-                    .help(L10n.tr(option.titleKey))
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(!canUndo)
+                    Button(action: onRedo) {
+                        PreviewActionLabel(L10n.tr("preview.annotation_redo"), systemImage: "arrow.uturn.forward")
+                    }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .disabled(!canRedo)
+                    Button(action: onClear) {
+                        PreviewActionLabel(L10n.tr("preview.annotation_clear"), systemImage: "trash")
+                    }
+                    .disabled(!canClear)
                 }
-
-                Divider().frame(height: 18).padding(.horizontal, 6)
-                Button(action: onUndo) {
-                    PreviewActionLabel(L10n.tr("preview.annotation_undo"), systemImage: "arrow.uturn.backward")
-                }
-                .keyboardShortcut("z", modifiers: .command)
-                .disabled(!canUndo)
-                Button(action: onRedo) {
-                    PreviewActionLabel(L10n.tr("preview.annotation_redo"), systemImage: "arrow.uturn.forward")
-                }
-                .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!canRedo)
-                Button(action: onClear) {
-                    PreviewActionLabel(L10n.tr("preview.annotation_clear"), systemImage: "trash")
-                }
-                .disabled(!canClear)
+                .buttonStyle(.borderless)
+                .controlSize(.small)
+                .fixedSize()
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
 
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Text(L10n.tr(tool.titleKey)).fontWeight(.semibold)
                 if tool == .text {
                     TextField(L10n.tr(tool.titleKey), text: $text)
                         .textFieldStyle(.roundedBorder)
-                        .frame(width: 148)
+                        .frame(minWidth: 112, idealWidth: 168, maxWidth: 200)
                         .focused($textFocused)
                         .onSubmit { textFocused = false }
                         .onAppear { textFocused = true }
@@ -69,12 +55,16 @@ struct ImageAnnotationToolbarView: View {
                 }
                 if !tool.usesRegion { swatches }
                 if tool != .crop {
+                    Divider().frame(height: 14)
                     Text(L10n.tr(widthLabel)).foregroundStyle(.secondary)
                     Slider(value: $strokeWidth, in: 2...12, step: 1)
                         .frame(width: 100)
                         .accessibilityLabel(L10n.tr(widthLabel))
-                    Text("\(Int(strokeWidth) * (tool == .text ? 6 : 1))")
-                        .monospacedDigit().frame(width: 20)
+                        .accessibilityValue(widthValue)
+                    Text(widthValue)
+                        .monospacedDigit()
+                        .frame(width: 26, height: 20)
+                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 5))
                 }
                 if tool.usesRegion {
                     Text(L10n.tr(tool == .crop ? "preview.mark_crop_hint" : "preview.mark_region_hint"))
@@ -82,14 +72,43 @@ struct ImageAnnotationToolbarView: View {
                 }
             }
             .font(.system(size: 12))
-            .frame(minHeight: 26)
-            if tool == .text || tool == .rectangle || tool == .ellipse {
-                Text(L10n.tr(tool == .text ? "preview.mark_text_hint" : "preview.mark_square_hint"))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+            .frame(height: 26)
         }
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var toolPicker: some View {
+        HStack(spacing: 3) {
+            ForEach(ImageAnnotationTool.allCases, id: \.self) { option in
+                if option == .mosaic {
+                    Divider().frame(height: 14).padding(.horizontal, 3)
+                }
+                Button {
+                    tool = option
+                    if option == .text { textFocused = true }
+                } label: {
+                    Image(systemName: option.symbol)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(tool == option ? Color.white : Color.primary)
+                        .frame(width: 34, height: 26)
+                        .background(tool == option ? Color.accentColor : .clear,
+                                    in: RoundedRectangle(cornerRadius: 7))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.tr(option.titleKey))
+                .accessibilityAddTraits(tool == option ? .isSelected : [])
+                .help(L10n.tr(option.titleKey))
+            }
+        }
+        .padding(3)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var widthValue: String {
+        String(Int(strokeWidth) * (tool == .text ? 6 : 1))
     }
 
     private var widthLabel: String {
@@ -107,8 +126,10 @@ struct ImageAnnotationToolbarView: View {
                         .overlay { Circle().stroke(Color.primary.opacity(0.3), lineWidth: 0.8) }
                         .padding(3)
                         .overlay { Circle().stroke(color == option ? Color.accentColor : .clear, lineWidth: 2) }
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(color == option ? .isSelected : [])
                 .accessibilityLabel(L10n.tr(option.localizationKey))
                 .help(L10n.tr(option.localizationKey))
             }

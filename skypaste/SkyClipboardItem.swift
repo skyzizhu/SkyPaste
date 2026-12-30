@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 import UniformTypeIdentifiers
 
@@ -165,6 +166,11 @@ struct ClipboardItem: Identifiable, Equatable {
     }
     var isFavorite: Bool
     var isSnippet: Bool
+    var note: String
+
+    var noteSummary: String {
+        note.prefix(160).split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
 
     init(content: ClipboardContent, fingerprint: String) {
         self.init(id: UUID(), createdAt: Date(), content: content, fingerprint: fingerprint, source: .local, sourceApp: nil, isFavorite: false, isSnippet: false)
@@ -182,7 +188,8 @@ struct ClipboardItem: Identifiable, Equatable {
         source: ClipboardSource = .local,
         sourceApp: ClipboardSourceApp? = nil,
         isFavorite: Bool = false,
-        isSnippet: Bool = false
+        isSnippet: Bool = false,
+        note: String = ""
     ) {
         let derivedClassification = Self.makeClassification(for: content)
         self.id = id
@@ -201,6 +208,7 @@ struct ClipboardItem: Identifiable, Equatable {
         )
         self.isFavorite = isFavorite
         self.isSnippet = isSnippet
+        self.note = note
     }
 
     func withSourceApp(_ sourceApp: ClipboardSourceApp?) -> ClipboardItem {
@@ -212,7 +220,8 @@ struct ClipboardItem: Identifiable, Equatable {
             source: source,
             sourceApp: sourceApp,
             isFavorite: isFavorite,
-            isSnippet: isSnippet
+            isSnippet: isSnippet,
+            note: note
         )
     }
 
@@ -225,7 +234,8 @@ struct ClipboardItem: Identifiable, Equatable {
             source: source,
             sourceApp: source == .local ? sourceApp : nil,
             isFavorite: isFavorite,
-            isSnippet: isSnippet
+            isSnippet: isSnippet,
+            note: note
         )
     }
 
@@ -384,10 +394,10 @@ struct ClipboardItem: Identifiable, Equatable {
     }
 
     var searchableText: String {
-        if isFavorite {
-            return searchIndex + "\nfavorite\nfavorites\nfav\n收藏"
-        }
-        return searchIndex
+        var text = searchIndex
+        if isFavorite { text += "\nfavorite\nfavorites\nfav\n收藏" }
+        if !note.isEmpty { text += "\n" + note.lowercased() }
+        return text
     }
 
     private static func makeTitle(for content: ClipboardContent) -> String {
@@ -831,7 +841,10 @@ struct ClipboardDecoder {
         "universal-clipboard"
     ]
 
-    static func decode(from pasteboard: NSPasteboard) -> ClipboardCaptureResult {
+    static func decode(
+        from pasteboard: NSPasteboard,
+        imageKey: (Data) -> String = imageFingerprint
+    ) -> ClipboardCaptureResult {
         guard let first = pasteboard.pasteboardItems?.first else { return .none }
         let source = detectSource(from: pasteboard)
 
@@ -847,7 +860,7 @@ struct ClipboardDecoder {
             return .item(
                 ClipboardItem(
                     content: .image(data: image.data, name: image.name, originalByteCount: image.data.count, previewOnly: false),
-                    fingerprint: imageFingerprint(image.data),
+                    fingerprint: imageKey(image.data),
                     source: source
                 )
             )
@@ -869,6 +882,10 @@ struct ClipboardDecoder {
     }
 
     static func imageFingerprint(_ data: Data) -> String {
+        "img:v2:" + Data(SHA256.hash(data: data)).base64EncodedString()
+    }
+
+    static func legacyImageFingerprint(_ data: Data) -> String {
         "img:\(data.prefix(64).base64EncodedString()):\(data.count)"
     }
 
@@ -1187,7 +1204,8 @@ enum ClipboardImageOptimizer {
                 source: item.source,
                 sourceApp: item.sourceApp,
                 isFavorite: item.isFavorite,
-                isSnippet: item.isSnippet
+                isSnippet: item.isSnippet,
+                note: item.note
             )
         }
 
@@ -1204,7 +1222,8 @@ enum ClipboardImageOptimizer {
             source: item.source,
             sourceApp: item.sourceApp,
             isFavorite: item.isFavorite,
-            isSnippet: item.isSnippet
+            isSnippet: item.isSnippet,
+            note: item.note
         )
     }
 

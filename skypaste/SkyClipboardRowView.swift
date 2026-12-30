@@ -17,6 +17,7 @@ struct ClipboardRowView: View {
     var showsSelectionIndicator: Bool = false
     var style: Style = .panel
     var iconSize: CGFloat = 40
+    var onEditNote: (() -> Void)? = nil
     var onPrimaryMouseDown: (() -> Void)? = nil
     var onSecondaryMouseDown: (() -> Void)? = nil
     var onAnchorViewChange: ((NSView?) -> Void)? = nil
@@ -48,6 +49,16 @@ struct ClipboardRowView: View {
                             .lineLimit(item.isCode ? 2 : 1)
                             .truncationMode(titleTruncationMode)
                             .fixedSize(horizontal: false, vertical: item.isCode)
+                    }
+
+                    if !item.note.isEmpty {
+                        if let onEditNote, !showsSelectionIndicator {
+                            Button(action: onEditNote) { noteLabel }
+                                .buttonStyle(.plain)
+                                .accessibilityHint(L10n.tr("note.edit"))
+                        } else {
+                            noteLabel
+                        }
                     }
 
                     HStack(spacing: 6) {
@@ -119,20 +130,31 @@ struct ClipboardRowView: View {
             sourceBadgeIcon = nil
             sourceBadgeRequestKey = nil
         }
-        .onChange(of: thumbnailPixels) {
-            if showsImageThumbnail {
-                loadedPreview = nil
-                loadPreviewIfNeeded()
-            }
-        }
-        .onChange(of: item.id) {
+        .onChange(of: ThumbnailRequest(id: item.id, url: item.singleFileURL, pixels: thumbnailPixels)) {
             loadedPreview = nil
             previewRequestKey = nil
             loadPreviewIfNeeded()
+        }
+        .onChange(of: item.id) {
             sourceBadgeIcon = nil
             sourceBadgeRequestKey = nil
             loadSourceBadgeIfNeeded()
         }
+    }
+
+    private var noteLabel: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "note.text")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: 16)
+            Text(verbatim: item.noteSummary)
+                .font(.system(size: 12))
+                .lineLimit(1)
+                .foregroundStyle(Color.primary.opacity(0.8))
+        }
+        .contentShape(Rectangle())
+        .help(item.note)
     }
 
     private var showSelectionCopyHint: Bool {
@@ -428,6 +450,13 @@ struct ClipboardRowView: View {
         }
     }
 
+    // A transfer gains a local URL without changing its ID; a recopy can do the reverse.
+    private struct ThumbnailRequest: Equatable {
+        let id: UUID
+        let url: URL?
+        let pixels: Int
+    }
+
     private var thumbnailPixels: Int {
         // Leave room for aspect-fill cropping of wide screenshots.
         max(1, Int((iconSize * displayScale * 2).rounded(.up)))
@@ -445,9 +474,9 @@ struct ClipboardRowView: View {
             return
         }
         if item.isSingleImageFile, let url = item.singleFileURL {
-            let requestKey = "\(url.path)#\(thumbnailPixels)"
+            let requestKey = "\(item.id.uuidString)#\(url.path)#\(thumbnailPixels)"
             previewRequestKey = requestKey
-            ClipboardPreviewImageProvider.shared.loadThumbnail(at: url, maxPixelSize: thumbnailPixels) { image in
+            ClipboardPreviewImageProvider.shared.loadThumbnail(at: url, cacheKey: requestKey, maxPixelSize: thumbnailPixels) { image in
                 guard previewRequestKey == requestKey else { return }
                 loadedPreview = image
             }

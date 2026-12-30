@@ -67,6 +67,26 @@ struct ImageAnnotationStroke: Equatable {
                       width: abs(first.x - last.x) * size.width, height: abs(first.y - last.y) * size.height)
     }
 
+    // Use one layout for drawing, hit testing and dragging, including edge clamping.
+    func textLayout(in size: CGSize) -> (line: CTLine, frame: CGRect, baseline: CGPoint)? {
+        guard tool == .text, let first = points.first, !text.isEmpty else { return nil }
+        let width = max(0.25, min(size.width, size.height) * widthFraction)
+        let label = NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: width * 6, weight: .semibold), .foregroundColor: color.nsColor
+        ])
+        let line = CTLineCreateWithAttributedString(label)
+        var ascent: CGFloat = 0, descent: CGFloat = 0
+        let length = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+        let frame = CGRect(x: max(0, min(size.width - length, first.x * size.width)),
+                           y: max(0, min(size.height - ascent - descent, first.y * size.height)),
+                           width: length, height: ascent + descent)
+        return (line, frame, CGPoint(x: frame.minX, y: size.height - frame.minY - ascent))
+    }
+
+    func movedText(to point: CGPoint) -> Self {
+        Self(points: [point], color: color, widthFraction: widthFraction, tool: .text, text: text)
+    }
+
     // Both the flipped AppKit overlay and the PNG renderer call this with a bottom-left context.
     func draw(in context: CGContext, size: CGSize) {
         guard let first = points.first, let last = points.last else { return }
@@ -113,16 +133,10 @@ struct ImageAnnotationStroke: Equatable {
             context.addLine(to: CGPoint(x: back.x - dy * factor * 0.55, y: back.y + dx * factor * 0.55))
             context.strokePath()
         case .text:
-            let label = NSAttributedString(string: text, attributes: [
-                .font: NSFont.systemFont(ofSize: width * 6, weight: .semibold), .foregroundColor: color.nsColor
-            ])
-            let line = CTLineCreateWithAttributedString(label)
-            var ascent: CGFloat = 0, descent: CGFloat = 0
-            let length = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+            guard let layout = textLayout(in: size) else { return }
             context.textMatrix = .identity
-            context.textPosition = CGPoint(x: max(0, min(size.width - length, start.x)),
-                                           y: max(descent, start.y - ascent))
-            CTLineDraw(line, context)
+            context.textPosition = layout.baseline
+            CTLineDraw(layout.line, context)
         case .mosaic, .blur, .crop:
             if tool == .crop {
                 context.addRect(CGRect(origin: .zero, size: size))
@@ -152,14 +166,10 @@ enum ImageAnnotationRenderer {
     }
 
     static func pngData(for imageURL: URL, strokes: [ImageAnnotationStroke]) -> Data? {
-        let didStartAccess = imageURL.startAccessingSecurityScopedResource()
-        defer {
-            if didStartAccess {
-                imageURL.stopAccessingSecurityScopedResource()
-            }
+        ImageFileAccess.withReadableFile(at: imageURL) {
+            guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil) else { return nil }
+            return pngData(for: source, strokes: strokes)
         }
-        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil) else { return nil }
-        return pngData(for: source, strokes: strokes)
     }
 
     private static func pngData(for source: CGImageSource, strokes: [ImageAnnotationStroke]) -> Data? {
@@ -181,17 +191,18 @@ enum ImageAnnotationRenderer {
         } else {
             image = CGImageSourceCreateImageAtIndex(source, 0, nil)
         }
-        guard let image else { return nil }
+        guard !Task.isCancelled, let image else { return nil }
         return pngData(for: image, strokes: strokes)
     }
 
     private static let filters = CIContext(options: [.cacheIntermediates: false])
 
-    private static func canvas(for image: CGImage) -> CGContext? {
-        guard let context = CGContext(data: nil, width: image.width, height: image.height,
+    private static func canvas(for image: CGImage, width: Int? = nil, height: Int? = nil) -> CGContext? {
+        guard let context = CGContext(data: nil, width: width ?? image.width, height: height ?? image.height,
                                       bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        if width != nil { context.interpolationQuality = .high }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
         return context
     }
 
@@ -212,68 +223,116 @@ enum ImageAnnotationRenderer {
                 continue
             }
 
-            let input = CIImage(cgImage: patch)
             let strength = min(512, max(2, min(size.width, size.height) * stroke.widthFraction * 3))
-            let filtered: CIImage
+            let result: CGImage
             if stroke.tool == .blur {
-                filtered = input.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [
+                let input = CIImage(cgImage: patch)
+                let filtered = input.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [
                     kCIInputRadiusKey: strength / 2
                 ])
+                guard let blurred = filters.createCGImage(filtered, from: input.extent) else { return nil }
+                result = blurred
             } else {
-                filtered = input.clampedToExtent().applyingFilter("CIPixellate", parameters: [
-                    kCIInputScaleKey: strength, kCIInputCenterKey: CIVector(x: rect.width / 2, y: rect.height / 2)
-                ])
+                // Downsample the entire selection so thin marks between pixel centers aren't skipped.
+                let columns = max(1, Int((rect.width / strength).rounded()))
+                let rows = max(1, Int((rect.height / strength).rounded()))
+                guard let blocks = canvas(for: patch, width: columns, height: rows)?.makeImage() else { return nil }
+                result = blocks
             }
-            guard let result = filters.createCGImage(filtered, from: input.extent) else { return nil }
             context.saveGState()
+            if stroke.tool == .mosaic { context.interpolationQuality = .none }
             context.setBlendMode(.copy)
             context.draw(result, in: CGRect(x: rect.minX, y: size.height - rect.maxY, width: rect.width, height: rect.height))
             context.restoreGState()
         }
 
-        guard let rendered = context.makeImage() else { return nil }
+        guard !Task.isCancelled, let rendered = context.makeImage() else { return nil }
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
             return nil
         }
         CGImageDestinationAddImage(destination, rendered, nil)
-        guard CGImageDestinationFinalize(destination) else { return nil }
+        guard !Task.isCancelled, CGImageDestinationFinalize(destination), !Task.isCancelled else { return nil }
         return data as Data
     }
 }
 
 final class ImageAnnotationCanvasView: NSView {
     var strokes: [ImageAnnotationStroke] = [] {
-        didSet { needsDisplay = true }
+        didSet {
+            if tool == .text, isEditing, strokes.count == oldValue.count + 1, strokes.last?.tool == .text {
+                selectedText = strokes.count - 1
+            } else if let index = selectedText, !strokes.indices.contains(index) || strokes[index].tool != .text {
+                selectedText = nil
+            }
+            resetGesture()
+        }
     }
     var color: ImageAnnotationColor = .red
     var strokeWidth: CGFloat = 4
     var tool: ImageAnnotationTool = .pen {
-        didSet { if oldValue != tool { resetGesture() } }
+        didSet { if oldValue != tool { selectedText = nil; resetGesture() } }
     }
     var text = ""
     var isEditing = false {
-        didSet {
-            window?.invalidateCursorRects(for: self)
-            resetGesture()
-        }
+        didSet { if oldValue != isEditing { selectedText = nil; resetGesture() } }
     }
     var onStrokeCompleted: ((ImageAnnotationStroke) -> Void)?
+    var onTextEdited: ((Int, ImageAnnotationStroke) -> Void)?
+    private var selectedText: Int?
+    private var lastSelectionZoom: CGFloat = 1
+
+    func refreshSelectionScale() {
+        guard lastSelectionZoom != zoom else { return }
+        lastSelectionZoom = zoom
+        guard selectedText != nil else { return }
+        needsDisplay = true
+        window?.invalidateCursorRects(for: self)
+    }
+
     private var activePoints: [CGPoint] = []
+    private struct TextDrag {
+        let index: Int
+        let start: CGPoint
+        let selection: TextAnnotationSelection
+        let resizing: Bool
+        var preview: ImageAnnotationStroke?
+    }
+    private var textDrag: TextDrag?
 
     override var isFlipped: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
     override var acceptsFirstResponder: Bool { isEditing }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         isEditing ? super.hitTest(point) : nil
     }
 
+    private var zoom: CGFloat { enclosingScrollView?.magnification ?? 1 }
+
+    private var selection: TextAnnotationSelection? {
+        guard isEditing, tool == .text, let index = selectedText, strokes.indices.contains(index),
+              let frame = (textDrag?.preview ?? strokes[index]).textLayout(in: bounds.size)?.frame else { return nil }
+        return TextAnnotationSelection(frame: frame, bounds: bounds, zoom: zoom)
+    }
+
     override func resetCursorRects() {
-        if isEditing { addCursorRect(bounds, cursor: .crosshair) }
+        guard isEditing else { return }
+        addCursorRect(bounds, cursor: .crosshair)
+        if tool == .text {
+            for stroke in strokes {
+                if let frame = stroke.textLayout(in: bounds.size)?.frame {
+                    addCursorRect(frame.intersection(bounds), cursor: .openHand)
+                }
+            }
+            if let selection {
+                let cursor = NSCursor.frameResize(position: .bottomRight, directions: [.inward, .outward])
+                addCursorRect(selection.hitArea.intersection(bounds), cursor: cursor)
+            }
+        }
     }
 
     private var draft: ImageAnnotationStroke {
-        let zoom = enclosingScrollView?.magnification ?? 1
         return ImageAnnotationStroke(points: activePoints, color: color,
                                      widthFraction: strokeWidth / max(min(bounds.width, bounds.height) * zoom, 1),
                                      tool: tool, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -283,32 +342,78 @@ final class ImageAnnotationCanvasView: NSView {
         super.draw(dirtyRect)
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.saveGState()
-        defer { context.restoreGState() }
         context.clip(to: bounds)
         context.translateBy(x: 0, y: bounds.height)
         context.scaleBy(x: 1, y: -1)
-        for stroke in strokes { stroke.draw(in: context, size: bounds.size) }
+        for (index, stroke) in strokes.enumerated() {
+            if let drag = textDrag, drag.index == index, let preview = drag.preview {
+                preview.draw(in: context, size: bounds.size)
+            } else {
+                stroke.draw(in: context, size: bounds.size)
+            }
+        }
         if !activePoints.isEmpty { draft.draw(in: context, size: bounds.size) }
+        context.restoreGState()
+        selection?.draw(in: context)
     }
 
     private func resetGesture() {
         activePoints.removeAll()
+        textDrag = nil
+        window?.invalidateCursorRects(for: self)
         needsDisplay = true
     }
 
     override func cancelOperation(_ sender: Any?) {
-        if activePoints.isEmpty { super.cancelOperation(sender) }
-        else { resetGesture() }
+        if textDrag == nil { selectedText = nil }
+        resetGesture()
     }
 
     override func mouseDown(with event: NSEvent) {
         guard isEditing else { return }
         window?.makeFirstResponder(self)
+        if tool == .text {
+            let point = convert(event.locationInWindow, from: nil)
+            if let index = selectedText, let selection, selection.hitArea.contains(point) {
+                textDrag = TextDrag(index: index, start: point, selection: selection, resizing: true)
+                return
+            }
+            selectedText = nil
+            resetGesture()
+            for index in strokes.indices.reversed() {
+                guard let frame = strokes[index].textLayout(in: bounds.size)?.frame,
+                      frame.insetBy(dx: -3 / zoom, dy: -3 / zoom).contains(point) else { continue }
+                selectedText = index
+                let box = TextAnnotationSelection(frame: frame, bounds: bounds, zoom: zoom)
+                textDrag = TextDrag(index: index, start: point, selection: box, resizing: false)
+                window?.invalidateCursorRects(for: self)
+                return
+            }
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        }
         activePoints = [normalizedPoint(for: event)]
         needsDisplay = true
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if let drag = textDrag, bounds.width > 0, bounds.height > 0 {
+            let point = convert(event.locationInWindow, from: nil)
+            let delta = CGPoint(x: point.x - drag.start.x, y: point.y - drag.start.y)
+            let frame = drag.selection.frame
+            let stroke = strokes[drag.index]
+            if hypot(delta.x, delta.y) * zoom < 1 {
+                textDrag?.preview = nil
+            } else if drag.resizing {
+                textDrag?.preview = drag.selection.resized(stroke, by: delta, in: bounds.size)
+            } else {
+                textDrag?.preview = stroke.movedText(to: CGPoint(
+                    x: max(0, min(bounds.width - frame.width, frame.minX + delta.x)) / bounds.width,
+                    y: max(0, min(bounds.height - frame.height, frame.minY + delta.y)) / bounds.height
+                ))
+            }
+            needsDisplay = true
+            return
+        }
         guard let last = activePoints.last else { return }
         var point = normalizedPoint(for: event)
         if (tool == .rectangle || tool == .ellipse), event.modifierFlags.contains(.shift),
@@ -327,6 +432,18 @@ final class ImageAnnotationCanvasView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if textDrag != nil {
+            defer { resetGesture() }
+            guard textDrag?.preview != nil else { return }
+            mouseDragged(with: event)
+            guard let drag = textDrag, let preview = drag.preview,
+                  let result = preview.textLayout(in: bounds.size)?.frame else { return }
+            let original = drag.selection.frame
+            if hypot(result.maxX - original.maxX, result.maxY - original.maxY) * zoom > 0.5 {
+                onTextEdited?(drag.index, preview)
+            }
+            return
+        }
         guard !activePoints.isEmpty else { return }
         mouseDragged(with: event)
         let completed = draft
@@ -334,8 +451,13 @@ final class ImageAnnotationCanvasView: NSView {
         let rect = completed.region(in: bounds.size)
         switch tool {
         case .pen: break
-        case .text: guard !completed.text.isEmpty else { return }
+        case .text:
+            guard !completed.text.isEmpty else { return }
+            text = ""
         case .arrow: guard hypot(rect.width, rect.height) > 0 else { return }
+        case .crop, .mosaic, .blur:
+            // Don't crop a whole image to a few pixels on an accidental click and slight jitter.
+            guard rect.width * zoom >= 3, rect.height * zoom >= 3 else { return }
         default: guard rect.width > 0, rect.height > 0 else { return }
         }
         onStrokeCompleted?(completed)

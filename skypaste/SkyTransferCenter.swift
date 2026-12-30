@@ -24,11 +24,12 @@ struct TransferRecord: Codable, Identifiable {
     var title: String {
         offer.entries.count == 1 ? offer.entries[0].path : L10n.format("clipboard.file_count", offer.entries.count)
     }
+    var fingerprint: String { "desktop-file:" + id.uuidString }
     var item: ClipboardItem {
         let payload = ClipboardFilePasteboardPayload(items: [], desktopOffer: offer)
         return ClipboardItem(id: id, createdAt: date,
             content: .fileURLs(urls: urls, pasteboardPayload: urls.isEmpty ? payload : nil),
-            fingerprint: "desktop-file:" + id.uuidString, source: .desktopDevice,
+            fingerprint: fingerprint, source: .desktopDevice,
             sourceApp: ClipboardSourceApp(bundleID: source, name: device))
     }
 }

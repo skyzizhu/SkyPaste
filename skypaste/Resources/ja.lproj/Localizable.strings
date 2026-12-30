@@ -99,6 +99,14 @@
 "menu.quit" = "終了";
 "menu.copy_success" = "コピーしました";
 "menu.delete_day_title" = "表示中の項目を削除しますか？";
+"note.add" = "メモを追加";
+"note.edit" = "メモを編集";
+"note.delete" = "メモを削除";
+"note.save" = "保存";
+"note.confirm_delete" = "このメモを削除しますか？";
+"note.missing" = "この項目は履歴にありません。";
+"note.changed" = "別のウインドウでメモが変更されました。開き直してから編集してください。";
+"note.failed" = "メモを保存できませんでした。もう一度お試しください。";
 "menu.delete" = "削除";
 "menu.ok" = "OK";
 "menu.cancel" = "キャンセル";
@@ -152,6 +160,10 @@
 "debug.raw_types" = "元の形式";
 "debug.preview" = "プレビュー";
 "debug.empty" = "(空)";
+"hotkey.menu_bar" = "メニューバーのリストを表示";
+"hotkey.needs_modifier" = "Command、Option、Control のいずれかを選択してください。";
+"hotkey.duplicate" = "この組み合わせはパネルを開くために使われています。別の組み合わせを選択してください。";
+"hotkey.unavailable" = "このショートカットは使用できません。別の組み合わせをお試しください。";
 "hotkey.cmd" = "Cmd";
 "hotkey.shift" = "Shift";
 "hotkey.option" = "Option";
@@ -349,7 +361,7 @@
 "preview.mark_crop" = "切り抜き";
 "preview.mark_strength" = "強さ";
 "preview.mark_size" = "文字サイズ";
-"preview.mark_text_hint" = "文字を入力し、画像をクリックして配置";
+"preview.mark_text_hint" = "入力後、画像をクリックして配置。文字をドラッグして移動、右下の丸でサイズ変更。";
 "preview.mark_crop_hint" = "残す範囲をドラッグで選択。取り消しで復元できます";
 "preview.mark_region_hint" = "処理する範囲をドラッグで選択";
 "preview.annotation_redo" = "やり直す";

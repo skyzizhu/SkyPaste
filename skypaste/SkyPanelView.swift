@@ -39,6 +39,7 @@ struct PanelView: View {
 
     @State private var selectedID: ClipboardItem.ID?
     @State private var pendingDeleteDay: DayDeletion?
+    @State private var editingNote: ClipboardItem?
     @State private var selectedFilter: ClipboardFilter = .all
     @State private var isSearchVisible = false
     @State private var pendingPrimaryAction: DispatchWorkItem?
@@ -367,7 +368,7 @@ struct PanelView: View {
         if isSearchActive {
             return selectedFilterChipFill
         }
-        return colorScheme == .dark ? Color(nsColor: .controlBackgroundColor) : Color.white.opacity(0.84)
+        return filterChipFill
     }
 
     private var searchButtonForeground: Color {
@@ -441,6 +442,7 @@ struct PanelView: View {
                 )
             }
         )
+        .sheet(item: $editingNote) { ClipboardNoteEditor(item: $0, store: store) }
         .overlay {
             if let pendingDeleteDay {
                 deleteDayConfirmationOverlay(for: pendingDeleteDay)
@@ -628,15 +630,7 @@ struct PanelView: View {
 
             Spacer()
 
-            Button { settings.capturePaused.toggle() } label: {
-                Image(systemName: settings.capturePaused ? "play.circle.fill" : "pause.circle")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(settings.capturePaused ? Color.accentColor : Color.secondary)
-                    .frame(width: 24, height: 24)
-            }
-            .buttonStyle(.plain)
-            .help(L10n.tr(settings.capturePaused ? "history.resume" : "history.pause"))
-            .accessibilityLabel(L10n.tr(settings.capturePaused ? "history.resume" : "history.pause"))
+            CapturePauseButton(fill: filterChipFill, paused: $settings.capturePaused)
 
             Button {
                 toggleSearch()
@@ -645,14 +639,7 @@ struct PanelView: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(searchButtonForeground)
                     .frame(width: 24, height: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(searchButtonFill)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .stroke(searchButtonStroke, lineWidth: colorScheme == .dark ? 1 : 0.9)
-                    }
+                    .background(ClipboardHeaderButtonBackground(fill: searchButtonFill, stroke: isSearchActive ? searchButtonStroke : nil))
                     .shadow(color: searchButtonShadow, radius: 7, y: 2)
             }
             .buttonStyle(.plain)
@@ -1296,6 +1283,12 @@ struct PanelView: View {
         }
     }
 
+    private func editNote(_ item: ClipboardItem) {
+        pendingPrimaryAction?.cancel()
+        selectedID = item.id
+        editingNote = item
+    }
+
     private func rowView(for item: ClipboardItem) -> some View {
         ClipboardRowView(
             item: item,
@@ -1305,6 +1298,7 @@ struct PanelView: View {
             showsSelectionIndicator: isBatchSelectionMode,
             style: .popover,
             iconSize: 44,
+            onEditNote: { editNote(item) },
             onPrimaryMouseDown: {
                 pendingPrimaryAction?.cancel()
                 selectedID = item.id
@@ -1442,6 +1436,7 @@ struct PanelView: View {
                     Label(L10n.tr("menu.translate"), systemImage: "translate")
                 }
             }
+            ClipboardNoteButton(item: item) { editNote(item) }
             Button {
                 selectedID = item.id
                 store.toggleFavorite(for: item.id)
@@ -1465,6 +1460,7 @@ struct PanelView: View {
     }
 
     private func handleRowTap(_ item: ClipboardItem) {
+        guard editingNote == nil else { return }
         pendingPrimaryAction?.cancel()
         selectedID = item.id
 
@@ -1483,6 +1479,7 @@ struct PanelView: View {
     }
 
     private func handleRowDoubleTap(_ item: ClipboardItem) {
+        guard editingNote == nil else { return }
         pendingPrimaryAction?.cancel()
         selectedID = item.id
         if isBatchSelectionMode {

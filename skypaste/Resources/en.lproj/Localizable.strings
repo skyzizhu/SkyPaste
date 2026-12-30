@@ -100,6 +100,14 @@
 "menu.quit" = "Quit";
 "menu.copy_success" = "Copied";
 "menu.delete_day_title" = "Delete visible items?";
+"note.add" = "Add Note";
+"note.edit" = "Edit Note";
+"note.delete" = "Delete Note";
+"note.save" = "Save";
+"note.confirm_delete" = "Delete this note?";
+"note.missing" = "This item is no longer in your history.";
+"note.changed" = "The note changed in another window. Reopen it to see the latest version.";
+"note.failed" = "Couldn’t save the note. Please try again.";
 "menu.delete" = "Delete";
 "menu.ok" = "OK";
 "menu.cancel" = "Cancel";
@@ -153,6 +161,10 @@
 "debug.raw_types" = "raw types";
 "debug.preview" = "preview";
 "debug.empty" = "(empty)";
+"hotkey.menu_bar" = "Show Menu Bar List";
+"hotkey.needs_modifier" = "Include Command, Option, or Control.";
+"hotkey.duplicate" = "This shortcut opens the main panel. Choose another combination.";
+"hotkey.unavailable" = "This shortcut is unavailable. Try another combination.";
 "hotkey.cmd" = "Cmd";
 "hotkey.shift" = "Shift";
 "hotkey.option" = "Option";
@@ -349,7 +361,7 @@
 "preview.mark_crop" = "Crop";
 "preview.mark_strength" = "Strength";
 "preview.mark_size" = "Font size";
-"preview.mark_text_hint" = "Type text, then click the image to place it";
+"preview.mark_text_hint" = "Type and click to place. Drag text to move it or the corner dot to resize.";
 "preview.mark_crop_hint" = "Drag to keep an area. Undo to restore.";
 "preview.mark_region_hint" = "Drag across the area to edit";
 "preview.annotation_redo" = "Redo";

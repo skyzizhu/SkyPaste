@@ -11,6 +11,10 @@ enum ClipboardDatabaseError: Error {
 private let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
 final class ClipboardDatabase {
+    private static let itemColumns = """
+        id, created_at, kind, text_value, blob_value, image_name, file_urls_json, fingerprint,
+        is_favorite, is_snippet, source_kind, pasteboard_payload, source_app_bundle_id, source_app_name, note
+        """
     private var db: OpaquePointer?
     let fileURL: URL
 
@@ -40,7 +44,8 @@ final class ClipboardDatabase {
               is_snippet INTEGER NOT NULL DEFAULT 0,
               source_kind INTEGER NOT NULL DEFAULT 0,
               source_app_bundle_id TEXT,
-              source_app_name TEXT
+              source_app_name TEXT,
+              note TEXT NOT NULL DEFAULT ''
             );
             """
         )
@@ -61,7 +66,7 @@ final class ClipboardDatabase {
         var statement: OpaquePointer?
         let sql =
             """
-            SELECT id, created_at, kind, text_value, blob_value, image_name, file_urls_json, fingerprint, is_favorite, is_snippet, source_kind, pasteboard_payload, source_app_bundle_id, source_app_name
+            SELECT \(Self.itemColumns)
             FROM clipboard_items
             WHERE is_favorite = 1
                OR id IN (
@@ -89,7 +94,7 @@ final class ClipboardDatabase {
 
         var statement: OpaquePointer?
         let sql =
-            "SELECT id, created_at, kind, text_value, blob_value, image_name, file_urls_json, fingerprint, is_favorite, is_snippet, source_kind, pasteboard_payload, source_app_bundle_id, source_app_name FROM clipboard_items ORDER BY created_at DESC LIMIT ?;"
+            "SELECT \(Self.itemColumns) FROM clipboard_items ORDER BY created_at DESC LIMIT ?;"
 
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
             throw ClipboardDatabaseError.prepareFailed(String(cString: sqlite3_errmsg(db)))
@@ -165,7 +170,7 @@ final class ClipboardDatabase {
                         source: source,
                         sourceApp: sourceApp,
                         isFavorite: isFavorite,
-                        isSnippet: false
+                        note: sqlite3_column_text(statement, 14).map { String(cString: $0) } ?? ""
                     )
                 )
             }
@@ -177,7 +182,7 @@ final class ClipboardDatabase {
     func loadItem(id: UUID) throws -> ClipboardItem? {
         var statement: OpaquePointer?
         let sql =
-            "SELECT id, created_at, kind, text_value, blob_value, image_name, file_urls_json, fingerprint, is_favorite, is_snippet, source_kind, pasteboard_payload, source_app_bundle_id, source_app_name FROM clipboard_items WHERE id = ? LIMIT 1;"
+            "SELECT \(Self.itemColumns) FROM clipboard_items WHERE id = ? LIMIT 1;"
 
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
             throw ClipboardDatabaseError.prepareFailed(String(cString: sqlite3_errmsg(db)))
@@ -186,67 +191,7 @@ final class ClipboardDatabase {
 
         bindText(id.uuidString, statement: statement, index: 1)
 
-        guard sqlite3_step(statement) == SQLITE_ROW else {
-            return nil
-        }
-
-        guard
-            let idC = sqlite3_column_text(statement, 0),
-            let resolvedID = UUID(uuidString: String(cString: idC)),
-            let fingerprintC = sqlite3_column_text(statement, 7)
-        else {
-            return nil
-        }
-
-        let createdAt = Date(timeIntervalSince1970: sqlite3_column_double(statement, 1))
-        let kind = sqlite3_column_int(statement, 2)
-        let fingerprint = String(cString: fingerprintC)
-        let isFavorite = sqlite3_column_int(statement, 8) != 0
-        let source = ClipboardSource(rawValue: Int(sqlite3_column_int(statement, 10))) ?? .local
-        let sourceAppBundleID = sqlite3_column_text(statement, 12).map { String(cString: $0) }
-        let sourceAppName = sqlite3_column_text(statement, 13).map { String(cString: $0) }
-        let sourceApp = Self.makeSourceApp(bundleID: sourceAppBundleID, name: sourceAppName)
-
-        let content: ClipboardContent?
-        switch kind {
-        case 0:
-            if let textC = sqlite3_column_text(statement, 3) {
-                content = .text(String(cString: textC))
-            } else {
-                content = nil
-            }
-        case 1:
-            if let bytes = sqlite3_column_blob(statement, 4) {
-                let count = Int(sqlite3_column_bytes(statement, 4))
-                let data = Data(bytes: bytes, count: count)
-                let name = sqlite3_column_text(statement, 5).map { String(cString: $0) }
-                content = .image(data: data, name: name, originalByteCount: data.count, previewOnly: false)
-            } else {
-                content = nil
-            }
-        case 2:
-            if let jsonC = sqlite3_column_text(statement, 6) {
-                let json = String(cString: jsonC)
-                let payload = Self.decodePasteboardPayload(from: statement, column: 11)
-                content = .fileURLs(urls: Self.decodeURLs(from: json), pasteboardPayload: payload)
-            } else {
-                content = nil
-            }
-        default:
-            content = nil
-        }
-
-        guard let content else { return nil }
-        return ClipboardItem(
-            id: resolvedID,
-            createdAt: createdAt,
-            content: content,
-            fingerprint: fingerprint,
-            source: source,
-            sourceApp: sourceApp,
-            isFavorite: isFavorite,
-            isSnippet: false
-        )
+        return try loadItems(using: statement, reservedCapacity: 1).first
     }
 
     func save(_ item: ClipboardItem, maxItems: Int) throws {
@@ -411,6 +356,21 @@ final class ClipboardDatabase {
         }
     }
 
+    func setNote(_ note: String, forID id: UUID) throws -> Bool {
+        var statement: OpaquePointer?
+        let sql = "UPDATE clipboard_items SET note = ? WHERE id = ?;"
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw ClipboardDatabaseError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(statement) }
+        bindText(note, statement: statement, index: 1)
+        bindText(id.uuidString, statement: statement, index: 2)
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw ClipboardDatabaseError.stepFailed(String(cString: sqlite3_errmsg(db)))
+        }
+        return sqlite3_changes(db) == 1
+    }
+
     func setFavorite(_ isFavorite: Bool, forID id: UUID) throws {
         var statement: OpaquePointer?
         let sql = "UPDATE clipboard_items SET is_favorite = ? WHERE id = ?;"
@@ -497,7 +457,7 @@ final class ClipboardDatabase {
     private func insert(_ item: ClipboardItem) throws {
         var statement: OpaquePointer?
         let sql =
-            "INSERT INTO clipboard_items (id, created_at, kind, text_value, blob_value, image_name, file_urls_json, fingerprint, is_favorite, is_snippet, source_kind, pasteboard_payload, source_app_bundle_id, source_app_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);"
+            "INSERT INTO clipboard_items (\(Self.itemColumns)) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);"
 
         guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
             throw ClipboardDatabaseError.prepareFailed(String(cString: sqlite3_errmsg(db)))
@@ -557,6 +517,7 @@ final class ClipboardDatabase {
             sqlite3_bind_null(statement, 13)
             sqlite3_bind_null(statement, 14)
         }
+        bindText(item.note, statement: statement, index: 15)
 
         guard sqlite3_step(statement) == SQLITE_DONE else {
             throw ClipboardDatabaseError.stepFailed(String(cString: sqlite3_errmsg(db)))
@@ -652,6 +613,10 @@ final class ClipboardDatabase {
 
         if !hasColumn(named: "source_app_name") {
             try execute("ALTER TABLE clipboard_items ADD COLUMN source_app_name TEXT;")
+        }
+
+        if !hasColumn(named: "note") {
+            try execute("ALTER TABLE clipboard_items ADD COLUMN note TEXT NOT NULL DEFAULT '';")
         }
     }
 

@@ -192,39 +192,49 @@ struct SettingsView: View {
     }
 
     private var hotKeySection: some View {
-        SettingsSection(title: L10n.tr("settings.hotkey")) {
-            SettingsRow(title: L10n.tr("settings.key")) {
-                Picker("", selection: $settings.hotKeyCode) {
-                    ForEach(HotKeyCatalog.options) { option in
-                        Text(option.title).tag(option.id)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: 140, alignment: .trailing)
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L10n.tr("settings.hotkey"))
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.secondary)
-
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(minimum: 136), spacing: 8),
-                        GridItem(.flexible(minimum: 136), spacing: 8)
-                    ],
-                    alignment: .leading,
-                    spacing: 8
-                ) {
-                    modifierToggle(L10n.tr("settings.command"), isOn: $settings.hotKeyCommand)
-                    modifierToggle(L10n.tr("settings.shift"), isOn: $settings.hotKeyShift)
-                    modifierToggle(L10n.tr("settings.option"), isOn: $settings.hotKeyOption)
-                    modifierToggle(L10n.tr("settings.control"), isOn: $settings.hotKeyControl)
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsSection(
+                title: L10n.tr("hotkey.menu_bar"), icon: "menubar.rectangle",
+                headingToggle: animatedToggleBinding($settings.hotKeys.menuBarEnabled)
+            ) {
+                if settings.hotKeys.menuBarEnabled {
+                    hotKeyControls(.menuBar, binding: $settings.hotKeys.menuBar)
                 }
             }
+            SettingsSection(title: L10n.tr("menu.open_panel"), icon: "macwindow") {
+                hotKeyControls(.panel, binding: $settings.hotKeys.panel)
+            }
+        }
+    }
 
-            infoBadge(L10n.format("settings.current", settings.hotKeyBinding.displayText))
+    @ViewBuilder
+    private func hotKeyControls(_ action: HotKeyAction, binding: Binding<HotKeyBinding>) -> some View {
+        SettingsRow(title: L10n.tr("settings.key")) {
+            Picker(L10n.tr("settings.key"), selection: binding.keyCode) {
+                ForEach(HotKeyCatalog.options) { option in
+                    Text(option.title).tag(option.id)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .frame(width: 96, alignment: .trailing)
+        }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 136), spacing: 8), count: 2),
+                  alignment: .leading, spacing: 8) {
+            modifierToggle(L10n.tr("settings.command"), isOn: binding.command)
+            modifierToggle(L10n.tr("settings.shift"), isOn: binding.shift)
+            modifierToggle(L10n.tr("settings.option"), isOn: binding.option)
+            modifierToggle(L10n.tr("settings.control"), isOn: binding.control)
+        }
+
+        let unavailable = settings.unavailableHotKeys.contains(action)
+        if let warning = settings.hotKeys.warning(for: action) ?? (unavailable ? "hotkey.unavailable" : nil) {
+            Label(L10n.tr(warning), systemImage: "exclamationmark.triangle")
+                .font(.callout)
+                .foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            infoBadge(L10n.format("settings.current", binding.wrappedValue.displayText))
         }
     }
 
@@ -244,9 +254,9 @@ struct SettingsView: View {
                             headingToggle: animatedToggleBinding($settings.iCloudSyncEnabled)) {
                 if settings.iCloudSyncEnabled {
                     syncOptions {
-                        syncToggle("settings.icloud_sync_upload", isOn: animatedToggleBinding($settings.iCloudSyncUploadEnabled))
+                        settingsToggle("settings.icloud_sync_upload", isOn: animatedToggleBinding($settings.iCloudSyncUploadEnabled))
                         Divider()
-                        syncToggle("settings.icloud_sync_receive", isOn: animatedToggleBinding($settings.iCloudSyncReceiveEnabled))
+                        settingsToggle("settings.icloud_sync_receive", isOn: animatedToggleBinding($settings.iCloudSyncReceiveEnabled))
                         hint(L10n.tr("settings.icloud_sync_rules_hint"))
                     }
                 }
@@ -327,7 +337,7 @@ struct SettingsView: View {
         }
     }
 
-    private func syncToggle(_ key: String, isOn: Binding<Bool>) -> some View {
+    private func settingsToggle(_ key: String, isOn: Binding<Bool>) -> some View {
         let title = L10n.tr(key)
         return SettingsRow(title: title) {
             Toggle(title, isOn: isOn)
@@ -345,8 +355,7 @@ struct SettingsView: View {
 
     private var librarySection: some View {
         SettingsSection(title: L10n.tr("settings.library"), contentSpacing: 10) {
-            Toggle(L10n.tr("history.pause"), isOn: $settings.capturePaused)
-                .toggleStyle(.switch)
+            settingsToggle("history.pause", isOn: $settings.capturePaused)
             Text(L10n.tr("history.pause_hint")).font(.caption).foregroundStyle(.secondary)
             Divider()
             SettingsRow(title: L10n.format("settings.max_records", settings.historyLimit)) {
@@ -485,7 +494,7 @@ struct SettingsView: View {
     private var yourToolsLogo: some View {
         promoIconContainer {
             if let image = Self.cachedYourToolsLogo {
-                promoIconImage(image, scale: 0.84)
+                promoIconImage(image)
             } else {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(Color.accentColor.opacity(0.12))
@@ -500,14 +509,14 @@ struct SettingsView: View {
 
     private var appIcon: some View {
         promoIconContainer {
-            promoIconImage(Self.settingsAppIcon)
+            promoIconImage(Self.settingsAppIcon, side: 60)
         }
     }
 
     private var wenPaiLogo: some View {
         promoIconContainer {
             if let image = Self.cachedWenPaiLogo {
-                promoIconImage(image, scale: 0.84)
+                promoIconImage(image)
             } else {
                 Image(systemName: "text.alignleft")
                     .font(.system(size: 26, weight: .medium))
@@ -656,14 +665,14 @@ struct SettingsView: View {
         .shadow(color: .black.opacity(colorScheme == .dark ? 0.14 : 0.08), radius: 8, y: 4)
     }
 
-    private func promoIconImage(_ image: NSImage, scale: CGFloat = 1) -> some View {
+    // A 60 pt macOS app icon includes padding around its 49 pt face.
+    private func promoIconImage(_ image: NSImage, side: CGFloat = 49) -> some View {
         Image(nsImage: image)
             .resizable()
             .interpolation(.high)
             .aspectRatio(1, contentMode: .fill)
-            .frame(width: 58, height: 58)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .scaleEffect(scale)
+            .frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private func animatedToggleBinding(_ binding: Binding<Bool>) -> Binding<Bool> {

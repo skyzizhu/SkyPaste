@@ -73,26 +73,18 @@ final class ImageFilePreviewModel: ObservableObject {
 }
 
 enum ImageFilePreviewDecoder {
-    static func decode(at url: URL) -> CGImage? {
-        let didStartAccess = url.startAccessingSecurityScopedResource()
-        defer {
-            if didStartAccess {
-                url.stopAccessingSecurityScopedResource()
-            }
-        }
+    static func decode(at url: URL, maxPixelSize: Int = 4096) -> CGImage? {
+        ImageFileAccess.withReadableFile(at: url) {
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
+            else { return nil }
 
-        guard FileManager.default.fileExists(atPath: url.path),
-              let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary)
-        else {
-            return nil
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            ]
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
         }
-
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 4096
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }
 
@@ -523,6 +515,7 @@ struct FileSystemPreviewView: View {
 
     private var header: some View {
         PreviewHeaderView(
+            store: store,
             title: L10n.tr("preview.file_system_title"),
             secondaryText: currentItem.subtitle,
             item: currentItem,

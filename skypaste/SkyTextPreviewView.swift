@@ -88,6 +88,7 @@ struct TextPreviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             PreviewHeaderView(
+                store: store,
                 title: previewTitle,
                 secondaryText: currentItem.subtitle,
                 item: currentItem

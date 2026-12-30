@@ -20,7 +20,6 @@ final class AppCoordinator {
     private var fileSystemPreviewWindow: NSWindow?
     private var toastWindow: NSPanel?
     private var toastHostingController: NSHostingController<GlobalToastView>?
-    private var settingsWindowController: NSWindowController?
     private var previousApp: NSRunningApplication?
     private var toastDismissWorkItem: DispatchWorkItem?
     private var panelNeedsRenderingRefresh = false
@@ -87,10 +86,7 @@ extension AppCoordinator {
             defer: false
         )
         panel.title = L10n.tr("app.title")
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        SkyWindowPresentation.configure(panel)
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = false
@@ -135,12 +131,17 @@ extension AppCoordinator {
     func togglePanel() {
         guard let panelWindow else { return }
 
-        if panelWindow.isVisible {
+        if SkyWindowPresentation.shouldHidePanel(
+            isActive: NSApp.isActive, isKey: panelWindow.isKeyWindow, hasSheet: panelWindow.attachedSheet != nil
+        ) {
             closePanel()
-            return
+        } else {
+            openPanel(returningTo: NSWorkspace.shared.frontmostApplication)
         }
+    }
 
-        captureFrontApp()
+    func openPanel(returningTo origin: NSRunningApplication?) {
+        previousApp = origin?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : origin
         showPanel()
     }
 
@@ -151,12 +152,11 @@ extension AppCoordinator {
 
     private func showPanel() {
         guard let panelWindow else { return }
-        if panelNeedsRenderingRefresh {
+        if panelNeedsRenderingRefresh && panelWindow.attachedSheet == nil {
             configureWindow()
             panelNeedsRenderingRefresh = false
         }
-        NSApp.activate(ignoringOtherApps: true)
-        panelWindow.makeKeyAndOrderFront(nil)
+        SkyWindowPresentation.present(panelWindow)
     }
 
     func invalidatePanelRendering() {
@@ -179,6 +179,7 @@ extension AppCoordinator {
                 backing: .buffered,
                 defer: false
             )
+            SkyWindowPresentation.configure(window)
             window.title = L10n.tr("app.debug_title")
             window.center()
             debugWindow = window
@@ -187,8 +188,7 @@ extension AppCoordinator {
         debugWindow?.title = L10n.tr("app.debug_title")
         debugWindow?.contentView = hostingView
         applyAppearance()
-        NSApp.activate(ignoringOtherApps: true)
-        debugWindow?.makeKeyAndOrderFront(nil)
+        if let debugWindow { SkyWindowPresentation.present(debugWindow) }
     }
 
     var isDebugPanelVisible: Bool {
@@ -203,20 +203,18 @@ extension AppCoordinator {
         let window = transferWindow ?? NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 530),
             styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         if transferWindow == nil {
-            window.isReleasedWhenClosed = false
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            SkyWindowPresentation.configure(window)
             window.center()
             transferWindow = window
         }
         window.title = L10n.tr("transfer.title")
-        window.contentView = NSHostingView(rootView: TransferCenterView(center: transfers, sync: desktopSync, focus: focus) { [weak self] item in
-            self?.showFileSystemPreview(for: self?.store.items.first { $0.id == item.id && $0.desktopFileOffer == nil } ?? item)
-        })
+        if window.attachedSheet == nil && (focus != nil || (!window.isVisible && !window.isMiniaturized)) {
+            window.contentView = NSHostingView(rootView: TransferCenterView(center: transfers, store: store, sync: desktopSync, focus: focus) { [weak self] item in
+                self?.showFileSystemPreview(for: self?.store.items.first { $0.id == item.id && $0.desktopFileOffer == nil } ?? item)
+            })
+        }
         window.appearance = settings.appearanceMode.nsAppearance
-        NSApp.activate(ignoringOtherApps: true)
-        if window.isMiniaturized { window.deminiaturize(nil) }
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        SkyWindowPresentation.present(window)
     }
 
     func showStatisticsWindow() {
@@ -230,21 +228,19 @@ extension AppCoordinator {
                 backing: .buffered,
                 defer: false
             )
-            window.isReleasedWhenClosed = false
+            SkyWindowPresentation.configure(window)
             window.minSize = NSSize(width: 720, height: 570)
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             window.title = L10n.tr("stats.title")
             window.center()
             statisticsWindow = window
         }
 
         window.title = L10n.tr("stats.title")
-        window.contentView = NSHostingView(rootView: ClipboardStatisticsView(store: store))
+        if !window.isVisible && !window.isMiniaturized {
+            window.contentView = NSHostingView(rootView: ClipboardStatisticsView(store: store))
+        }
         window.appearance = settings.appearanceMode.nsAppearance
-        NSApp.activate(ignoringOtherApps: true)
-        if window.isMiniaturized { window.deminiaturize(nil) }
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        SkyWindowPresentation.present(window)
     }
 }
 
@@ -252,8 +248,15 @@ extension AppCoordinator {
 
 @MainActor
 extension AppCoordinator {
+    private func focusPendingSheet(on window: NSWindow?) -> Bool {
+        guard let window, window.attachedSheet != nil else { return false }
+        SkyWindowPresentation.present(window)
+        return true
+    }
+
     func showImagePreview(for item: ClipboardItem) {
         guard item.isImage else { return }
+        guard !focusPendingSheet(on: imagePreviewWindow) else { return }
         let screen = NSApp.keyWindow?.screen ?? NSScreen.main
         let visibleSize = screen?.visibleFrame.size ?? NSSize(width: 1080, height: 720)
         let preferredSize = NSSize(
@@ -287,15 +290,13 @@ extension AppCoordinator {
                 backing: .buffered,
                 defer: false
             )
-            window.isReleasedWhenClosed = false
-            window.tabbingMode = .disallowed
+            SkyWindowPresentation.configure(window)
             window.hidesOnDeactivate = false
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
             window.toolbarStyle = .unifiedCompact
             window.isMovableByWindowBackground = false
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             window.center()
             imagePreviewWindow = window
         }
@@ -317,9 +318,7 @@ extension AppCoordinator {
         applyAppearance()
         centerWindow(window)
 
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+        SkyWindowPresentation.present(window)
     }
 
     func showSettingsWindow() {
@@ -331,34 +330,27 @@ extension AppCoordinator {
                 defer: false
             )
             window.minSize = NSSize(width: 700, height: 680)
-            window.isReleasedWhenClosed = false
-            window.tabbingMode = .disallowed
+            SkyWindowPresentation.configure(window)
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
             window.toolbarStyle = .preference
             window.isMovableByWindowBackground = true
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             window.contentViewController = NSHostingController(rootView: SettingsView(
                 settings: settings, store: store, cloudSync: cloudSync))
             window.center()
-            settingsWindowController = NSWindowController(window: window)
             settingsWindow = window
         }
 
-        settingsWindow?.title = L10n.tr("menu.preferences")
+        guard let settingsWindow else { return }
+        settingsWindow.title = L10n.tr("menu.preferences")
         applyAppearance()
-
-        guard let settingsWindowController else { return }
-
-        NSApp.activate(ignoringOtherApps: true)
-        settingsWindowController.showWindow(nil)
-        settingsWindow?.makeKeyAndOrderFront(nil)
-        settingsWindow?.orderFrontRegardless()
+        SkyWindowPresentation.present(settingsWindow)
     }
 
     func showTextPreview(for item: ClipboardItem, translating: Bool = false) {
         guard let text = item.previewText else { return }
+        guard !focusPendingSheet(on: textPreviewWindow) else { return }
         let rootView = TextPreviewView(
             store: store,
             item: item,
@@ -383,15 +375,13 @@ extension AppCoordinator {
                 defer: false
             )
             window.minSize = NSSize(width: 820, height: 600)
-            window.isReleasedWhenClosed = false
-            window.tabbingMode = .disallowed
+            SkyWindowPresentation.configure(window)
             window.hidesOnDeactivate = false
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
             window.toolbarStyle = .unifiedCompact
             window.isMovableByWindowBackground = true
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             window.center()
             textPreviewWindow = window
         }
@@ -402,9 +392,7 @@ extension AppCoordinator {
         applyAppearance()
         centerWindow(textPreviewWindow)
 
-        NSApp.activate(ignoringOtherApps: true)
-        textPreviewWindow?.makeKeyAndOrderFront(nil)
-        textPreviewWindow?.orderFrontRegardless()
+        if let textPreviewWindow { SkyWindowPresentation.present(textPreviewWindow) }
     }
 
     func showFileSystemPreview(for item: ClipboardItem) {
@@ -413,6 +401,7 @@ extension AppCoordinator {
             showTransfers(focus: job.id)
             return
         }
+        guard !focusPendingSheet(on: fileSystemPreviewWindow) else { return }
         let rootView = FileSystemPreviewView(
                 store: store,
                 item: item,
@@ -442,15 +431,13 @@ extension AppCoordinator {
                 defer: false
             )
             window.minSize = NSSize(width: 760, height: 560)
-            window.isReleasedWhenClosed = false
-            window.tabbingMode = .disallowed
+            SkyWindowPresentation.configure(window)
             window.hidesOnDeactivate = false
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
             window.toolbarStyle = .unifiedCompact
             window.isMovableByWindowBackground = true
-            window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
             window.center()
             fileSystemPreviewWindow = window
         }
@@ -461,9 +448,7 @@ extension AppCoordinator {
         applyAppearance()
         centerWindow(fileSystemPreviewWindow)
 
-        NSApp.activate(ignoringOtherApps: true)
-        fileSystemPreviewWindow?.makeKeyAndOrderFront(nil)
-        fileSystemPreviewWindow?.orderFrontRegardless()
+        if let fileSystemPreviewWindow { SkyWindowPresentation.present(fileSystemPreviewWindow) }
     }
 }
 
@@ -660,11 +645,6 @@ extension AppCoordinator {
         } else {
             window.center()
         }
-    }
-
-    private func captureFrontApp() {
-        let current = NSWorkspace.shared.frontmostApplication
-        previousApp = current?.processIdentifier == ProcessInfo.processInfo.processIdentifier ? nil : current
     }
 
     private func showGlobalCopyToast(_ key: String = "menu.copy_success") {

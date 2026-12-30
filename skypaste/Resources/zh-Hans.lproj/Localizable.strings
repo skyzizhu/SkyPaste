@@ -99,6 +99,14 @@
 "menu.quit" = "退出";
 "menu.copy_success" = "复制成功";
 "menu.delete_day_title" = "删除当前显示的记录？";
+"note.add" = "添加备注";
+"note.edit" = "编辑备注";
+"note.delete" = "删除备注";
+"note.save" = "保存";
+"note.confirm_delete" = "确定删除这条备注吗？";
+"note.missing" = "这条记录已不在历史中。";
+"note.changed" = "备注已在其他窗口修改，请重新打开后再编辑。";
+"note.failed" = "无法保存备注，请重试。";
 "menu.delete" = "删除";
 "menu.ok" = "好";
 "menu.cancel" = "取消";
@@ -152,6 +160,10 @@
 "debug.raw_types" = "原始类型";
 "debug.preview" = "预览";
 "debug.empty" = "(空)";
+"hotkey.menu_bar" = "呼出菜单栏列表";
+"hotkey.needs_modifier" = "请至少选择 Command、Option 或 Control 中的一个。";
+"hotkey.duplicate" = "此快捷键已用于打开面板，请更换组合。";
+"hotkey.unavailable" = "此快捷键不可用，请尝试其他组合。";
 "hotkey.cmd" = "Cmd";
 "hotkey.shift" = "Shift";
 "hotkey.option" = "Option";
@@ -349,7 +361,7 @@
 "preview.mark_crop" = "裁剪";
 "preview.mark_strength" = "强度";
 "preview.mark_size" = "字号";
-"preview.mark_text_hint" = "输入文字后，点击图片放置";
+"preview.mark_text_hint" = "输入后点击图片放置。拖动文字移动，拖动右下角圆点调整大小。";
 "preview.mark_crop_hint" = "拖选保留区域，撤销可恢复原图";
 "preview.mark_region_hint" = "拖选要处理的区域";
 "preview.annotation_redo" = "重做";

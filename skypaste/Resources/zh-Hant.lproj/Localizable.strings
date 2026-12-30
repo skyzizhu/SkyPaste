@@ -99,6 +99,14 @@
 "menu.quit" = "結束";
 "menu.copy_success" = "複製成功";
 "menu.delete_day_title" = "刪除目前顯示的記錄？";
+"note.add" = "加入備註";
+"note.edit" = "編輯備註";
+"note.delete" = "刪除備註";
+"note.save" = "儲存";
+"note.confirm_delete" = "確定要刪除這則備註嗎？";
+"note.missing" = "這筆記錄已不在歷史記錄中。";
+"note.changed" = "備註已在其他視窗修改，請重新開啟後再編輯。";
+"note.failed" = "無法儲存備註，請再試一次。";
 "menu.delete" = "刪除";
 "menu.ok" = "好";
 "menu.cancel" = "取消";
@@ -152,6 +160,10 @@
 "debug.raw_types" = "原始類型";
 "debug.preview" = "預覽";
 "debug.empty" = "(空)";
+"hotkey.menu_bar" = "開啟選單列清單";
+"hotkey.needs_modifier" = "請至少選擇 Command、Option 或 Control 其中一個。";
+"hotkey.duplicate" = "此快捷鍵已用於開啟面板，請更換組合。";
+"hotkey.unavailable" = "此快捷鍵無法使用，請嘗試其他組合。";
 "hotkey.cmd" = "Cmd";
 "hotkey.shift" = "Shift";
 "hotkey.option" = "Option";
@@ -349,7 +361,7 @@
 "preview.mark_crop" = "裁切";
 "preview.mark_strength" = "強度";
 "preview.mark_size" = "字級";
-"preview.mark_text_hint" = "輸入文字後，點一下圖片放置";
+"preview.mark_text_hint" = "輸入後點一下圖片放置。拖移文字可移動，拖移右下角圓點可調整大小。";
 "preview.mark_crop_hint" = "拖曳選取保留區域，可還原裁切";
 "preview.mark_region_hint" = "拖曳選取要處理的區域";
 "preview.annotation_redo" = "重做";

@@ -2,6 +2,21 @@ import AppKit
 import Foundation
 import ImageIO
 
+enum ImageFileAccess {
+    static func withReadableFile<T>(at url: URL, _ read: () -> T?) -> T? {
+        guard url.isFileURL else { return nil }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+
+        // A history URL can outlive its sandbox grant. ImageIO defers opening it until decoding.
+        // Opening a named pipe with an image extension would block the thumbnail queue.
+        guard (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
+              let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        try? handle.close()
+        return read()
+    }
+}
+
 final class ClipboardPreviewImageProvider {
     static let shared = ClipboardPreviewImageProvider()
 
@@ -16,8 +31,8 @@ final class ClipboardPreviewImageProvider {
 
     private let queue = DispatchQueue(label: "com.huaibor.skypaste.preview-image-provider", qos: .userInitiated)
 
-    func loadThumbnail(at url: URL, maxPixelSize: Int, completion: @escaping (NSImage?) -> Void) {
-        let cacheKey = "\(url.path)#\(maxPixelSize)" as NSString
+    func loadThumbnail(at url: URL, cacheKey rawCacheKey: String, maxPixelSize: Int, completion: @escaping (NSImage?) -> Void) {
+        let cacheKey = rawCacheKey as NSString
         if let cached = cache.object(forKey: cacheKey) {
             completion(cached)
             return
@@ -59,12 +74,13 @@ final class ClipboardPreviewImageProvider {
     }
 
     private func makeThumbnail(for url: URL, maxPixelSize: Int) -> NSImage? {
-        let options = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, options) else {
-            return NSImage(contentsOf: url)
+        ImageFileAccess.withReadableFile(at: url) {
+            let options = [kCGImageSourceShouldCache: false] as CFDictionary
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, options) else {
+                return NSImage(contentsOf: url)
+            }
+            return makeThumbnail(from: source, maxPixelSize: maxPixelSize) ?? NSImage(contentsOf: url)
         }
-
-        return makeThumbnail(from: source, maxPixelSize: maxPixelSize) ?? NSImage(contentsOf: url)
     }
 
     private func makeThumbnail(from source: CGImageSource, maxPixelSize: Int) -> NSImage? {

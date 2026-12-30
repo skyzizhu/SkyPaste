@@ -7,6 +7,7 @@ import SwiftUI
 final class ImageAnnotationSession: ObservableObject {
     private enum Change {
         case add(ImageAnnotationStroke)
+        case editText(index: Int, from: ImageAnnotationStroke, to: ImageAnnotationStroke)
         case clear([ImageAnnotationStroke])
     }
 
@@ -16,7 +17,32 @@ final class ImageAnnotationSession: ObservableObject {
     @Published var exportFailed = false
     private var undoStack: [Change] = []
     private var redoStack: [Change] = []
-    private var renderTask: Task<Data?, Never>?
+    private struct RenderOutput {
+        let image: Data
+        let background: Data?
+    }
+    // Only one full-size decode/filter/PNG encode may run per preview, even during rapid undo.
+    private actor RenderQueue {
+        func render(base: Data?, url: URL?, bytes: Data?, edits: [ImageAnnotationStroke], rasterCount: Int) -> RenderOutput? {
+            guard !Task.isCancelled else { return nil }
+            let steps = rasterCount > 0 ? Array(edits.prefix(rasterCount)) : edits
+            let data: Data?
+            if let base { data = ImageAnnotationRenderer.pngData(for: base, strokes: steps) }
+            else if let url { data = ImageAnnotationRenderer.pngData(for: url, strokes: steps) }
+            else if let bytes { data = ImageAnnotationRenderer.pngData(for: bytes, strokes: steps) }
+            else { return nil }
+            guard let data, !Task.isCancelled else { return nil }
+            // Keep vector marks after the final crop/filter editable when restoring history.
+            if steps.count == edits.count {
+                return RenderOutput(image: data, background: rasterCount > 0 ? data : nil)
+            }
+            guard let output = ImageAnnotationRenderer.pngData(for: data, strokes: Array(edits.dropFirst(rasterCount)))
+            else { return nil }
+            return RenderOutput(image: output, background: data)
+        }
+    }
+    private let renderQueue = RenderQueue()
+    private var renderTask: Task<RenderOutput?, Never>?
     private var revision = UUID()
     private var result: ClipboardItem?
     private var renderedPNG: Data?
@@ -35,6 +61,15 @@ final class ImageAnnotationSession: ObservableObject {
         apply(.add(stroke), to: item)
     }
 
+    func editText(at overlayIndex: Int, to updated: ImageAnnotationStroke, in item: ClipboardItem) {
+        guard !waitingForPreview, overlayIndex >= 0, overlayIndex < strokes.count - renderedSteps.count else { return }
+        let index = renderedSteps.count + overlayIndex
+        let previous = strokes[index]
+        guard previous.tool == .text, updated.tool == .text, updated != previous else { return }
+        redoStack.removeAll()
+        apply(.editText(index: index, from: previous, to: updated), to: item)
+    }
+
     func clear(_ item: ClipboardItem) {
         guard !strokes.isEmpty else { return }
         redoStack.removeAll()
@@ -46,6 +81,7 @@ final class ImageAnnotationSession: ObservableObject {
         redoStack.append(change)
         switch change {
         case .add: _ = strokes.popLast()
+        case .editText(let index, let from, _): strokes[index] = from
         case .clear(let previous): strokes = previous
         }
         prepare(item)
@@ -59,6 +95,7 @@ final class ImageAnnotationSession: ObservableObject {
         undoStack.append(change)
         switch change {
         case .add(let stroke): strokes.append(stroke)
+        case .editText(let index, _, let to): strokes[index] = to
         case .clear: strokes.removeAll()
         }
         prepare(item)
@@ -74,19 +111,20 @@ final class ImageAnnotationSession: ObservableObject {
     func prepare(_ item: ClipboardItem) {
         cancel()
         result = nil
-        // Keep the last filtered preview while the user adds more vector marks.
-        if !strokes.starts(with: renderedSteps) || strokes.dropFirst(renderedSteps.count).contains(where: { $0.tool.usesRegion }) {
+        // Reuse the exact preview pixels when extending an existing filter/crop chain.
+        let edits = strokes
+        let canReuse = renderedPNG != nil && edits.starts(with: renderedSteps)
+        let base = canReuse ? renderedPNG : nil
+        let pending = canReuse ? Array(edits.dropFirst(renderedSteps.count)) : edits
+        let pendingRasterCount = pending.lastIndex(where: { $0.tool.usesRegion }).map { $0 + 1 } ?? 0
+        let rasterCount = (canReuse ? renderedSteps.count : 0) + pendingRasterCount
+        if !canReuse || pendingRasterCount > 0 {
             rendered = nil
             renderedPNG = nil
             renderedSteps = []
         }
         exportFailed = false
-        guard !strokes.isEmpty else { return }
-
-        // Use the same pixels as the canvas when drawing over an existing crop or filter.
-        let edits = strokes
-        let pending = overlayStrokes
-        let base = renderedPNG
+        guard !edits.isEmpty else { return }
         if let base, pending.isEmpty {
             result = output(item, data: base)
             return
@@ -95,11 +133,8 @@ final class ImageAnnotationSession: ObservableObject {
         let url = item.singleFileURL
         let bytes = item.previewImageData
         isRendering = true
-        let task = Task.detached(priority: .userInitiated) { () -> Data? in
-            if let base { return ImageAnnotationRenderer.pngData(for: base, strokes: pending) }
-            if let url { return ImageAnnotationRenderer.pngData(for: url, strokes: edits) }
-            guard let bytes else { return nil }
-            return ImageAnnotationRenderer.pngData(for: bytes, strokes: edits)
+        let task = Task(priority: .userInitiated) { [renderQueue] in
+            await renderQueue.render(base: base, url: url, bytes: bytes, edits: pending, rasterCount: pendingRasterCount)
         }
         renderTask = task
         Task { [weak self] in
@@ -107,16 +142,20 @@ final class ImageAnnotationSession: ObservableObject {
             guard let self, self.revision == id else { return }
             self.isRendering = false
             self.renderTask = nil
-            guard let data, let preview = NSImage(data: data) else {
+            guard let data else {
                 self.exportFailed = true
                 return
             }
-            self.result = self.output(item, data: data)
-            if self.waitingForPreview {
-                self.renderedPNG = data
-                self.renderedSteps = edits
+            if let background = data.background {
+                guard let preview = NSImage(data: background) else {
+                    self.exportFailed = true
+                    return
+                }
+                self.renderedPNG = background
+                self.renderedSteps = Array(edits.prefix(rasterCount))
                 self.rendered = preview
             }
+            self.result = self.output(item, data: data.image)
         }
     }
 
@@ -148,7 +187,7 @@ final class ImageAnnotationSession: ObservableObject {
         Task { [weak self] in
             let data = await task.value
             guard let self, self.revision == id, let data else { return }
-            action(self.output(item, data: data))
+            action(self.output(item, data: data.image))
         }
     }
 }
@@ -184,7 +223,11 @@ struct ImagePreviewWorkspace: View {
                     isAnnotating: isAnnotating, tool: tool, text: text,
                     annotationColor: color,
                     annotationStrokeWidth: CGFloat(width),
-                    onStrokeCompleted: { editor.add($0, to: item) },
+                    onStrokeCompleted: { stroke in
+                        if stroke.tool == .text { text = "" }
+                        editor.add(stroke, to: item)
+                    },
+                    onTextEdited: { editor.editText(at: $0, to: $1, in: item) },
                     onResolveDragItem: { editor.dragItem(item) },
                     zoomScale: $zoomScale,
                     zoomAnimationNonce: zoomAnimationNonce,
@@ -202,13 +245,15 @@ struct ImagePreviewWorkspace: View {
                     }
                 }
                 .overlay(alignment: .bottom) {
-                    ImagePreviewCanvasControls(
-                        scale: zoomScale, isAnnotating: isAnnotating, isPreparingExport: editor.isRendering,
-                        setScale: updateZoomScale, toggleAnnotation: { isAnnotating.toggle() }
-                    )
+                    if !isAnnotating { canvasControls }
                 }
                 .clipped()
             }
+            // Leave the bottom corners available for drawing, cropping and text dragging.
+            if isAnnotating { canvasControls }
+        }
+        .onChange(of: editor.strokes.lastIndex { $0.tool == .crop }) { _, _ in
+            zoomScale = 1
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onAppear {
@@ -220,6 +265,13 @@ struct ImagePreviewWorkspace: View {
         } message: {
             Text(L10n.tr("preview.annotation_export_error_message"))
         }
+    }
+
+    private var canvasControls: some View {
+        ImagePreviewCanvasControls(
+            scale: zoomScale, isAnnotating: isAnnotating, tool: tool, isPreparingExport: editor.isRendering,
+            setScale: updateZoomScale, toggleAnnotation: { isAnnotating.toggle() }
+        )
     }
 
     private func updateZoomScale(_ value: CGFloat) {

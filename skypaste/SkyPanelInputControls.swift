@@ -1,5 +1,42 @@
 import SwiftUI
 
+struct ClipboardHeaderButtonBackground: View {
+    let fill: Color
+    var stroke: Color? = nil
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        shape.fill(fill)
+            .overlay {
+                shape.stroke(stroke ?? Color.primary.opacity(dark ? 0.08 : 0.06), lineWidth: dark ? 1 : 0.9)
+            }
+    }
+}
+
+struct CapturePauseButton: View {
+    let fill: Color
+    @Binding var paused: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        let title = L10n.tr(paused ? "history.resume" : "history.pause")
+        Button { paused.toggle() } label: {
+            Image(systemName: paused ? "play.circle.fill" : "pause.circle")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(paused ? Color.accentColor : Color.primary.opacity(dark ? 0.88 : 0.76))
+                .frame(width: 24, height: 24)
+                .background(ClipboardHeaderButtonBackground(fill: fill))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
+    }
+}
+
 struct HistoryStatusView: View {
     @ObservedObject var store: ClipboardStore
     @ObservedObject var settings: AppSettings

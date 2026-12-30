@@ -133,6 +133,7 @@ private struct PreviewActionFlow: Layout {
 }
 
 struct PreviewHeaderView<ActionContent: View>: View {
+    let store: ClipboardStore
     let title: String
     let secondaryText: String?
     let item: ClipboardItem
@@ -140,12 +141,14 @@ struct PreviewHeaderView<ActionContent: View>: View {
     @ViewBuilder let actions: () -> ActionContent
 
     init(
+        store: ClipboardStore,
         title: String,
         secondaryText: String?,
         item: ClipboardItem,
         titleAction: PreviewHeaderAction? = nil,
         @ViewBuilder actions: @escaping () -> ActionContent
     ) {
+        self.store = store
         self.title = title
         self.secondaryText = secondaryText
         self.item = item
@@ -196,6 +199,7 @@ struct PreviewHeaderView<ActionContent: View>: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                PreviewNoteButton(store: store, fingerprint: item.fingerprint)
             }
 
             PreviewActionFlow {

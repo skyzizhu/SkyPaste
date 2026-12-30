@@ -3,67 +3,72 @@ import Foundation
 
 @MainActor
 final class HotKeyManager {
-    private var hotKeyRef: EventHotKeyRef?
-    private var eventHandlerRef: EventHandlerRef?
-    private var onPressed: (() -> Void)?
-
     private static weak var shared: HotKeyManager?
+    private nonisolated static let signature: OSType = 0x5053544E
+    private var eventHandlerRef: EventHandlerRef?
+    private var registered: [HotKeyAction: (binding: HotKeyBinding, ref: EventHotKeyRef)] = [:]
+    private var onPressed: ((HotKeyAction) -> Void)?
 
-    func register(
-        keyCode: UInt32 = UInt32(kVK_ANSI_V),
-        modifiers: UInt32 = UInt32(cmdKey | shiftKey),
-        onPressed: @escaping () -> Void
-    ) {
-        unregister()
-
+    func register(_ preferences: HotKeyPreferences, onPressed: @escaping (HotKeyAction) -> Void) -> Set<HotKeyAction> {
+        let desired = preferences.registrations
         self.onPressed = onPressed
-        HotKeyManager.shared = self
+        // Release changed shortcuts first so a combination can move between actions.
+        for action in HotKeyAction.allCases {
+            if let existing = registered[action], existing.binding != desired[action] {
+                UnregisterEventHotKey(existing.ref)
+                registered[action] = nil
+            }
+        }
+        guard eventHandlerRef != nil || installHandler() else { return Set(desired.keys) }
 
-        let hotKeyID = EventHotKeyID(signature: OSType(0x5053544E), id: UInt32(1))
-        RegisterEventHotKey(keyCode, modifiers, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
+        var unavailable: Set<HotKeyAction> = []
+        for (action, binding) in desired where registered[action] == nil {
+            let id = EventHotKeyID(signature: Self.signature, id: action.rawValue)
+            var ref: EventHotKeyRef?
+            let status = RegisterEventHotKey(binding.keyCode, binding.modifiers, id, GetApplicationEventTarget(), 0, &ref)
+            if status == noErr, let ref {
+                registered[action] = (binding, ref)
+            } else {
+                unavailable.insert(action)
+            }
+        }
+        return unavailable
+    }
 
+    private func installHandler() -> Bool {
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-
-        InstallEventHandler(
+        let status = InstallEventHandler(
             GetApplicationEventTarget(),
             { _, event, _ in
-                guard let event else { return noErr }
-
-                var hotKeyID = EventHotKeyID()
-                GetEventParameter(
-                    event,
-                    EventParamName(kEventParamDirectObject),
-                    EventParamType(typeEventHotKeyID),
-                    nil,
-                    MemoryLayout<EventHotKeyID>.size,
-                    nil,
-                    &hotKeyID
+                guard let event else { return OSStatus(eventNotHandledErr) }
+                var id = EventHotKeyID()
+                let status = GetEventParameter(
+                    event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                    nil, MemoryLayout<EventHotKeyID>.size, nil, &id
                 )
-
-                if hotKeyID.id == 1 {
-                    Task { @MainActor in
-                        HotKeyManager.shared?.onPressed?()
-                    }
+                guard status == noErr, id.signature == HotKeyManager.signature,
+                      let action = HotKeyAction(rawValue: id.id) else { return OSStatus(eventNotHandledErr) }
+                Task { @MainActor in
+                    guard let manager = HotKeyManager.shared, manager.registered[action] != nil else { return }
+                    manager.onPressed?(action)
                 }
-
                 return noErr
             },
-            1,
-            &eventType,
-            nil,
-            &eventHandlerRef
+            1, &eventType, nil, &eventHandlerRef
         )
+        guard status == noErr else { return false }
+        HotKeyManager.shared = self
+        return true
     }
 
     func unregister() {
-        if let hotKeyRef {
-            UnregisterEventHotKey(hotKeyRef)
-            self.hotKeyRef = nil
-        }
-
+        for entry in registered.values { UnregisterEventHotKey(entry.ref) }
+        registered.removeAll()
         if let eventHandlerRef {
             RemoveEventHandler(eventHandlerRef)
             self.eventHandlerRef = nil
         }
+        onPressed = nil
+        if HotKeyManager.shared === self { HotKeyManager.shared = nil }
     }
 }

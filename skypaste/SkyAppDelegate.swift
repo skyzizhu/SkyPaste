@@ -10,6 +10,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let hotKeyManager = HotKeyManager()
     private var statusItem: NSStatusItem?
     private var statusPopover: NSPopover?
+    private var popoverOrigin: NSRunningApplication?
+    private var pendingWindowOpen: ((AppCoordinator) -> Void)?
     private var localPopoverMonitor: Any?
     private var globalPopoverMonitor: Any?
     private var appDeactivationObserver: NSObjectProtocol?
@@ -138,9 +140,23 @@ extension AppDelegate {
 @MainActor
 private extension AppDelegate {
     func applyHotKeyRegistration() {
-        let binding = settings.hotKeyBinding
-        hotKeyManager.register(keyCode: binding.keyCode, modifiers: binding.modifiers) { [weak coordinator] in
-            coordinator?.togglePanel()
+        let unavailable = hotKeyManager.register(settings.hotKeys) { [weak self] action in
+            guard let self else { return }
+            guard NSApp.modalWindow == nil,
+                  self.statusPopover?.contentViewController?.view.window?.attachedSheet == nil else { return }
+            switch action {
+            case .panel:
+                if self.statusPopover?.isShown == true {
+                    self.openPanelFromStatusPopover()
+                } else {
+                    self.coordinator.togglePanel()
+                }
+            case .menuBar:
+                self.toggleStatusPopover()
+            }
+        }
+        if settings.unavailableHotKeys != unavailable {
+            settings.unavailableHotKeys = unavailable
         }
     }
 
@@ -282,20 +298,16 @@ private extension AppDelegate {
                 self?.coordinator.copyOnly(item)
             },
             onPreview: { [weak self] item in
-                self?.closeStatusPopover()
-                self?.coordinator.showImagePreview(for: item)
+                self?.openFromStatusPopover { $0.showImagePreview(for: item) }
             },
             onTextPreview: { [weak self] item in
-                self?.closeStatusPopover()
-                self?.coordinator.showTextPreview(for: item)
+                self?.openFromStatusPopover { $0.showTextPreview(for: item) }
             },
             onTranslateText: { [weak self] item in
-                self?.closeStatusPopover()
-                self?.coordinator.showTextPreview(for: item, translating: true)
+                self?.openFromStatusPopover { $0.showTextPreview(for: item, translating: true) }
             },
             onFileSystemPreview: { [weak self] item in
-                self?.closeStatusPopover()
-                self?.coordinator.showFileSystemPreview(for: item)
+                self?.openFromStatusPopover { $0.showFileSystemPreview(for: item) }
             },
             onOpenFileItem: { [weak self] item in
                 self?.closeStatusPopover()
@@ -320,25 +332,17 @@ private extension AppDelegate {
                 self?.saveAsFromStatusPopover(item)
             },
             onOpenPanel: { [weak self] in
-                self?.closeStatusPopover()
-                self?.coordinator.togglePanel()
+                self?.openPanelFromStatusPopover()
             },
             transfers: coordinator.transfers,
             onOpenTransfers: { [weak self] in
-                self?.closeStatusPopover()
-                DispatchQueue.main.async { self?.coordinator.showTransfers() }
+                self?.openFromStatusPopover { $0.showTransfers() }
             },
             onOpenStatistics: { [weak self] in
-                self?.closeStatusPopover()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    self?.coordinator.showStatisticsWindow()
-                }
+                self?.openFromStatusPopover { $0.showStatisticsWindow() }
             },
             onOpenPreferences: { [weak self] in
-                self?.closeStatusPopover()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                    self?.openPreferences()
-                }
+                self?.openFromStatusPopover { $0.showSettingsWindow() }
             },
             onQuit: { [weak self] in
                 self?.quitApp()
@@ -374,6 +378,8 @@ extension AppDelegate {
         if popover.isShown {
             closeStatusPopover()
         } else {
+            // Activation replaces the frontmost app before the user can choose Open Panel.
+            popoverOrigin = NSWorkspace.shared.frontmostApplication
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
@@ -382,13 +388,44 @@ extension AppDelegate {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        guard let popover = notification.object as? NSPopover, popover === statusPopover else { return }
         removePopoverAutoCloseMonitors()
+        popoverOrigin = nil
+        guard let open = pendingWindowOpen else { return }
+        pendingWindowOpen = nil
+        // Allow AppKit to restore the old key window before requesting a different one.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.statusPopover?.isShown != true else { return }
+            open(self.coordinator)
+        }
     }
 }
 
 @MainActor
 private extension AppDelegate {
+    func openPanelFromStatusPopover() {
+        let origin = popoverOrigin
+        openFromStatusPopover { $0.openPanel(returningTo: origin) }
+    }
+
+    func openFromStatusPopover(_ open: @escaping (AppCoordinator) -> Void) {
+        guard NSApp.modalWindow == nil,
+              let popover = statusPopover,
+              popover.contentViewController?.view.window?.attachedSheet == nil else { return }
+        guard popover.isShown else {
+            open(coordinator)
+            return
+        }
+        pendingWindowOpen = open
+        let animated = popover.animates
+        popover.animates = false
+        closeStatusPopover()
+        popover.animates = animated
+    }
+
     func closeStatusPopover() {
+        // A note editor (or Save As) lives in a separate sheet window, not the popover.
+        guard statusPopover?.contentViewController?.view.window?.attachedSheet == nil else { return }
         statusPopover?.performClose(nil)
         removePopoverAutoCloseMonitors()
     }
@@ -456,10 +493,6 @@ private extension AppDelegate {
             NotificationCenter.default.removeObserver(appDeactivationObserver)
             self.appDeactivationObserver = nil
         }
-    }
-
-    @objc func openPreferences() {
-        coordinator.showSettingsWindow()
     }
 
     @objc func quitApp() {

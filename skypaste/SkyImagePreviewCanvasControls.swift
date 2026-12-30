@@ -3,6 +3,7 @@ import SwiftUI
 struct ImagePreviewCanvasControls: View {
     let scale: CGFloat
     let isAnnotating: Bool
+    let tool: ImageAnnotationTool
     let isPreparingExport: Bool
     let setScale: (CGFloat) -> Void
     let toggleAnnotation: () -> Void
@@ -43,6 +44,15 @@ struct ImagePreviewCanvasControls: View {
 
             Spacer(minLength: 0)
 
+            if isAnnotating, let hint = annotationHint {
+                ViewThatFits(in: .horizontal) {
+                    Text(hint).fixedSize()
+                    Image(systemName: "info.circle").help(hint).accessibilityLabel(hint)
+                }
+                .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+
             if isAnnotating {
                 Button(action: toggleAnnotation) {
                     PreviewActionLabel(L10n.tr("preview.annotation_done"), systemImage: "checkmark")
@@ -65,7 +75,16 @@ struct ImagePreviewCanvasControls: View {
             }
         }
         .font(.system(size: 11, weight: .medium, design: .rounded))
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.vertical, isAnnotating ? 5 : 12)
+    }
+
+    private var annotationHint: String? {
+        switch tool {
+        case .text: L10n.tr("preview.mark_text_hint")
+        case .rectangle, .ellipse: L10n.tr("preview.mark_square_hint")
+        default: nil
+        }
     }
 
     private func iconButton(_ symbol: String, title: String, action: @escaping () -> Void) -> some View {

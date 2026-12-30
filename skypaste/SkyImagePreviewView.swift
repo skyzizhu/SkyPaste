@@ -33,6 +33,7 @@ struct ImagePreviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             PreviewHeaderView(
+                store: store,
                 title: L10n.tr("preview.title"),
                 secondaryText: currentItem.subtitle,
                 item: currentItem
@@ -103,6 +104,7 @@ struct MagnifiableImagePreviewRepresentable: NSViewRepresentable {
     let annotationColor: ImageAnnotationColor
     let annotationStrokeWidth: CGFloat
     let onStrokeCompleted: (ImageAnnotationStroke) -> Void
+    let onTextEdited: (Int, ImageAnnotationStroke) -> Void
     let onResolveDragItem: () -> ClipboardItem?
     @Binding var zoomScale: CGFloat
     let zoomAnimationNonce: Int
@@ -130,7 +132,7 @@ struct MagnifiableImagePreviewRepresentable: NSViewRepresentable {
             isEditing: isAnnotating, tool: tool, text: text,
             color: annotationColor,
             strokeWidth: annotationStrokeWidth,
-            onStrokeCompleted: onStrokeCompleted
+            onStrokeCompleted: onStrokeCompleted, onTextEdited: onTextEdited
         )
         nsView.onMagnificationChanged = { magnification in
             context.coordinator.updateZoomScale(magnification)
@@ -222,7 +224,8 @@ final class MagnifiableImageScrollView: NSScrollView {
         isEditing: Bool, tool: ImageAnnotationTool, text: String,
         color: ImageAnnotationColor,
         strokeWidth: CGFloat,
-        onStrokeCompleted: @escaping (ImageAnnotationStroke) -> Void
+        onStrokeCompleted: @escaping (ImageAnnotationStroke) -> Void,
+        onTextEdited: @escaping (Int, ImageAnnotationStroke) -> Void
     ) {
         if annotationView.strokes != strokes {
             annotationView.strokes = strokes
@@ -235,6 +238,7 @@ final class MagnifiableImageScrollView: NSScrollView {
         annotationView.color = color
         annotationView.strokeWidth = strokeWidth
         annotationView.onStrokeCompleted = onStrokeCompleted
+        annotationView.onTextEdited = onTextEdited
         if containerView.isAnnotating != isEditing {
             containerView.isAnnotating = isEditing
         }
@@ -395,6 +399,7 @@ final class MagnifiableImageScrollView: NSScrollView {
     }
 
     private func updateCursor() {
+        annotationView.refreshSelectionScale()
         if annotationView.isEditing {
             containerView.cursor = .arrow
         } else if canPanContent {
@@ -419,6 +424,7 @@ private final class PannableImageContainerView: NSView, NSDraggingSource, NSGest
         }
     }
     var cursor: NSCursor = .arrow
+    override var mouseDownCanMoveWindow: Bool { false }
     private var didStartDrag = false
 
     private lazy var panGestureRecognizer: NSPanGestureRecognizer = {
