@@ -28,6 +28,33 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="DrawingTool" TargetType="RadioButton">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource Text.Primary}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Surface" CornerRadius="7" Background="Transparent" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Text.Primary}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
@@ -72,40 +99,91 @@
                     <ScaleTransform x:Name="ImageScale" />
                 </Grid.LayoutTransform>
                 <Image x:Name="PreviewImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
-                <InkCanvas x:Name="AnnotationCanvas" Background="Transparent" EditingMode="None"
-                           EditingModeInverted="None" IsHitTestVisible="False" Cursor="Cross" UseCustomCursor="True" />
+                <Image x:Name="MarksImage" Stretch="Fill" IsHitTestVisible="False" />
+                <Image x:Name="DraftImage" Stretch="Fill" IsHitTestVisible="False" />
+                <Border x:Name="AnnotationCanvas" Focusable="True" Background="Transparent" IsHitTestVisible="False" Cursor="Cross"
+                        MouseLeftButtonDown="OnDrawStart" MouseMove="OnDrawMove" MouseLeftButtonUp="OnDrawEnd"
+                        MouseLeave="OnDrawLeave" LostMouseCapture="OnDrawCaptureLost" />
             </Grid>
         </ScrollViewer>
 
-        <WrapPanel x:Name="AnnotationToolbar" Grid.Row="2" Orientation="Horizontal"
-                    HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed">
-            <TextBlock x:Name="AnnotationHintLabel" FontSize="11"
-                       Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" Margin="0,0,10,0" />
-            <StackPanel x:Name="ColorHost" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,7,0">
-                <RadioButton Tag="Red" Style="{StaticResource AnnotationColorChoice}" Background="#E0453A" />
-                <RadioButton Tag="Yellow" Style="{StaticResource AnnotationColorChoice}" Background="#F5B825" />
-                <RadioButton Tag="Blue" Style="{StaticResource AnnotationColorChoice}" Background="#146BF0" />
-                <RadioButton Tag="Black" Style="{StaticResource AnnotationColorChoice}" Background="#111111" />
-                <RadioButton Tag="Green" Style="{StaticResource AnnotationColorChoice}" Background="#1F9E8C" />
-            </StackPanel>
-            <TextBlock x:Name="PenWidthLabel" FontSize="11" Foreground="{DynamicResource Text.Secondary}"
-                       VerticalAlignment="Center" Margin="0,0,6,0" />
-            <Slider x:Name="PenWidthSlider" Width="110" Minimum="2" Maximum="12" Value="4"
-                    IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"
-                    ValueChanged="OnPenWidthChanged" />
-            <Button x:Name="UndoButton" Style="{DynamicResource CapsuleButton}" Click="OnUndoStroke"
-                    IsEnabled="False" Margin="12,0,0,0">
-                <TextBlock x:Name="UndoLabel" Text="Undo" />
-            </Button>
-            <Button x:Name="RedoButton" Style="{DynamicResource CapsuleButton}" Click="OnRedoStroke"
+        <StackPanel x:Name="AnnotationToolbar" Grid.Row="2" Margin="6,8,6,0" Visibility="Collapsed">
+            <WrapPanel HorizontalAlignment="Center">
+                <StackPanel x:Name="Tools" Orientation="Horizontal">
+                    <StackPanel.Resources>
+                        <Style TargetType="Path">
+                            <Setter Property="Stroke" Value="{DynamicResource Text.Primary}" />
+                            <Setter Property="StrokeThickness" Value="1.9" />
+                            <Setter Property="StrokeLineJoin" Value="Round" />
+                            <Setter Property="StrokeStartLineCap" Value="Round" />
+                            <Setter Property="StrokeEndLineCap" Value="Round" />
+                            <Setter Property="Width" Value="24" />
+                            <Setter Property="Height" Value="24" />
+                            <Setter Property="LayoutTransform">
+                                <Setter.Value><ScaleTransform ScaleX="0.82" ScaleY="0.82" /></Setter.Value>
+                            </Setter>
+                        </Style>
+                    </StackPanel.Resources>
+                    <RadioButton Tag="Pen" Style="{StaticResource DrawingTool}">
+                        <Path Data="M3,16 L16,3 Q18,1 20,3 Q22,5 20,7 L7,20 L2,21 Z M14,5 L18,9" />
+                    </RadioButton>
+                    <RadioButton Tag="Rectangle" Style="{StaticResource DrawingTool}">
+                        <Path Data="M2,4 H22 V20 H2 Z" />
+                    </RadioButton>
+                    <RadioButton Tag="Ellipse" Style="{StaticResource DrawingTool}">
+                        <Path Data="M2,12 A10,9 0 1 0 22,12 A10,9 0 1 0 2,12 Z" />
+                    </RadioButton>
+                    <RadioButton Tag="Arrow" Style="{StaticResource DrawingTool}">
+                        <Path Data="M3,21 L21,3 M10,3 H21 V14" />
+                    </RadioButton>
+                    <RadioButton Tag="Text" Style="{StaticResource DrawingTool}">
+                        <Path Data="M4,8 V3 H20 V8 M12,3 V21 M8,21 H16" />
+                    </RadioButton>
+                    <RadioButton Tag="Mosaic" Style="{StaticResource DrawingTool}">
+                        <Path Data="M3,3 H21 V21 H3 Z M9,3 V21 M15,3 V21 M3,9 H21 M3,15 H21 M4,6 H8 M10,12 H14 M16,6 H20 M4,18 H8 M16,18 H20" />
+                    </RadioButton>
+                    <RadioButton Tag="Blur" Style="{StaticResource DrawingTool}">
+                        <Path Data="M12,2 C10,5 4,11 4,14 A8,8 0 0 0 20,14 C20,11 14,5 12,2 Z M8,14 Q8,17 11,18" />
+                    </RadioButton>
+                    <RadioButton Tag="Crop" Style="{StaticResource DrawingTool}">
+                        <Path Data="M6,2 V18 H22 M2,6 H18 V22" />
+                    </RadioButton>
+                </StackPanel>
+                <Border Width="1" Height="20" Margin="9,0" Background="{DynamicResource Card.Border}" />
+                <Button x:Name="UndoButton" Style="{DynamicResource CapsuleButton}" Click="OnUndoStroke"
+                    IsEnabled="False" Margin="0,0,0,0">
+                    <TextBlock x:Name="UndoLabel" Text="Undo" />
+                </Button>
+                <Button x:Name="RedoButton" Style="{DynamicResource CapsuleButton}" Click="OnRedoStroke"
                     IsEnabled="False" Margin="8,0,0,0">
-                <TextBlock x:Name="RedoLabel" Text="Redo" />
-            </Button>
-            <Button x:Name="ClearButton" Style="{DynamicResource CapsuleButton}" Click="OnClearStrokes"
+                    <TextBlock x:Name="RedoLabel" Text="Redo" />
+                </Button>
+                <Button x:Name="ClearButton" Style="{DynamicResource CapsuleButton}" Click="OnClearStrokes"
                     IsEnabled="False" Margin="8,0,0,0">
-                <TextBlock x:Name="ClearLabel" Text="Clear" />
-            </Button>
-        </WrapPanel>
+                    <TextBlock x:Name="ClearLabel" Text="Clear" />
+                </Button>
+            </WrapPanel>
+            <WrapPanel HorizontalAlignment="Center" Margin="0,6,0,0" MinHeight="30">
+                <TextBlock x:Name="ToolName" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}"
+                           VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox x:Name="StampText" Width="148" VerticalAlignment="Center" MaxLength="160"
+                         Visibility="Collapsed" Margin="0,0,8,0" Padding="5,3" />
+                <StackPanel x:Name="ColorHost" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,7,0">
+                    <RadioButton Tag="Red" Style="{StaticResource AnnotationColorChoice}" Background="#E0453A" />
+                    <RadioButton Tag="Yellow" Style="{StaticResource AnnotationColorChoice}" Background="#F5B825" />
+                    <RadioButton Tag="Blue" Style="{StaticResource AnnotationColorChoice}" Background="#146BF0" />
+                    <RadioButton Tag="Black" Style="{StaticResource AnnotationColorChoice}" Background="#111111" />
+                    <RadioButton Tag="Green" Style="{StaticResource AnnotationColorChoice}" Background="#1F9E8C" />
+                </StackPanel>
+                <TextBlock x:Name="PenWidthLabel" FontSize="11" Foreground="{DynamicResource Text.Secondary}"
+                           VerticalAlignment="Center" Margin="0,0,6,0" />
+                <Slider x:Name="PenWidthSlider" Width="110" Minimum="2" Maximum="12" Value="4"
+                        IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"
+                        ValueChanged="OnPenWidthChanged" />
+                <TextBlock x:Name="WidthValue" MinWidth="24" Margin="6,0,0,0"
+                           Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
+            </WrapPanel>
+        </StackPanel>
 
         <DockPanel Grid.Row="3" Margin="14,8,14,10">
             <Border CornerRadius="16" BorderThickness="1" BorderBrush="{DynamicResource Card.Border}"

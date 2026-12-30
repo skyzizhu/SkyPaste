@@ -43,8 +43,10 @@ public partial class SettingsWindow : Window
         ShowActivated = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
 
+        WindowWorkArea.Track(this);
         WindowCloseShortcut.Enable(this);
 
+        PauseCapture.DataContext = _app.Settings;
         BuildLanguageOptions();
         BuildKeyOptions();
         ApplyLocalization();
@@ -56,12 +58,14 @@ public partial class SettingsWindow : Window
         _app.DesktopSync.DevicesChanged += RefreshDesktopDevices;
         _app.Transfers.Changed += UpdateDestination;
         L10n.LanguageChanged += ApplyLocalization;
+        _app.Theme.ThemeChanged += RefreshDesktopDevices;
         Closed += (_, _) =>
         {
             _app.HotKeys.RegistrationChanged -= UpdateHotKeyDisplay;
             _app.DesktopSync.DevicesChanged -= RefreshDesktopDevices;
             _app.Transfers.Changed -= UpdateDestination;
             L10n.LanguageChanged -= ApplyLocalization;
+            _app.Theme.ThemeChanged -= RefreshDesktopDevices;
         };
 
     }
@@ -118,6 +122,12 @@ public partial class SettingsWindow : Window
         PrivacyFilterLabel.Text = L10n.T("settings.privacy_filter");
         PrivacyFilterHint.Text = L10n.T("settings.privacy_filter_hint");
 
+        PauseCapture.Content = L10n.T("history.pause");
+        PauseHint.Text = L10n.T("history.pause_hint");
+        StorageTitle.Text = L10n.T("library.storage");
+        ClearCache.Content = L10n.T("library.clear");
+        CacheHint.Text = L10n.T("library.cache_hint");
+        if (SectionLibrary.IsVisible) RefreshStorage();
         HistoryHint.Text = L10n.T("settings.history_hint");
         IgnoreAppsLabel.Text = L10n.T("settings.ignore_apps");
         IgnoreAppsHint.Text = L10n.T("settings.ignore_apps_hint");
@@ -254,8 +264,27 @@ public partial class SettingsWindow : Window
             {
                 section.Visibility = section == selected ? Visibility.Visible : Visibility.Collapsed;
             }
+            if (selected == SectionLibrary) RefreshStorage();
             SettingsScroll.ScrollToTop();
         }
+    }
+
+    private void OnClearCache(object sender, RoutedEventArgs e) => RefreshStorage(clear: true);
+
+    private async void RefreshStorage(bool clear = false)
+    {
+        if (!ClearCache.IsEnabled) return;
+        ClearCache.IsEnabled = false;
+        try
+        {
+            if (clear) ThumbnailProvider.Shared.Clear();
+            var usage = await Task.Run(() => _app.Store.InspectStorage(DragOutService.TempDirectory, clear));
+            StorageSummary.Text = L10n.Format("library.summary", FilePreviewSnapshot.FormatSize(usage.History),
+                FilePreviewSnapshot.FormatSize(usage.Statistics), FilePreviewSnapshot.FormatSize(usage.Cache),
+                FilePreviewSnapshot.FormatSize(usage.Reclaimable));
+            CacheHint.Text = L10n.T(usage.Failures > 0 ? "library.partial" : clear ? "library.cleared" : "library.cache_hint");
+        }
+        finally { ClearCache.IsEnabled = true; }
     }
 
     private void BuildRecentAppChips()

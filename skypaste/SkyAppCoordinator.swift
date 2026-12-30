@@ -416,20 +416,21 @@ extension AppCoordinator {
         let rootView = FileSystemPreviewView(
                 store: store,
                 item: item,
-                onCopy: { [weak self] in
-                    self?.copyOnly(item)
+                onCopy: { [weak self] output in
+                    self?.copyOnly(output)
                 },
                 onCopyPath: { [weak self] in
                     self?.copyFileSystemPathString(for: item)
                 },
-                onOpen: { [weak self] in
-                    self?.openFileSystemItem(for: item)
+                onOpen: { [weak self] output in
+                    if output.isImage { self?.openImage(for: output) }
+                    else { self?.openFileSystemItem(for: output) }
                 },
                 onRevealInFinder: { [weak self] in
                     self?.revealInFinder(for: item)
                 },
-                onSaveAs: { [weak self] in
-                    self?.saveAs(item)
+                onSaveAs: { [weak self] output in
+                    self?.saveAs(output)
                 }
             )
 

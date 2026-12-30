@@ -47,6 +47,7 @@ public partial class TextPreviewWindow : Window
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
         Activated += (_, _) => UpdateFavoriteLabel();
+        WindowWorkArea.Track(this);
         WindowCloseShortcut.Enable(this);
     }
 

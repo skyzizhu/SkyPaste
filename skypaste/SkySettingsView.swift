@@ -345,6 +345,10 @@ struct SettingsView: View {
 
     private var librarySection: some View {
         SettingsSection(title: L10n.tr("settings.library"), contentSpacing: 10) {
+            Toggle(L10n.tr("history.pause"), isOn: $settings.capturePaused)
+                .toggleStyle(.switch)
+            Text(L10n.tr("history.pause_hint")).font(.caption).foregroundStyle(.secondary)
+            Divider()
             SettingsRow(title: L10n.format("settings.max_records", settings.historyLimit)) {
                 Stepper("", value: historyLimitBinding, in: 20...1000, step: 20)
                     .labelsHidden()
@@ -354,6 +358,8 @@ struct SettingsView: View {
             Divider()
                 .padding(.vertical, 0.5)
 
+            LibraryStorageView(historyURL: store.historyURL)
+            Divider()
             Text(L10n.tr("settings.ignore_apps"))
                 .font(.system(size: 12, weight: .medium, design: .rounded))
                 .foregroundStyle(.primary)
@@ -823,6 +829,52 @@ private struct SettingsDesktopDeviceRow: View {
                 .disabled(!device.isOnline && !device.isTrusted)
         }
         .padding(.vertical, 2)
+    }
+}
+
+private struct LibraryStorageView: View {
+    let historyURL: URL?
+    @State private var usage = LibraryStorage()
+    @State private var busy = false
+    @State private var cleared = false
+
+    private func bytes(_ count: Int64) -> String {
+        L10n.fileSize(count)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(L10n.tr("library.storage")).fontWeight(.medium)
+                Spacer()
+                Button(L10n.tr("library.clear")) {
+                    Task { await update(clear: true) }
+                }
+                .disabled(busy)
+            }
+            Text(L10n.format("library.summary", bytes(usage.history), bytes(usage.statistics),
+                             bytes(usage.cache), bytes(usage.reclaimable)))
+                .font(.system(size: 12))
+            Text(L10n.tr(usage.partial ? "library.partial" : cleared ? "library.cleared" : "library.cache_hint"))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .task { await update(clear: false) }
+    }
+
+    @MainActor
+    private func update(clear: Bool) async {
+        guard !busy else { return }
+        busy = true
+        let url = historyURL
+        if clear {
+            ClipboardPreviewImageProvider.shared.clear()
+            ClipboardSourceAppIconProvider.shared.clear()
+        }
+        usage = await Task.detached(priority: .utility) {
+            LibraryStorage.inspect(history: url, cache: ClipboardRowDragPayload.temporaryImageDirectory, clear: clear)
+        }.value
+        cleared = clear
+        busy = false
     }
 }
 

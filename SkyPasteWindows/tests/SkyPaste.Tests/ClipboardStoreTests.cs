@@ -25,6 +25,118 @@ public class ClipboardStoreTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     [Fact]
+    public void UndoBatchRestoresOriginalBytesAndDoesNotOverwriteANewerCopy()
+    {
+        var (store, _) = MakeStore();
+        var image = TestItems.Image([1, 2, 3, 4]);
+        var original = TestItems.Text("copy again");
+        store.Add(image);
+        store.SetFavorite(image, true);
+        store.Add(original);
+        Assert.True(store.DeleteItems([original.Id, image.Id]));
+        Assert.Equal(2, store.UndoCount);
+        var disk = new ClipboardDatabase(_fixture.HistoryPath);
+        Assert.Null(disk.LoadItem(image.Id));
+        var newer = TestItems.Text("copy again");
+        store.Add(newer);
+        Assert.True(store.UndoDelete());
+        Assert.False(store.UndoDelete());
+        Assert.Equal(new[] { newer.Id, image.Id }, store.Items.Select(i => i.Id));
+        Assert.True(disk.LoadItem(image.Id)!.IsFavorite);
+        Assert.Equal(image.Content.ImageData, disk.LoadItem(image.Id)!.Content.ImageData);
+        Assert.Null(disk.LoadItem(original.Id));
+        Assert.NotNull(disk.LoadItem(newer.Id));
+    }
+
+    [Fact]
+    public async Task ExpiredUndoDoesNotRestoreHistory()
+    {
+        var (store, _) = MakeStore();
+        var item = TestItems.Text("expire");
+        store.Add(item);
+        Assert.True(store.DeleteItem(item));
+        await Task.Delay(5200);
+        Assert.Equal(0, store.UndoCount);
+        Assert.False(store.UndoDelete());
+        Assert.Empty(store.Items);
+        Assert.Null(new ClipboardDatabase(_fixture.HistoryPath).LoadItem(item.Id));
+    }
+
+    [Fact]
+    public void OnlyLastBatchIsUndoable()
+    {
+        var (store, _) = MakeStore();
+        var first = TestItems.Text("first");
+        var second = TestItems.Text("second");
+        store.Add(first);
+        store.Add(second);
+        store.DeleteItem(first);
+        store.DeleteItem(second);
+        Assert.True(store.UndoDelete());
+        Assert.Equal(second.Id, Assert.Single(store.Items).Id);
+        Assert.False(store.UndoDelete());
+    }
+
+    [Fact]
+    public void PausedHistoryDoesNotRecordManualExportsButAcceptsDesktopSync()
+    {
+        var (store, settings) = MakeStore();
+        settings.CapturePaused = true;
+        store.RecordHistoryCopy(TestItems.Image([1, 2, 3]));
+        Assert.Empty(store.Items);
+        store.AddDesktopText(Guid.NewGuid(), "remote", "Studio", "mac");
+        Assert.Equal("remote", Assert.Single(store.Items).TextValue);
+    }
+
+    [Fact]
+    public void PauseSettingPersistsAndDefaultsToMonitoring()
+    {
+        var settings = new AppSettingsService(_fixture.Directory);
+        Assert.False(settings.CapturePaused);
+        settings.CapturePaused = true;
+        Assert.True(new AppSettingsService(_fixture.Directory).CapturePaused);
+    }
+
+    [Fact]
+    public void CacheCleanupProtectsOtherFilesRecentExportsAndFolders()
+    {
+        var root = Path.Combine(_fixture.Directory, "test-cache");
+        Directory.CreateDirectory(root);
+        string Write(string name, int hours)
+        {
+            var path = Path.Combine(root, name);
+            File.WriteAllBytes(path, [1, 2, 3]);
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-hours));
+            return path;
+        }
+        var old = Write($"clip-{Guid.NewGuid():N}.png", 2);
+        var recent = Write($"clip-{Guid.NewGuid():N}.png", 0);
+        var unknown = Write("keep.png", 3);
+        var folder = Directory.CreateDirectory(Path.Combine(root, $"clip-{Guid.NewGuid():N}.png"));
+        var before = LibraryStorage.Inspect(_fixture.HistoryPath, _fixture.StatisticsPath, root);
+        Assert.Equal(6, before.Cache);
+        Assert.Equal(3, before.Reclaimable);
+        var after = LibraryStorage.Inspect(_fixture.HistoryPath, _fixture.StatisticsPath, root, true);
+        Assert.Equal(3, after.Cache);
+        Assert.Equal(0, after.Reclaimable);
+        Assert.False(File.Exists(old));
+        Assert.True(File.Exists(recent) && File.Exists(unknown) && folder.Exists);
+    }
+
+    [Fact]
+    public void SearchCombinesAppNamePhraseExclusionsAndDateRange()
+    {
+        var item = TestItems.Text("Annual work plan", DateTime.UtcNow.AddDays(-6), true,
+            app: new ClipboardSourceApp("editor.exe", "Studio Editor", null));
+        Assert.True(new SearchQuery("fav date:7d app:\"Studio Editor\" \"work plan\" exclude:draft").Matches(item));
+        Assert.False(new SearchQuery("today app:editor").Matches(item));
+        Assert.False(new SearchQuery("app:browser").Matches(item));
+        Assert.False(new SearchQuery("\"annual plan\"").Matches(item));
+        Assert.False(new SearchQuery("app:editor exclude:\"work plan\"").Matches(item));
+        Assert.True(new SearchQuery("app:editor\tfav").Matches(item));
+    }
+
+    [Fact]
     public void RepeatRemoteCopyPreservesFavoriteAndRefreshesDeviceWithoutEcho()
     {
         var (store, _) = MakeStore();

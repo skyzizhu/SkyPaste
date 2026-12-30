@@ -51,7 +51,8 @@ public partial class ClipboardListPanel : UserControl
     private List<RowModel> _flatRows = new();
     private readonly Dictionary<Guid, Border> _rowBorders = new();
     private int _rebuildGeneration;
-    private const int RowBuildChunkSize = 60;
+    private readonly HashSet<int> _realized = [];
+    private bool _refreshQueued;
 
     public event Action? CloseRequested;
 
@@ -60,6 +61,7 @@ public partial class ClipboardListPanel : UserControl
         InitializeComponent();
         _app = app;
         _popoverMode = popoverMode;
+        ContentScroll.ScrollChanged += (_, _) => RealizeViewport();
 
         if (popoverMode)
         {
@@ -78,6 +80,7 @@ public partial class ClipboardListPanel : UserControl
 
         _app.Settings.FilterOrderSettingsChanged += RebuildChips;
         _app.Settings.PropertyChanged += OnSettingsChanged;
+        _app.Store.UndoChanged += UpdateHistoryStatus;
         L10n.LanguageChanged += RefreshLocalization;
         _app.Theme.ThemeChanged += RefreshTheme;
         Loaded += (_, _) => { RefreshLocalization(); ShowStartupNotice(); };
@@ -92,7 +95,13 @@ public partial class ClipboardListPanel : UserControl
 
     public void OnStoreChanged()
     {
-        if (IsVisible) Dispatcher.BeginInvoke(Rebuild);
+        if (!IsVisible || _refreshQueued) return;
+        _refreshQueued = true;
+        Dispatcher.BeginInvoke(() =>
+        {
+            _refreshQueued = false;
+            if (IsVisible) Rebuild();
+        });
     }
 
     internal bool IsSearchFocused => SearchBox.IsKeyboardFocusWithin;
@@ -105,6 +114,7 @@ public partial class ClipboardListPanel : UserControl
         _app.Transfers.Advanced -= OnTransferProgress;
         _app.Settings.FilterOrderSettingsChanged -= RebuildChips;
         _app.Settings.PropertyChanged -= OnSettingsChanged;
+        _app.Store.UndoChanged -= UpdateHistoryStatus;
         L10n.LanguageChanged -= RefreshLocalization;
         _app.Theme.ThemeChanged -= RefreshTheme;
         CancelPendingPrimaryAction();
@@ -116,6 +126,7 @@ public partial class ClipboardListPanel : UserControl
 
     public void RefreshLocalization()
     {
+        UpdateHistoryStatus();
         SearchPlaceholder.Text = L10n.T("panel.search_placeholder");
         AutomationProperties.SetName(SearchBox, SearchPlaceholder.Text);
         SetIconLabel(FilterOverflow, "panel.categories");
@@ -124,6 +135,8 @@ public partial class ClipboardListPanel : UserControl
         SetIconLabel(SettingsButton, "menu.preferences");
         UpdateSearchVisibility();
         SetIconLabel(BatchToggle, "panel.batch_select");
+        SetIconLabel(SearchFilters, "history.filters");
+        SearchBox.ToolTip = L10n.T("history.example");
         SetIconLabel(SearchClear, "panel.clear_search");
         UpdateSourceMenuLabel();
         UpdateShortcutHint();
@@ -139,8 +152,27 @@ public partial class ClipboardListPanel : UserControl
                 ? L10n.T("panel.shortcut_hint")
                 : L10n.T("panel.shortcut_hint_copy_only"));
 
+    private void UpdateHistoryStatus()
+    {
+        var count = _app.Store.UndoCount;
+        HistoryStatus.Visibility = count > 0 || _app.Settings.CapturePaused ? Visibility.Visible : Visibility.Collapsed;
+        HistoryMessage.Text = count > 0 ? L10n.Format("history.deleted", count) : L10n.T("history.paused");
+        HistoryAction.Content = L10n.T(count > 0 ? "history.undo" : "history.resume");
+        HistoryAction.Tag = count > 0;
+    }
+
+    private void OnHistoryAction(object sender, RoutedEventArgs e)
+    {
+        if (HistoryAction.Tag is true)
+        {
+            if (!_app.Store.UndoDelete()) _app.Toast.Show(L10n.T("history.restore_failed"));
+        }
+        else _app.Settings.CapturePaused = false;
+    }
+
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(AppSettingsService.CapturePaused)) UpdateHistoryStatus();
         if (e.PropertyName == nameof(AppSettingsService.AutoPasteEnabled))
         {
             CancelPendingPrimaryAction();
@@ -278,11 +310,10 @@ public partial class ClipboardListPanel : UserControl
     public sealed class RowModel
     {
         public required ClipboardItem Item { get; init; }
-        public required string Title { get; init; }
-        public required string Subtitle { get; init; }
-        public required string Time { get; init; }
-        public required string IconGlyph { get; init; }
-        public required Brush IconBrush { get; init; }
+        public string Title => Item.Title;
+        public string Subtitle => Item.Subtitle;
+        public string Time => L10n.TimeText(Item.CreatedAt);
+        public required Decorator Host { get; init; }
         public Border? Border { get; set; }
         internal TextBlock? CopyHint { get; set; }
         internal TextBlock? BatchGlyph { get; set; }
@@ -292,19 +323,25 @@ public partial class ClipboardListPanel : UserControl
     private RowModel? SelectedRow =>
         _selectedItemId is { } id ? _flatRows.FirstOrDefault(r => r.Item.Id == id) : null;
 
-    private IReadOnlyList<ClipboardItem> CurrentItems =>
-        _app.Store.FilteredItemsByFilter.TryGetValue(_selectedFilter, out var items)
-            ? items.Where(item => _sourceSelection.Matches(item) && _query.Matches(item)).ToList()
-            : Array.Empty<ClipboardItem>();
+    private IReadOnlyList<ClipboardItem> CurrentItems
+    {
+        get
+        {
+            if (!_app.Store.FilteredItemsByFilter.TryGetValue(_selectedFilter, out var items)) return [];
+            var allApps = _sourceSelection.Kind == ClipboardSourceSelection.SelectionKind.AllApps;
+            var empty = _query.IsEmpty;
+            IEnumerable<ClipboardItem> result = items;
+            if (!allApps || !empty)
+                result = result.Where(item => (allApps || _sourceSelection.Matches(item)) && (empty || _query.Matches(item)));
+            if (_popoverMode && _selectedFilter != ClipboardFilter.Favorites && empty)
+                result = result.Take(80);
+            return result as IReadOnlyList<ClipboardItem> ?? result.ToList();
+        }
+    }
 
-    // ---- rebuild --------------------------------------------------------------------
-
-    /// <summary>
-    /// Rebuilds the list. Rows are appended in small chunks across dispatcher
-    /// yields so a 1000-item history paints the first screen immediately
-    /// instead of blocking the UI thread on one giant layout pass.
-    /// </summary>
-    private async void Rebuild()
+    // Keep the full selection model, but materialize controls and thumbnails only
+    // near the viewport. Day actions and Select All still operate on the complete result.
+    private void Rebuild()
     {
         if (!IsLoaded)
         {
@@ -315,12 +352,9 @@ public partial class ClipboardListPanel : UserControl
         {
             ValidateSourceSelection();
             var items = CurrentItems;
-            if (_popoverMode && _selectedFilter != ClipboardFilter.Favorites)
-            {
-                items = items.Take(80).ToList();
-            }
 
             SectionHost.Children.Clear();
+            _realized.Clear();
             _rowBorders.Clear();
             _flatRows = new List<RowModel>();
 
@@ -342,22 +376,17 @@ public partial class ClipboardListPanel : UserControl
                 }
             }
 
-            // Select from the rendered day order, including while later chunks are still loading.
+            // Select from the rendered day order, independently of which rows are on screen.
             if (sections.Count > 0) _selectedItemId ??= sections[0].Items[0].Id;
             foreach (var (title, sectionItems, allowDayDelete) in sections)
             {
-                var stack = await BuildSectionAsync(title, sectionItems, allowDayDelete, generation);
-                if (Volatile.Read(ref _rebuildGeneration) != generation)
-                {
-                    return; // superseded by a newer rebuild
-                }
-                SectionHost.Children.Add(stack);
+                SectionHost.Children.Add(BuildSection(title, sectionItems, allowDayDelete));
             }
-
-            if (sections.Count == 0 && Volatile.Read(ref _rebuildGeneration) == generation)
+            if (sections.Count == 0) AddEmptyState();
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
             {
-                AddEmptyState();
-            }
+                if (generation == _rebuildGeneration) RealizeViewport();
+            });
 
             _batchSelection.IntersectWith(_flatRows.Select(row => row.Item.Id));
             RestoreSelectionBaseline();
@@ -396,10 +425,7 @@ public partial class ClipboardListPanel : UserControl
         }
     }
 
-    /// <summary>Builds one day/favorites card, yielding between row chunks.</summary>
-    private async Task<Border> BuildSectionAsync(
-        string title, IReadOnlyList<ClipboardItem> items, bool allowDayDelete,
-        int generation)
+    private Border BuildSection(string title, IReadOnlyList<ClipboardItem> items, bool allowDayDelete)
     {
         var card = new Border
         {
@@ -442,42 +468,54 @@ public partial class ClipboardListPanel : UserControl
         }
         stack.Children.Add(header);
 
-        var index = 0;
-        while (index < items.Count)
+        foreach (var item in items)
         {
-            var chunkEnd = Math.Min(index + RowBuildChunkSize, items.Count);
-            for (; index < chunkEnd; index++)
-            {
-                var row = BuildRow(items[index]);
-                _flatRows.Add(row);
-                stack.Children.Add(row.Border!);
-            }
-            if (index < items.Count)
-            {
-                await Task.Yield();
-                if (Volatile.Read(ref _rebuildGeneration) != generation)
-                {
-                    return card; // superseded; caller discards
-                }
-            }
+            var host = new Decorator { MinHeight = _popoverMode ? 58 : 62 };
+            _flatRows.Add(new RowModel { Item = item, Host = host });
+            stack.Children.Add(host);
         }
-
         card.Child = stack;
         return card;
     }
 
-    private RowModel BuildRow(ClipboardItem item)
+    private void RealizeViewport()
     {
-        var row = new RowModel
+        if (!IsVisible || _flatRows.Count == 0 || !_flatRows[0].Host.IsArrangeValid) return;
+        var height = Math.Max(1, ContentScroll.ViewportHeight);
+        double Top(int i) => _flatRows[i].Host.TranslatePoint(new Point(), ContentScroll).Y;
+        int start = 0, high = _flatRows.Count;
+        while (start < high)
         {
-            Item = item,
-            Title = item.Title,
-            Subtitle = item.Subtitle,
-            Time = L10n.TimeText(item.CreatedAt),
-            IconGlyph = IconGlyphFor(item),
-            IconBrush = IconBrushFor(item),
-        };
+            int mid = (high + start) / 2;
+            if (Top(mid) < -height - 100) start = mid + 1;
+            else high = mid;
+        }
+        int end = start;
+        while (end < _flatRows.Count && Top(end) <= 2 * height) end++;
+        foreach (var i in _realized.ToArray())
+        {
+            if (i >= start && i < end) continue;
+            var row = _flatRows[i];
+            if (row.Border?.IsMouseCaptured == true || row.Border?.ContextMenu?.IsOpen == true) continue;
+            row.Host.MinHeight = Math.Max(row.Host.MinHeight, row.Host.ActualHeight);
+            row.Host.Child = null;
+            row.Border = null;
+            row.CopyHint = row.BatchGlyph = null;
+            _rowBorders.Remove(row.Item.Id);
+            _realized.Remove(i);
+        }
+        for (int index = start; index < end; index++)
+        {
+            if (!_realized.Add(index)) continue;
+            var row = _flatRows[index];
+            BuildRow(row);
+            row.Host.Child = row.Border;
+        }
+    }
 
+    private void BuildRow(RowModel row)
+    {
+        var item = row.Item;
         var border = new Border
         {
             CornerRadius = new CornerRadius(8),
@@ -519,19 +557,20 @@ public partial class ClipboardListPanel : UserControl
         }
         else
         {
+            var iconBrush = IconBrushFor(item);
             var iconBorder = new Border
             {
                 Width = 36,
                 Height = 36,
                 CornerRadius = new CornerRadius(9),
-                Background = new SolidColorBrush(((SolidColorBrush)row.IconBrush).Color) { Opacity = _app.Theme.IsDarkMode ? 0.17 : 0.10 },
+                Background = new SolidColorBrush(((SolidColorBrush)iconBrush).Color) { Opacity = _app.Theme.IsDarkMode ? 0.17 : 0.10 },
                 Margin = new Thickness(0, 0, 10, 0),
                 Child = new TextBlock
                 {
-                    Text = row.IconGlyph,
+                    Text = IconGlyphFor(item),
                     FontSize = 17,
                     FontFamily = GlyphFont,
-                    Foreground = row.IconBrush,
+                    Foreground = iconBrush,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 },
@@ -833,13 +872,12 @@ public partial class ClipboardListPanel : UserControl
                     : L10n.T("preview.unavailable_message"));
                 return;
             }
-            DragPreviewService.AttachPreview(full, data);
+            using var dragPreview = DragPreviewService.AttachPreview(full, data, border);
             DragOutService.StartDrag(border, data);
         };
 
         row.Border = border;
         UpdateRowVisual(item.Id);
-        return row;
     }
 
     private async void LoadThumbnail(RowModel row, Border thumbnail)
@@ -975,8 +1013,7 @@ public partial class ClipboardListPanel : UserControl
         CancelPendingPrimaryAction();
         var nextId = _flatRows[nextIndex].Item.Id;
         SetActiveRow(nextId);
-        var border = _rowBorders[nextId];
-        border.BringIntoView();
+        _flatRows[nextIndex].Host.BringIntoView();
     }
 
     // ---- sections helpers -------------------------------------------------------------
@@ -1102,9 +1139,7 @@ public partial class ClipboardListPanel : UserControl
             confirmText: L10n.T("menu.delete"),
             onConfirm: () =>
             {
-                _app.Toast.Show(_app.Store.DeleteItems(ids)
-                    ? L10n.Format("panel.batch_delete_success", ids.Length)
-                    : L10n.T("menu.delete_failed"));
+                if (!_app.Store.DeleteItems(ids)) _app.Toast.Show(L10n.T("menu.delete_failed"));
             });
         ShowOverlay(overlay);
     }
@@ -1624,6 +1659,41 @@ public partial class ClipboardListPanel : UserControl
         Rebuild();
     }
 
+    private void OnSearchFilters(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu
+        {
+            Style = (Style)FindResource("ListMenu"), PlacementTarget = SearchFilters,
+            Placement = PlacementMode.Bottom, MaxHeight = 400,
+        };
+        var tokens = SearchQuery.Tokens(SearchBox.Text).ToList();
+        void Option(string token, string key)
+        {
+            var index = tokens.FindIndex(t => string.Equals(t, token, StringComparison.OrdinalIgnoreCase));
+            AddMenuItem(menu, index < 0 ? "\uE710" : "\uE73E", L10n.T(key), () =>
+            {
+                if (index < 0) tokens.Add(token);
+                else tokens.RemoveAt(index);
+                SearchBox.Text = string.Join(" ", tokens);
+                ApplyPendingSearch();
+                SearchBox.Focus();
+                SearchBox.CaretIndex = SearchBox.Text.Length;
+            });
+        }
+        Option("fav", "filter.favorites");
+        Option("today", "section.today");
+        Option("yesterday", "section.yesterday");
+        Option("date:7d", "history.week");
+        menu.Items.Add(new Separator { Style = (Style)FindResource("ListMenuSeparator") });
+        Option("source:local", "history.local");
+        Option("source:phone", "filter.source_device");
+        Option("source:desktop", "clipboard.source.desktop");
+        menu.Items.Add(new Separator { Style = (Style)FindResource("ListMenuSeparator") });
+        foreach (var type in new[] { "text", "image", "file", "folder", "code", "url", "email" })
+            Option("type:" + type, "filter." + type);
+        OpenFilterMenu(menu);
+    }
+
     private void OnSearchClearClick(object sender, RoutedEventArgs e)
     {
         SearchBox.Clear();
@@ -1731,7 +1801,6 @@ public partial class ClipboardListPanel : UserControl
                             return;
                         }
                         ToggleBatchMode();
-                        ShowBatchBanner(L10n.Format("panel.batch_delete_success", ids.Count));
                     }));
             }, danger: true);
             deleteButton.IsEnabled = _batchSelection.Count > 0;
@@ -1847,7 +1916,7 @@ public partial class ClipboardListPanel : UserControl
         if (item.Content.FileOffer is not null)
         {
             AddMenuItem(menu, "\uE896", L10n.T("transfer.title"), () => ShowDetails(item));
-            AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () => _app.Store.DeleteItem(item));
+            AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () => { if (!_app.Store.DeleteItem(item)) _app.Toast.Show(L10n.T("menu.delete_failed")); });
             return;
         }
         AddMenuItem(menu, "\uE8C8", L10n.T("menu.copy"), () => _app.Coordinator.CopyOnly(item));

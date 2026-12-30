@@ -25,6 +25,7 @@ public partial class DebugWindow : Window
         Loaded += (_, _) => Refresh();
         L10n.LanguageChanged += ApplyLocalizationAndRefresh;
         Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalizationAndRefresh;
+        WindowWorkArea.Track(this);
         WindowCloseShortcut.Enable(this);
     }
 

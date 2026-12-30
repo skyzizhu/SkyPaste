@@ -49,7 +49,8 @@ public sealed class ThemeService : IDisposable
 
     private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (e.Category == UserPreferenceCategory.General && _settings.Appearance == AppAppearanceMode.System)
+        if (_settings.Appearance == AppAppearanceMode.System &&
+            e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Color or UserPreferenceCategory.VisualStyle)
         {
             ApplyCurrentSetting();
         }
@@ -121,6 +122,7 @@ public sealed class ThemeService : IDisposable
 
     public void Dispose()
     {
+        _settings.AppearanceSettingsChanged -= ApplyCurrentSetting;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
     }
 }

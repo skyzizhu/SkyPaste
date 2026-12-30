@@ -139,6 +139,13 @@ public sealed class AppSettingsService : INotifyPropertyChanged
         set => SetAndSave(ref _autoPasteEnabled, value, nameof(AutoPasteEnabled));
     }
 
+    private bool _capturePaused;
+    public bool CapturePaused
+    {
+        get => _capturePaused;
+        set => SetAndSave(ref _capturePaused, value, nameof(CapturePaused));
+    }
+
     private bool _privacyFilteringEnabled;
     public bool PrivacyFilteringEnabled
     {
@@ -306,6 +313,7 @@ public sealed class AppSettingsService : INotifyPropertyChanged
             _ignoredAppsInput = doc.IgnoredAppsInput ?? string.Empty;
             _launchAtLogin = doc.LaunchAtLogin;
             _autoPasteEnabled = doc.AutoPasteEnabled;
+            _capturePaused = doc.CapturePaused;
             _privacyFilteringEnabled = doc.PrivacyFilteringEnabled;
             _capturePhoneClipboard = doc.CapturePhoneClipboard;
             _languageCode = NormalizeLanguage(doc.LanguageCode);
@@ -349,6 +357,7 @@ public sealed class AppSettingsService : INotifyPropertyChanged
                     IgnoredAppsInput = _ignoredAppsInput,
                     LaunchAtLogin = _launchAtLogin,
                     AutoPasteEnabled = _autoPasteEnabled,
+                    CapturePaused = _capturePaused,
                     PrivacyFilteringEnabled = _privacyFilteringEnabled,
                     CapturePhoneClipboard = _capturePhoneClipboard,
                     LanguageCode = _languageCode,
@@ -388,6 +397,7 @@ public sealed class AppSettingsService : INotifyPropertyChanged
         public string? IgnoredAppsInput { get; set; }
         public bool LaunchAtLogin { get; set; } = true;
         public bool AutoPasteEnabled { get; set; }
+        public bool CapturePaused { get; set; }
         public bool PrivacyFilteringEnabled { get; set; }
         public bool CapturePhoneClipboard { get; set; } = true;
         public string LanguageCode { get; set; } = "system";

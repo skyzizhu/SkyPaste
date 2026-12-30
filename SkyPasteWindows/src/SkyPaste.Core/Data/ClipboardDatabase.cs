@@ -364,6 +364,55 @@ public sealed class ClipboardDatabase
         transaction.Commit();
     }
 
+    // The private, unpooled connection owns the temporary table. Closing it discards
+    // the undo data even on exit. No write transaction remains open during the grace period.
+    internal sealed class DeletedBatch(SqliteConnection connection) : IDisposable
+    {
+        public void Restore(int limit)
+        {
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "INSERT OR IGNORE INTO clipboard_items SELECT * FROM deleted_batch";
+            command.ExecuteNonQuery();
+            Trim(connection, transaction, limit);
+            transaction.Commit();
+        }
+
+        public void Dispose() => connection.Dispose();
+    }
+
+    internal DeletedBatch DeleteWithUndo(IEnumerable<Guid> ids)
+    {
+        var connection = Open();
+        try
+        {
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "CREATE TEMP TABLE deleted_batch AS SELECT * FROM clipboard_items WHERE 0";
+            command.ExecuteNonQuery();
+            command.CommandText = "INSERT INTO deleted_batch SELECT * FROM clipboard_items WHERE id = $id";
+            var key = command.Parameters.Add("$id", SqliteType.Text);
+            command.Prepare();
+            foreach (var id in ids)
+            {
+                key.Value = id.ToString();
+                command.ExecuteNonQuery();
+            }
+            command.Parameters.Clear();
+            command.CommandText = "DELETE FROM clipboard_items WHERE id IN (SELECT id FROM deleted_batch)";
+            command.ExecuteNonQuery();
+            transaction.Commit();
+            return new DeletedBatch(connection);
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
     public void DeleteItem(Guid id)
     {
         using var connection = Open();

@@ -90,6 +90,22 @@ public sealed class ThumbnailProvider
     public const int RowMaxPixelSize = 160;
 
     private readonly ConcurrentDictionary<string, byte[]> _cache = new();
+    private readonly Queue<string> _keys = new();
+    private long _cacheBytes;
+
+    private void Remember(string key, byte[] bytes)
+    {
+        lock (_keys)
+        {
+            if (!_cache.TryAdd(key, bytes)) return;
+            _keys.Enqueue(key);
+            _cacheBytes += bytes.Length;
+            while (_keys.Count > 256 || _cacheBytes > 24 * 1024 * 1024)
+            {
+                if (_cache.TryRemove(_keys.Dequeue(), out var old)) _cacheBytes -= old.Length;
+            }
+        }
+    }
 
     public static ThumbnailProvider Shared { get; } = new();
 
@@ -111,7 +127,7 @@ public sealed class ThumbnailProvider
         // must not blank the row forever.
         if (bytes is { Length: > 0 })
         {
-            _cache[key] = bytes;
+            Remember(key, bytes);
             return bytes;
         }
         return null;
@@ -124,7 +140,9 @@ public sealed class ThumbnailProvider
         {
             return null;
         }
-        var key = path.ToLowerInvariant() + "#160";
+        string key;
+        try { key = path.ToLowerInvariant() + "#160#" + File.GetLastWriteTimeUtc(path).Ticks; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
         if (_cache.TryGetValue(key, out var cached) && cached.Length > 0)
         {
             return cached;
@@ -132,7 +150,7 @@ public sealed class ThumbnailProvider
         var bytes = ImageOptimizerService.CreateThumbnail(LoadFileBytes(path), RowMaxPixelSize);
         if (bytes is { Length: > 0 })
         {
-            _cache[key] = bytes;
+            Remember(key, bytes);
             return bytes;
         }
         return null;
@@ -152,6 +170,11 @@ public sealed class ThumbnailProvider
 
     public void Clear()
     {
-        _cache.Clear();
+        lock (_keys)
+        {
+            _cache.Clear();
+            _keys.Clear();
+            _cacheBytes = 0;
+        }
     }
 }

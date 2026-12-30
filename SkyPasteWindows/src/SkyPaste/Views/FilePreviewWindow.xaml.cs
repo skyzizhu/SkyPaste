@@ -42,6 +42,7 @@ public partial class FilePreviewWindow : Window
         L10n.LanguageChanged += ApplyLocalization;
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
+        WindowWorkArea.Track(this);
         WindowCloseShortcut.Enable(this);
 
         Loaded += async (_, _) => await LoadPreviewModeAsync();
@@ -401,8 +402,13 @@ public partial class FilePreviewWindow : Window
     private void OnReveal(object sender, RoutedEventArgs e) =>
         _app.Coordinator.RevealInExplorer(_item.Content.FilePaths ?? Array.Empty<string>());
 
-    private void OnOpen(object sender, RoutedEventArgs e) =>
-        _app.Coordinator.OpenPaths(_item.Content.FilePaths ?? Array.Empty<string>());
+    private void OnOpen(object sender, RoutedEventArgs e)
+    {
+        if (ExportItem() is not { } item) return;
+        if (!item.IsImage) _app.Coordinator.OpenPaths(item.Content.FilePaths ?? Array.Empty<string>());
+        else if (DragOutService.MaterializeImage(item) is { } path) _app.Coordinator.OpenPaths(new[] { path });
+        else _app.Toast.Show(L10n.T("preview.unavailable_message"));
+    }
 
     private void OnFavorite(object sender, RoutedEventArgs e)
     {

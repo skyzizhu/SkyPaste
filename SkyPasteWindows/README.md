@@ -45,7 +45,12 @@ SkyPaste 的 Windows 版支持保存、搜索、预览和收藏文本、链接�
 
 要求：.NET 8 SDK（Windows / macOS / Linux 均可构建）。目标系统为兼容 x64 的 Windows 10 2004（Build 19041）及以上和 Windows 11。
 
-在 Windows 上安装 Inno Setup 6.3 或更新版本后，从 `SkyPasteWindows` 运行以下命令生成 x64 安装器和便携包。产物位于 `output/`。
+在 Windows 上安装 Inno Setup 6.5 或更新版本（包含日语、韩语、法语语言文件）后，从 `SkyPasteWindows` 运行以下命令生成 x64 安装器和便携包。产物默认位于 `output/`，也可以通过 `-OutputDirectory` 指定其他目录。
+
+- 在线安装包使用系统的 .NET 8 桌面运行时，适合日常分发。仅在缺少运行时时联网下载，并在执行前校验签名。
+- 离线安装包内置运行时。由 Inno Setup 对整个单文件程序统一压缩，减少重复压缩带来的下载开销，安装后的主程序占用空间会增加。
+- 本地脚本单独生成内部压缩的便携程序，ZIP 中仅保留可执行文件和许可证。
+- 运行 `SkyPaste.exe --verify-package` 会加载界面资源、六种语言和内存 SQLite 数据库后退出。退出码 0 表示自检通过。此模式不会启动剪贴板监听或访问历史库。
 
 ```powershell
 .\scripts\Build-Windows.ps1

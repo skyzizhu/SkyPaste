@@ -83,11 +83,11 @@ struct MenuBarClipboardView: View {
     }
 
     private var selectedFilterChipFill: Color {
-        colorScheme == .dark ? .white : Color.accentColor.opacity(0.16)
+        Color.accentColor.opacity(colorScheme == .dark ? 0.32 : 0.16)
     }
 
     private var selectedFilterChipText: Color {
-        colorScheme == .dark ? .black : Color.accentColor
+        Color.primary
     }
 
     private func filterChipTextColor(for filter: ClipboardFilter) -> Color {
@@ -144,7 +144,7 @@ struct MenuBarClipboardView: View {
 
     private func refreshPresentation() {
         presentation = Self.makePresentation(
-            filteredItems: selectedFilter == .favorites
+            filteredItems: selectedFilter == .favorites || !store.appliedSearchText.isEmpty
                 ? filteredItemsForSelectedScope
                 : Array(filteredItemsForSelectedScope.prefix(80)),
             selectedFilter: selectedFilter
@@ -276,14 +276,14 @@ struct MenuBarClipboardView: View {
 
     private var searchButtonFill: Color {
         if isSearchActive {
-            return colorScheme == .dark ? Color.white.opacity(0.96) : Color.accentColor.opacity(0.16)
+            return selectedFilterChipFill
         }
         return colorScheme == .dark ? Color(nsColor: .controlBackgroundColor) : Color.white.opacity(0.82)
     }
 
     private var searchButtonForeground: Color {
         if isSearchActive {
-            return colorScheme == .dark ? .black : Color.accentColor
+            return selectedFilterChipText
         }
         return Color.primary.opacity(colorScheme == .dark ? 0.84 : 0.76)
     }
@@ -312,6 +312,7 @@ struct MenuBarClipboardView: View {
             }
             filterBar
             contentArea
+            HistoryStatusView(store: store, settings: settings)
             footer
         }
         .padding(12)
@@ -336,11 +337,7 @@ struct MenuBarClipboardView: View {
             isSearchVisible = !store.appliedSearchText.isEmpty
             loadSourceAppIconsSoon()
         }
-        .onReceive(store.$items) { _ in
-            validateSourceAppSelection()
-            refreshPresentation()
-        }
-        .onReceive(store.$filteredItemsByFilter) { _ in
+        .onChange(of: store.presentationRevision) { _, _ in
             validateSourceAppSelection()
             refreshPresentation()
         }
@@ -546,6 +543,16 @@ struct MenuBarClipboardView: View {
             }
             .buttonStyle(.plain)
             .help(L10n.tr("stats.title"))
+
+            Button { settings.capturePaused.toggle() } label: {
+                Image(systemName: settings.capturePaused ? "play.circle.fill" : "pause.circle")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(settings.capturePaused ? Color.accentColor : Color.secondary)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.tr(settings.capturePaused ? "history.resume" : "history.pause"))
+            .accessibilityLabel(L10n.tr(settings.capturePaused ? "history.resume" : "history.pause"))
 
             Button(action: toggleSearch) {
                 Image(systemName: isSearchActive ? "magnifyingglass.circle.fill" : "magnifyingglass")

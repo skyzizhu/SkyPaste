@@ -263,8 +263,67 @@ private final class RowMouseDownEventCoordinator {
     }
 }
 
+struct LibraryStorage {
+    var history: Int64 = 0
+    var statistics: Int64 = 0
+    var cache: Int64 = 0
+    var reclaimable: Int64 = 0
+    var partial = false
+
+    static func inspect(history: URL?, cache: URL, clear: Bool, ageHours: Int = 1) -> Self {
+        let manager = FileManager.default
+        var usage = Self()
+        func size(_ url: URL) -> Int64 {
+            ["", "-wal", "-shm"].reduce(Int64(0)) { sum, suffix in
+                let path = url.path + suffix
+                guard manager.fileExists(atPath: path) else { return sum }
+                do {
+                    let attrs = try manager.attributesOfItem(atPath: path)
+                    return sum + ((attrs[.size] as? NSNumber)?.int64Value ?? 0)
+                } catch {
+                    usage.partial = true
+                    return sum
+                }
+            }
+        }
+        if let history {
+            usage.history = size(history)
+            usage.statistics = size(history.deletingLastPathComponent().appendingPathComponent("statistics.sqlite"))
+        }
+        guard manager.fileExists(atPath: cache.path) else { return usage }
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .contentModificationDateKey, .fileSizeKey]
+        let cutoff = Date().addingTimeInterval(-Double(max(1, ageHours)) * 3600)
+        do {
+            guard try cache.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == false else { return usage }
+            let files = try manager.contentsOfDirectory(at: cache, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+            for url in files {
+                let name = url.deletingPathExtension().lastPathComponent
+                guard ["png", "jpg", "tiff"].contains(url.pathExtension), name.count >= 38,
+                      name.dropLast(36).last == "-", UUID(uuidString: String(name.suffix(36))) != nil else { continue }
+                do {
+                    let values = try url.resourceValues(forKeys: keys)
+                    guard values.isRegularFile == true, values.isSymbolicLink == false else { continue }
+                    let bytes = Int64(values.fileSize ?? 0)
+                    if let date = values.contentModificationDate, date < cutoff {
+                        if clear {
+                            do { try manager.removeItem(at: url); continue }
+                            catch { usage.partial = true }
+                        }
+                        usage.reclaimable += bytes
+                    }
+                    usage.cache += bytes
+                } catch { usage.partial = true }
+            }
+        } catch { usage.partial = true }
+        return usage
+    }
+}
+
 struct ClipboardRowDragPayload {
-    private static let temporaryImageExpiration: TimeInterval = 48 * 60 * 60
+    static var temporaryImageDirectory: URL {
+        URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+            .appendingPathComponent("SkyPasteDragItems", isDirectory: true)
+    }
 
     enum PayloadKind {
         case imageFile(URL)
@@ -326,12 +385,11 @@ struct ClipboardRowDragPayload {
         guard !data.isEmpty else { return nil }
 
         let fileManager = FileManager.default
-        let directory = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
-            .appendingPathComponent("SkyPasteDragItems", isDirectory: true)
+        let directory = temporaryImageDirectory
 
         do {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
-            removeExpiredTemporaryFiles(in: directory, fileManager: fileManager)
+            _ = LibraryStorage.inspect(history: nil, cache: directory, clear: true, ageHours: 48)
         } catch {
             return nil
         }
@@ -477,24 +535,6 @@ struct ClipboardRowDragPayload {
         let cleanName = cleaned.isEmpty ? fallback : cleaned
         let nameWithoutExtension = (cleanName as NSString).deletingPathExtension
         return nameWithoutExtension.isEmpty ? fallback : nameWithoutExtension
-    }
-
-    private static func removeExpiredTemporaryFiles(in directory: URL, fileManager: FileManager) {
-        guard let urls = try? fileManager.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        ) else {
-            return
-        }
-
-        let expirationDate = Date().addingTimeInterval(-temporaryImageExpiration)
-        for url in urls {
-            let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-            if modified.map({ $0 < expirationDate }) ?? false {
-                try? fileManager.removeItem(at: url)
-            }
-        }
     }
 
     private static func itemKind(for url: URL) -> ClipboardFileSystemItemKind {

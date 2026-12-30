@@ -61,10 +61,10 @@
   <data name="app.debug_title" xml:space="preserve"><value>SkyPaste デバッグ</value></data>
   <data name="app.menu_title" xml:space="preserve"><value>SkyPaste</value></data>
   <data name="menu.clipboard" xml:space="preserve"><value>クリップボード</value></data>
-  <data name="menu.clipboard_manager" xml:space="preserve"><value>Clipboard Manager</value></data>
+  <data name="menu.clipboard_manager" xml:space="preserve"><value>クリップボードマネージャー</value></data>
   <data name="menu.double_click_to_copy" xml:space="preserve"><value>ダブルクリックでコピー</value></data>
-  <data name="menu.right_click_to_copy" xml:space="preserve"><value>Clipboard Manager</value></data>
-  <data name="menu.command_c_copy" xml:space="preserve"><value>ctrl+c コピー</value></data>
+  <data name="menu.right_click_to_copy" xml:space="preserve"><value>右クリックでコピー</value></data>
+  <data name="menu.command_c_copy" xml:space="preserve"><value>Ctrl+C コピー</value></data>
   <data name="menu.copy" xml:space="preserve"><value>コピー</value></data>
   <data name="menu.open_item" xml:space="preserve"><value>開く</value></data>
   <data name="menu.open_file" xml:space="preserve"><value>ファイルを開く</value></data>
@@ -137,14 +137,14 @@
   <data name="debug.name_prefix" xml:space="preserve"><value>名前: %@ • </value></data>
   <data name="debug.title" xml:space="preserve"><value>クリップボードデバッグ</value></data>
   <data name="debug.refresh" xml:space="preserve"><value>更新</value></data>
-  <data name="debug.change_count" xml:space="preserve"><value>changeCount: %d</value></data>
-  <data name="debug.decoded" xml:space="preserve"><value>decoded: %@</value></data>
-  <data name="debug.raw_types" xml:space="preserve"><value>raw types</value></data>
-  <data name="debug.preview" xml:space="preserve"><value>preview</value></data>
+  <data name="debug.change_count" xml:space="preserve"><value>変更回数：%d</value></data>
+  <data name="debug.decoded" xml:space="preserve"><value>デコード結果：%@</value></data>
+  <data name="debug.raw_types" xml:space="preserve"><value>元の形式</value></data>
+  <data name="debug.preview" xml:space="preserve"><value>プレビュー</value></data>
   <data name="debug.empty" xml:space="preserve"><value>(空)</value></data>
   <data name="hotkey.ctrl" xml:space="preserve"><value>Cmd</value></data>
   <data name="hotkey.shift" xml:space="preserve"><value>Shift</value></data>
-  <data name="hotkey.alt" xml:space="preserve"><value>Option</value></data>
+  <data name="hotkey.alt" xml:space="preserve"><value>Alt</value></data>
   <data name="hotkey.control" xml:space="preserve"><value>Control</value></data>
   <data name="hotkey.keycode" xml:space="preserve"><value>キーコード %u</value></data>
   <data name="appearance.system" xml:space="preserve"><value>システムに従う</value></data>
@@ -368,4 +368,35 @@
   <data name="transfer.removeHint" xml:space="preserve"><value>履歴のみ削除し、保存済みファイルは残します。</value></data>
   <data name="transfer.clear" xml:space="preserve"><value>完了・期限切れを消去</value></data>
   <data name="transfer.clearPrompt" xml:space="preserve"><value>履歴 %d 件を削除しますか？外部に保存したファイルは残ります。</value></data>
+  <data name="preview.mark_pen" xml:space="preserve"><value>ペン</value></data>
+  <data name="preview.mark_rectangle" xml:space="preserve"><value>長方形</value></data>
+  <data name="preview.mark_ellipse" xml:space="preserve"><value>楕円</value></data>
+  <data name="preview.mark_arrow" xml:space="preserve"><value>矢印</value></data>
+  <data name="preview.mark_text" xml:space="preserve"><value>テキスト</value></data>
+  <data name="preview.mark_mosaic" xml:space="preserve"><value>モザイク</value></data>
+  <data name="preview.mark_blur" xml:space="preserve"><value>ぼかし</value></data>
+  <data name="preview.mark_crop" xml:space="preserve"><value>切り抜き</value></data>
+  <data name="preview.mark_strength" xml:space="preserve"><value>強さ</value></data>
+  <data name="preview.mark_size" xml:space="preserve"><value>文字サイズ</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>文字を入力し、画像をクリックして配置</value></data>
+  <data name="preview.mark_crop_hint" xml:space="preserve"><value>残す範囲をドラッグで選択。取り消しで復元できます</value></data>
+  <data name="preview.mark_region_hint" xml:space="preserve"><value>処理する範囲をドラッグで選択</value></data>
+  <data name="preview.mark_square_hint" xml:space="preserve"><value>Shift を押しながらドラッグすると正方形または正円に</value></data>
+  <data name="history.pause" xml:space="preserve"><value>クリップボードの監視を一時停止</value></data>
+  <data name="history.paused" xml:space="preserve"><value>監視を一時停止中</value></data>
+  <data name="history.resume" xml:space="preserve"><value>監視を再開</value></data>
+  <data name="history.pause_hint" xml:space="preserve"><value>新しいコピーの記録と送信を停止します。他のパソコンからの受信は継続します。</value></data>
+  <data name="history.undo" xml:space="preserve"><value>取り消す</value></data>
+  <data name="history.deleted" xml:space="preserve"><value>%d 件を削除 · 5 秒以内に取り消せます</value></data>
+  <data name="history.restore_failed" xml:space="preserve"><value>削除した項目を復元できません。</value></data>
+  <data name="history.filters" xml:space="preserve"><value>絞り込み条件を組み合わせる</value></data>
+  <data name="history.local" xml:space="preserve"><value>このコンピュータ</value></data>
+  <data name="history.week" xml:space="preserve"><value>過去7日間</value></data>
+  <data name="history.example" xml:space="preserve"><value>例 today fav app:Chrome exclude:下書き</value></data>
+  <data name="library.storage" xml:space="preserve"><value>ストレージ</value></data>
+  <data name="library.clear" xml:space="preserve"><value>キャッシュを消去</value></data>
+  <data name="library.summary" xml:space="preserve"><value>履歴 %@  ·  統計 %@  ·  キャッシュ %@  ·  削除可能 %@</value></data>
+  <data name="library.cache_hint" xml:space="preserve"><value>サムネイルと1時間以上前の一時画像を消去します。履歴と受信ファイルは残ります。</value></data>
+  <data name="library.partial" xml:space="preserve"><value>一部のファイルにアクセスできませんでした。</value></data>
+  <data name="library.cleared" xml:space="preserve"><value>消去しました。直近1時間の一時画像は残ります。</value></data>
 </root>

@@ -411,6 +411,9 @@
 
                     <GroupBox x:Name="SectionLibrary" Header="Library" Visibility="Collapsed">
                         <StackPanel Margin="4,6,4,4">
+                            <CheckBox x:Name="PauseCapture" Margin="0,0,0,3" IsChecked="{Binding CapturePaused, Mode=TwoWay}" />
+                            <TextBlock x:Name="PauseHint" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14"
+                                       Foreground="{DynamicResource Text.Secondary}" />
                             <TextBlock x:Name="MaxRecordsValue" Text="Max records: 200"
                                        Foreground="{DynamicResource Text.Primary}" />
                             <Slider x:Name="HistoryLimitSlider" Minimum="20" Maximum="1000" TickFrequency="20"
@@ -419,6 +422,18 @@
                                     primitives:Thumb.DragCompleted="OnHistoryLimitDragCompleted" />
                             <TextBlock x:Name="HistoryHint" FontSize="12" TextWrapping="Wrap"
                                        Foreground="{DynamicResource Text.Secondary}" Margin="0,4,0,0" />
+                            <Border Height="1" Background="{DynamicResource Divider}" Margin="0,15,0,13" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" x:Name="ClearCache" Style="{DynamicResource CapsuleButton}"
+                                        Margin="10,0,0,0" VerticalAlignment="Center" Click="OnClearCache" />
+                                <StackPanel>
+                                    <TextBlock x:Name="StorageTitle" FontWeight="SemiBold" Foreground="{DynamicResource Text.Primary}" />
+                                    <TextBlock x:Name="StorageSummary" Margin="0,5,0,0" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Text.Primary}" FontSize="12" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock x:Name="CacheHint" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource Text.Secondary}" />
                             <Border Height="1" Background="{DynamicResource Divider}" Margin="0,15,0,13" />
                             <TextBlock x:Name="IgnoreAppsLabel" Text="Ignore Apps" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Text.Primary}" />

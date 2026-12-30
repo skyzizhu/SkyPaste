@@ -43,6 +43,9 @@ public sealed class ClipboardStore
         LoadInitial();
     }
 
+    public LibraryStorage InspectStorage(string cachePath, bool clear) =>
+        LibraryStorage.Inspect(_database.DatabasePath, _statistics.DatabasePath, cachePath, clear);
+
     public string? StartupNotice { get; private set; }
 
     private void LoadInitial()
@@ -91,8 +94,11 @@ public sealed class ClipboardStore
     public void Add(ClipboardItem rawItem, bool publishLocalCopy = false) =>
         Add(rawItem, publishLocalCopy, refreshTop: publishLocalCopy);
 
-    public void RecordHistoryCopy(ClipboardItem item) =>
+    public void RecordHistoryCopy(ClipboardItem item)
+    {
+        if (_settings.CapturePaused) return;
         Add(RecreateWithTimestamp(item, DateTime.UtcNow, item.Id), publishLocalCopy: false, refreshTop: true, recordStatistic: false);
+    }
 
     private void Add(ClipboardItem rawItem, bool publishLocalCopy, bool refreshTop, bool recordStatistic = true)
     {
@@ -363,26 +369,27 @@ public sealed class ClipboardStore
     private static Dictionary<ClipboardFilter, IReadOnlyList<ClipboardItem>> MakeFilteredItemsByFilter(
         IReadOnlyList<ClipboardItem> items, SearchQuery query, CancellationToken token)
     {
-        var matched = new List<ClipboardItem>(items.Count);
-        foreach (var item in items)
-        {
-            if (query.Matches(item))
-            {
-                matched.Add(item);
-            }
-            token.ThrowIfCancellationRequested();
-        }
-
         var buckets = new Dictionary<ClipboardFilter, List<ClipboardItem>>();
         foreach (var filter in ClipboardFilterExtensions.DefaultDisplayOrder)
         {
             buckets[filter] = new List<ClipboardItem>();
         }
-        foreach (var item in matched)
+        var search = !query.IsEmpty;
+        foreach (var item in items)
         {
+            token.ThrowIfCancellationRequested();
+            if (search && !query.Matches(item)) continue;
+            // A local file may live on a slow network volume. Stat each path once per pass.
+            var kinds = item.IsFileCollection && item.Content.FileOffer is null ? item.FileSystemKinds : null;
             foreach (var filter in ClipboardFilterExtensions.DefaultDisplayOrder)
             {
-                if (filter.Matches(item))
+                var matches = filter switch
+                {
+                    ClipboardFilter.File when kinds != null => kinds.Contains(FileSystemItemKind.File),
+                    ClipboardFilter.Folder when kinds != null => kinds.Contains(FileSystemItemKind.Folder),
+                    _ => filter.Matches(item),
+                };
+                if (matches)
                 {
                     buckets[filter].Add(item);
                 }
@@ -512,18 +519,62 @@ public sealed class ClipboardStore
 
     public bool DeleteItem(ClipboardItem item) => DeleteItems([item.Id]);
 
+    private ClipboardDatabase.DeletedBatch? _deletedBatch;
+    private List<ClipboardItem> _removed = [];
+    private long _undoDeadline;
+    public int UndoCount => Environment.TickCount64 < _undoDeadline ? _removed.Count : 0;
+    public event Action? UndoChanged;
+
     public bool DeleteItems(IReadOnlyCollection<Guid> ids)
     {
+        var keys = ids.ToHashSet();
+        var removed = Items.Where(item => keys.Contains(item.Id)).ToList();
+        if (removed.Count == 0) return true;
         try
         {
-            ClipboardDatabase.DeleteItems(_database.DatabasePath, ids);
+            var batch = _database.DeleteWithUndo(keys);
+            _deletedBatch?.Dispose();
+            _deletedBatch = batch;
+            _removed = removed;
+            _undoDeadline = Environment.TickCount64 + 5000;
+            _ = ExpireUndoAsync(batch);
         }
         catch (SqliteException error)
         {
             Debug.WriteLine($"Clipboard history delete failed: {error.SqliteErrorCode}");
             return false;
         }
-        Items.RemoveAll(i => ids.Contains(i.Id));
+        Items.RemoveAll(i => keys.Contains(i.Id));
+        UpdateFilteredItemsSync();
+        UndoChanged?.Invoke();
+        return true;
+    }
+
+    private async Task ExpireUndoAsync(ClipboardDatabase.DeletedBatch batch)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        if (ReferenceEquals(_deletedBatch, batch)) DiscardUndo();
+    }
+
+    public void DiscardUndo()
+    {
+        _deletedBatch?.Dispose();
+        _deletedBatch = null;
+        _removed = [];
+        _undoDeadline = 0;
+        UndoChanged?.Invoke();
+    }
+
+    public bool UndoDelete()
+    {
+        if (_deletedBatch is null || UndoCount == 0) return false;
+        try { _deletedBatch.Restore(_settings.HistoryLimit); }
+        catch (SqliteException) { return false; }
+        var ids = Items.Select(i => i.Id).ToHashSet();
+        var fingerprints = Items.Select(i => i.Fingerprint).ToHashSet();
+        Items.AddRange(_removed.Where(i => ids.Add(i.Id) && fingerprints.Add(i.Fingerprint)));
+        Items = ApplyingHistoryLimit(Items.OrderByDescending(i => i.CreatedAt), _settings.HistoryLimit).ToList();
+        DiscardUndo();
         UpdateFilteredItemsSync();
         return true;
     }

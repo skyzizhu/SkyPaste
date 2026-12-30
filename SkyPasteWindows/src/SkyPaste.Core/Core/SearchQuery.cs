@@ -17,6 +17,7 @@ public enum SearchDateScope
 {
     Today,
     Yesterday,
+    LastSevenDays,
 }
 
 public enum SearchSourceScope
@@ -71,13 +72,31 @@ public sealed class SearchQuery
     };
 
     private readonly string[] _terms;
+    private readonly List<string> _apps = [];
+    private readonly List<string> _excluded = [];
+
+    // Allow app:"Visual Studio" and quoted phrases without treating the spaces as AND.
+    public static IEnumerable<string> Tokens(string raw)
+    {
+        bool quoted = false;
+        int start = 0;
+        for (int i = 0; i < raw.Length; i++)
+        {
+            if (raw[i] == '"') quoted = !quoted;
+            if (quoted || !char.IsWhiteSpace(raw[i])) continue;
+            if (start < i) yield return raw[start..i];
+            start = i + 1;
+        }
+        if (start < raw.Length) yield return raw[start..];
+    }
+
 
     public SearchQuery(string rawValue)
     {
         RawValue = rawValue ?? string.Empty;
         var lowered = RawValue.Trim().ToLowerInvariant();
         var terms = new List<string>();
-        foreach (var token in lowered.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var token in Tokens(lowered))
         {
             if (FavoriteTokens.Contains(token))
             {
@@ -90,6 +109,18 @@ public sealed class SearchQuery
             else if (YesterdayTokens.Contains(token))
             {
                 Dates.Add(SearchDateScope.Yesterday);
+            }
+            else if (token == "date:7d")
+            {
+                Dates.Add(SearchDateScope.LastSevenDays);
+            }
+            else if (token.StartsWith("app:", StringComparison.Ordinal) && token.Length > 4)
+            {
+                _apps.Add(token[4..].Trim('"'));
+            }
+            else if (token.StartsWith("exclude:", StringComparison.Ordinal) && token.Length > 8)
+            {
+                _excluded.Add(token[8..].Trim('"'));
             }
             else if (TypeTokens.TryGetValue(token, out var type))
             {
@@ -109,7 +140,8 @@ public sealed class SearchQuery
             }
             else
             {
-                terms.Add(token);
+                var term = token.Trim('"');
+                if (term.Length != 0) terms.Add(term);
             }
         }
         _terms = terms.ToArray();
@@ -123,7 +155,7 @@ public sealed class SearchQuery
     public HashSet<SearchDateScope> Dates { get; } = new();
     public IReadOnlyList<string> Terms => _terms;
 
-    public bool IsEmpty => !FavoritesOnly && Types.Count == 0 && Sources.Count == 0 && Dates.Count == 0 && _terms.Length == 0;
+    public bool IsEmpty => !FavoritesOnly && Types.Count == 0 && Sources.Count == 0 && Dates.Count == 0 && _terms.Length == 0 && _apps.Count == 0 && _excluded.Count == 0;
 
     public bool Matches(ClipboardItem item)
     {
@@ -143,7 +175,14 @@ public sealed class SearchQuery
         {
             return false;
         }
+        if (_apps.Count > 0 && !_apps.Any(app =>
+            item.SourceApp?.Name.Contains(app, StringComparison.OrdinalIgnoreCase) == true ||
+            item.SourceApp?.ProcessId.Contains(app, StringComparison.OrdinalIgnoreCase) == true ||
+            item.DeviceName?.Contains(app, StringComparison.OrdinalIgnoreCase) == true)) return false;
+        if (_terms.Length == 0 && _excluded.Count == 0) return true;
         var searchable = item.SearchableText;
+        foreach (var excluded in _excluded)
+            if (excluded.Length > 0 && searchable.Contains(excluded, StringComparison.Ordinal)) return false;
         foreach (var term in _terms)
         {
             if (!searchable.Contains(term, StringComparison.Ordinal))
@@ -158,7 +197,7 @@ public sealed class SearchQuery
         type switch
         {
             SearchItemTypeScope.Text => item.IsPlainText,
-            SearchItemTypeScope.Image => item.IsImage,
+            SearchItemTypeScope.Image => item.IsImage || item.ContainsImageFiles,
             SearchItemTypeScope.File => item.ContainsFiles,
             SearchItemTypeScope.Folder => item.ContainsFolders,
             SearchItemTypeScope.Code => item.IsCode,
@@ -182,6 +221,7 @@ public sealed class SearchQuery
         var today = DateTime.Today;
         return scope switch
         {
+            SearchDateScope.LastSevenDays => local >= today.AddDays(-6) && local <= today,
             SearchDateScope.Today => local == today,
             SearchDateScope.Yesterday => local == today.AddDays(-1),
             _ => false,

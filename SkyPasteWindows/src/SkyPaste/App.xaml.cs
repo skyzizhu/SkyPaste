@@ -34,6 +34,34 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // Exercise the bundled resources and native SQLite without opening the user's library.
+        if (e.Args is ["--verify-package"])
+        {
+            try
+            {
+                using var probe = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:");
+                probe.Open();
+                var resources = new System.Resources.ResourceManager(
+                    "SkyPaste.Core.Localization.Strings", typeof(L10n).Assembly);
+                foreach (var language in new[] { "en", "zh-Hans", "zh-Hant", "ja", "ko", "fr" })
+                {
+                    var culture = language == "en" ? System.Globalization.CultureInfo.InvariantCulture
+                        : System.Globalization.CultureInfo.GetCultureInfo(language);
+                    if (resources.GetResourceSet(culture, true, false)?.GetString("section.today") is null)
+                    {
+                        Shutdown(1);
+                        return;
+                    }
+                }
+                Shutdown(TryFindResource("Text.Primary") != null ? 0 : 1);
+            }
+            catch (Exception)
+            {
+                Shutdown(1);
+            }
+            return;
+        }
+
         if (e.Args is ["--set-launch-at-login=on"] or ["--set-launch-at-login=off"])
         {
             Settings = new AppSettingsService();
@@ -238,6 +266,7 @@ public partial class App : Application
     {
         TrayIcon?.Dispose();
         Monitor?.Dispose();
+        Store?.DiscardUndo();
         HotKeys?.Dispose();
         DesktopSync?.Dispose();
         Transfers?.Flush();

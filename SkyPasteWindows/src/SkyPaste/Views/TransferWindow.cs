@@ -34,6 +34,7 @@ internal sealed class TransferWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         SetResourceReference(BackgroundProperty, "Window.Background");
         SetResourceReference(ForegroundProperty, "Text.Primary");
+        WindowWorkArea.Track(this);
         WindowCloseShortcut.Enable(this);
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
         var layout = new DockPanel { Margin = new Thickness(20) };
@@ -171,7 +172,7 @@ internal sealed class TransferWindow : Window
         var glyph = new TextBlock { Text = entries.Any(e => e.Directory) ? "\uE8B7" : "\uE8A5", FontSize = 23,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         glyph.SetResourceReference(FontFamilyProperty, "GlyphFont");
-        glyph.SetResourceReference(ForegroundProperty, "AccentBrush");
+        glyph.SetResourceReference(ForegroundProperty, "AccentTextBrush");
         var badge = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(10),
             Child = glyph, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         badge.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");

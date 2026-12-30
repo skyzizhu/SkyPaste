@@ -11,7 +11,7 @@ namespace SkyPaste.Services;
 
 /// <summary>
 /// Finder-style stacked drag preview (mac ClipboardDragPreviewComposer):
-/// renders up to 3 stacked thumbnails into a 96x96Bitmap + TEXT drag image
+/// renders up to 3 stacked thumbnails into a DPI-scaled bitmap + TEXT drag image
 /// (DADs) data and attaches it via IDragSourceHelper so Explorer shows the
 /// custom preview instead of the default ghost rectangle.
 /// </summary>
@@ -89,7 +89,7 @@ public static class DragPreviewService
                 new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
                 12,
                 Brushes.White,
-                1.25);
+                scale);
             context.DrawText(text, new Point(badgeX + 9.5 - text.Width / 2, badgeY + 9.5 - text.Height / 2));
         }
         else if (item.IsFileCollection && item.Content.FilePaths is { Count: > 1 })
@@ -107,7 +107,7 @@ public static class DragPreviewService
                 new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
                 11,
                 Brushes.White,
-                1.25);
+                scale);
             context.DrawText(text, new Point(badgeX + 9.5 - text.Width / 2, badgeY + 9.5 - text.Height / 2));
         }
     }
@@ -160,19 +160,19 @@ public static class DragPreviewService
     /// Writes the drag-image data (DragDropHelper formats) into the DataObject so
     /// the shell's IDragSourceHelper path renders our preview in Explorer.
     /// </summary>
-    public static void AttachPreview(ClipboardItem item, DataObject dataObject)
+    public static MemoryStream? AttachPreview(ClipboardItem item, DataObject dataObject, Visual source)
     {
-        var pixels = RenderPreviewPixels(item, CanvasSize);
-        if (pixels is null)
-        {
-            return;
-        }
+        var scale = VisualTreeHelper.GetDpi(source).DpiScaleX;
+        var pixelSize = (int)Math.Round(CanvasSize * scale);
+        var offset = (int)Math.Round((CanvasSize - PreviewSize) * scale / 2);
+        var pixels = RenderPreviewPixels(item, pixelSize);
+        if (pixels is null) return null;
 
         // DragDropHelper drop description / image formats (DADs).
         var header = new SHDRAGIMAGE
         {
-            sizeDragImage = new SIZE { cx = CanvasSize, cy = CanvasSize },
-            ptOffset = new POINT { x = CanvasSize / 2 - PreviewSize / 2, y = CanvasSize / 2 - PreviewSize / 2 },
+            sizeDragImage = new SIZE { cx = pixelSize, cy = pixelSize },
+            ptOffset = new POINT { x = offset, y = offset },
             crColorHighlight = 0,
         };
         var headerBytes = StructToBytes(header);
@@ -180,10 +180,12 @@ public static class DragPreviewService
         Buffer.BlockCopy(headerBytes, 0, payload, 0, headerBytes.Length);
         Buffer.BlockCopy(pixels, 0, payload, headerBytes.Length, pixels.Length);
 
-        using var stream = new MemoryStream(payload);
+        // Explorer can request DragImageBits during DoDragDrop, after this method returns.
+        var stream = new MemoryStream(payload);
         dataObject.SetData("DragImageBits", stream);
         dataObject.SetData("DragContext", Array.Empty<byte>());
         dataObject.SetData("DropDescription", Array.Empty<byte>());
+        return stream;
     }
 
     private static byte[] StructToBytes(SHDRAGIMAGE structure)

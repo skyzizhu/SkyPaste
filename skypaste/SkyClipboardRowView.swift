@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ClipboardRowView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
 
     enum Style {
         case popover
@@ -117,6 +118,12 @@ struct ClipboardRowView: View {
             previewRequestKey = nil
             sourceBadgeIcon = nil
             sourceBadgeRequestKey = nil
+        }
+        .onChange(of: thumbnailPixels) {
+            if showsImageThumbnail {
+                loadedPreview = nil
+                loadPreviewIfNeeded()
+            }
         }
         .onChange(of: item.id) {
             loadedPreview = nil
@@ -421,21 +428,26 @@ struct ClipboardRowView: View {
         }
     }
 
+    private var thumbnailPixels: Int {
+        // Leave room for aspect-fill cropping of wide screenshots.
+        max(1, Int((iconSize * displayScale * 2).rounded(.up)))
+    }
+
     private func loadPreviewIfNeeded() {
         guard loadedPreview == nil else { return }
         if let data = item.previewImageData {
-            let requestKey = "\(item.id.uuidString)#image-data"
+            let requestKey = "\(item.id.uuidString)#image-data#\(thumbnailPixels)"
             previewRequestKey = requestKey
-            ClipboardPreviewImageProvider.shared.loadThumbnail(from: data, cacheKey: requestKey) { image in
+            ClipboardPreviewImageProvider.shared.loadThumbnail(from: data, cacheKey: requestKey, maxPixelSize: thumbnailPixels) { image in
                 guard previewRequestKey == requestKey else { return }
                 loadedPreview = image
             }
             return
         }
         if item.isSingleImageFile, let url = item.singleFileURL {
-            let requestKey = url.path
+            let requestKey = "\(url.path)#\(thumbnailPixels)"
             previewRequestKey = requestKey
-            ClipboardPreviewImageProvider.shared.loadThumbnail(at: url, maxPixelSize: 160) { image in
+            ClipboardPreviewImageProvider.shared.loadThumbnail(at: url, maxPixelSize: thumbnailPixels) { image in
                 guard previewRequestKey == requestKey else { return }
                 loadedPreview = image
             }

@@ -96,6 +96,7 @@ public sealed class StatisticsDatabase
     private static readonly long HourlyRetentionSeconds = 72 * 3600;
 
     private readonly string _path;
+    internal string DatabasePath => _path;
 
     public StatisticsDatabase(string path)
     {

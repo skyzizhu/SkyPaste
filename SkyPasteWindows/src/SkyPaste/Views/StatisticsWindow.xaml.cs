@@ -54,7 +54,7 @@ public partial class StatisticsWindow : Window
         Width = 820;
         MinWidth = 700;
         MinHeight = 520;
-        Height = Math.Clamp(SystemParameters.WorkArea.Height, MinHeight, 760);
+        Height = 760;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ShowInTaskbar = true;
         SetResourceReference(BackgroundProperty, "Window.Background");
@@ -62,6 +62,7 @@ public partial class StatisticsWindow : Window
         ApplyLocalization();
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
+        WindowWorkArea.Track(this);
         WindowCloseShortcut.Enable(this);
 
         TrendCanvas.SizeChanged += (_, _) =>
@@ -224,7 +225,7 @@ public partial class StatisticsWindow : Window
         {
             "hour" => dateTime.Date.AddHours(dateTime.Hour),
             "week" => dateTime.Date.AddDays(-((7 + (int)dateTime.DayOfWeek
-                - (int)CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek) % 7)),
+                - (int)L10n.Culture.DateTimeFormat.FirstDayOfWeek) % 7)),
             "month" => dateTime.Date.AddDays(1 - dateTime.Day),
             _ => dateTime.Date,
         };
@@ -459,7 +460,7 @@ public partial class StatisticsWindow : Window
                     Text = category.ToFilter().IconGlyph(),
                     FontFamily = (FontFamily)FindResource("GlyphFont"),
                     FontSize = 14,
-                    Foreground = accent,
+                    Foreground = (Brush)FindResource("Text.Primary"),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 },

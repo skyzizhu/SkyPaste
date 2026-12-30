@@ -24,6 +24,7 @@ public partial class ImagePreviewWindow : Window
         Closed += (_, _) => L10n.LanguageChanged -= ApplyLocalization;
 
         SourceInitialized += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
+        WindowWorkArea.Track(this);
         WindowCloseShortcut.Enable(this);
     }
 

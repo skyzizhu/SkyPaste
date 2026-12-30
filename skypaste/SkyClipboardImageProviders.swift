@@ -5,7 +5,15 @@ import ImageIO
 final class ClipboardPreviewImageProvider {
     static let shared = ClipboardPreviewImageProvider()
 
-    private let cache = NSCache<NSString, NSImage>()
+    private let cache: NSCache<NSString, NSImage> = {
+        let values = NSCache<NSString, NSImage>()
+        values.countLimit = 256
+        values.totalCostLimit = 32 * 1024 * 1024
+        return values
+    }()
+
+    func clear() { cache.removeAllObjects() }
+
     private let queue = DispatchQueue(label: "com.huaibor.skypaste.preview-image-provider", qos: .userInitiated)
 
     func loadThumbnail(at url: URL, maxPixelSize: Int, completion: @escaping (NSImage?) -> Void) {
@@ -18,7 +26,9 @@ final class ClipboardPreviewImageProvider {
         queue.async {
             let image = self.makeThumbnail(for: url, maxPixelSize: maxPixelSize)
             if let image {
-                self.cache.setObject(image, forKey: cacheKey)
+                let rep = image.representations.first
+                let pixels = max(1, rep?.pixelsWide ?? 1) * max(1, rep?.pixelsHigh ?? 1)
+                self.cache.setObject(image, forKey: cacheKey, cost: pixels * 4)
             }
             DispatchQueue.main.async {
                 completion(image)
@@ -26,7 +36,7 @@ final class ClipboardPreviewImageProvider {
         }
     }
 
-    func loadThumbnail(from data: Data, cacheKey rawCacheKey: String, completion: @escaping (NSImage?) -> Void) {
+    func loadThumbnail(from data: Data, cacheKey rawCacheKey: String, maxPixelSize: Int, completion: @escaping (NSImage?) -> Void) {
         let cacheKey = rawCacheKey as NSString
         if let cached = cache.object(forKey: cacheKey) {
             completion(cached)
@@ -34,9 +44,13 @@ final class ClipboardPreviewImageProvider {
         }
 
         queue.async {
-            let image = NSImage(data: data)
+            let source = CGImageSourceCreateWithData(data as CFData, nil)
+            let image = source.flatMap { self.makeThumbnail(from: $0, maxPixelSize: maxPixelSize) }
+                ?? NSImage(data: data)
             if let image {
-                self.cache.setObject(image, forKey: cacheKey)
+                let rep = image.representations.first
+                let pixels = max(1, rep?.pixelsWide ?? 1) * max(1, rep?.pixelsHigh ?? 1)
+                self.cache.setObject(image, forKey: cacheKey, cost: pixels * 4)
             }
             DispatchQueue.main.async {
                 completion(image)
@@ -50,6 +64,10 @@ final class ClipboardPreviewImageProvider {
             return NSImage(contentsOf: url)
         }
 
+        return makeThumbnail(from: source, maxPixelSize: maxPixelSize) ?? NSImage(contentsOf: url)
+    }
+
+    private func makeThumbnail(from source: CGImageSource, maxPixelSize: Int) -> NSImage? {
         let thumbnailOptions = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -58,7 +76,7 @@ final class ClipboardPreviewImageProvider {
         ] as CFDictionary
 
         guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions) else {
-            return NSImage(contentsOf: url)
+            return nil
         }
 
         return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
@@ -68,7 +86,15 @@ final class ClipboardPreviewImageProvider {
 final class ClipboardSourceAppIconProvider {
     static let shared = ClipboardSourceAppIconProvider()
 
-    private let cache = NSCache<NSString, NSImage>()
+    private let cache: NSCache<NSString, NSImage> = {
+        let values = NSCache<NSString, NSImage>()
+        values.countLimit = 256
+        values.totalCostLimit = 32 * 1024 * 1024
+        return values
+    }()
+
+    func clear() { cache.removeAllObjects() }
+
     private let queue = DispatchQueue(label: "com.huaibor.skypaste.source-app-icon-provider", qos: .utility)
 
     func loadIcon(for sourceApp: ClipboardSourceApp, completion: @escaping (NSImage?) -> Void) {
@@ -89,7 +115,9 @@ final class ClipboardSourceAppIconProvider {
             }
 
             if let image {
-                self.cache.setObject(image, forKey: cacheKey)
+                let rep = image.representations.first
+                let pixels = max(1, rep?.pixelsWide ?? 1) * max(1, rep?.pixelsHigh ?? 1)
+                self.cache.setObject(image, forKey: cacheKey, cost: pixels * 4)
             }
 
             DispatchQueue.main.async {

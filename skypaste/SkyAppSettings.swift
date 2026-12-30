@@ -191,6 +191,10 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    @Published var capturePaused: Bool {
+        didSet { defaults.set(capturePaused, forKey: Keys.capturePaused) }
+    }
+
     @Published var receiveUniversalClipboardEnabled: Bool {
         didSet {
             defaults.set(receiveUniversalClipboardEnabled, forKey: Keys.receiveUniversalClipboardEnabled)
@@ -306,6 +310,7 @@ final class AppSettings: ObservableObject {
         static let launchAtLogin = "settings.launchAtLogin"
         static let autoPasteEnabled = "settings.autoPasteEnabled"
         static let privacyContentFilteringEnabled = "settings.privacyContentFilteringEnabled"
+        static let capturePaused = "settings.capturePaused"
         static let receiveUniversalClipboardEnabled = "settings.receiveUniversalClipboardEnabled"
         static let iCloudSyncEnabled = "settings.iCloudSyncEnabled"
         static let iCloudSyncUploadEnabled = "settings.iCloudSyncUploadEnabled"
@@ -330,6 +335,7 @@ final class AppSettings: ObservableObject {
         self.launchAtLogin = defaults.object(forKey: Keys.launchAtLogin) as? Bool ?? true
         self.autoPasteEnabled = defaults.object(forKey: Keys.autoPasteEnabled) as? Bool ?? !AppDistribution.isAppStoreBuild
         self.privacyContentFilteringEnabled = defaults.object(forKey: Keys.privacyContentFilteringEnabled) as? Bool ?? false
+        self.capturePaused = defaults.bool(forKey: Keys.capturePaused)
         self.receiveUniversalClipboardEnabled = defaults.object(forKey: Keys.receiveUniversalClipboardEnabled) as? Bool ?? true
         self.iCloudSyncEnabled = defaults.object(forKey: Keys.iCloudSyncEnabled) as? Bool ?? false
         self.iCloudSyncUploadEnabled = defaults.object(forKey: Keys.iCloudSyncUploadEnabled) as? Bool ?? true

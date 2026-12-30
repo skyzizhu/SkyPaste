@@ -67,11 +67,11 @@ struct PanelView: View {
     }
 
     private var selectedFilterChipFill: Color {
-        colorScheme == .dark ? .white : Color.accentColor.opacity(0.16)
+        Color.accentColor.opacity(colorScheme == .dark ? 0.32 : 0.16)
     }
 
     private var selectedFilterChipText: Color {
-        colorScheme == .dark ? .black : Color.accentColor
+        Color.primary
     }
 
     private func filterChipTextColor(for filter: ClipboardFilter) -> Color {
@@ -229,7 +229,7 @@ struct PanelView: View {
 
     private func deleteSelectedItems() {
         guard batchActionHasSelection else { return }
-        let deletedCount = batchSelection.count
+        batchFeedbackMessage = nil
         store.deleteItems(batchSelection)
         batchSelection.removeAll()
         refreshPresentation()
@@ -239,7 +239,6 @@ struct PanelView: View {
                 isBatchSelectionMode = false
             }
         }
-        showBatchFeedback(L10n.format("panel.batch_delete_success", deletedCount))
     }
 
     private func showBatchFeedback(_ message: String) {
@@ -366,14 +365,14 @@ struct PanelView: View {
 
     private var searchButtonFill: Color {
         if isSearchActive {
-            return colorScheme == .dark ? Color.white.opacity(0.96) : Color.accentColor.opacity(0.16)
+            return selectedFilterChipFill
         }
         return colorScheme == .dark ? Color(nsColor: .controlBackgroundColor) : Color.white.opacity(0.84)
     }
 
     private var searchButtonForeground: Color {
         if isSearchActive {
-            return colorScheme == .dark ? .black : Color.accentColor
+            return selectedFilterChipText
         }
         return Color.primary.opacity(colorScheme == .dark ? 0.84 : 0.76)
     }
@@ -408,6 +407,7 @@ struct PanelView: View {
                     batchFeedbackBanner(batchFeedbackMessage)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+                HistoryStatusView(store: store, settings: settings)
                 footer
             }
 
@@ -453,11 +453,7 @@ struct PanelView: View {
             isSearchVisible = !store.appliedSearchText.isEmpty
             loadSourceAppIconsSoon()
         }
-        .onReceive(store.$items) { _ in
-            validateSourceAppSelection()
-            refreshPresentation()
-        }
-        .onReceive(store.$filteredItemsByFilter) { _ in
+        .onChange(of: store.presentationRevision) { _, _ in
             validateSourceAppSelection()
             refreshPresentation()
         }
@@ -631,6 +627,16 @@ struct PanelView: View {
             .offset(y: -2)
 
             Spacer()
+
+            Button { settings.capturePaused.toggle() } label: {
+                Image(systemName: settings.capturePaused ? "play.circle.fill" : "pause.circle")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(settings.capturePaused ? Color.accentColor : Color.secondary)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.plain)
+            .help(L10n.tr(settings.capturePaused ? "history.resume" : "history.pause"))
+            .accessibilityLabel(L10n.tr(settings.capturePaused ? "history.resume" : "history.pause"))
 
             Button {
                 toggleSearch()

@@ -94,14 +94,15 @@ public sealed class AppCoordinator
     {
         try
         {
-            var width = (int)window.ActualWidth;
-            var height = (int)window.ActualHeight;
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(window);
+            var width = (int)Math.Ceiling(window.ActualWidth * dpi.DpiScaleX);
+            var height = (int)Math.Ceiling(window.ActualHeight * dpi.DpiScaleY);
             if (width <= 0 || height <= 0)
             {
                 return;
             }
             var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(
-                width, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, System.Windows.Media.PixelFormats.Pbgra32);
             bitmap.Render(window);
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));

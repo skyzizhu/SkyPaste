@@ -20,6 +20,7 @@ final class ClipboardStore: ObservableObject {
     @Published private(set) var filteredItemsByFilter: [ClipboardFilter: [ClipboardItem]] = [:]
     @Published private(set) var sourceAppOptionsByFilter: [ClipboardFilter: [ClipboardSourceAppOption]] = [:]
     @Published private(set) var appliedSearchText: String = ""
+    @Published private(set) var presentationRevision = 0
     @Published private(set) var statisticsRevision = 0
     @Published var startupNotice: String?
     var onLocalItemAdded: ((ClipboardItem) -> Void)?
@@ -29,6 +30,7 @@ final class ClipboardStore: ObservableObject {
 
     private let settings: AppSettings
     private let database: ClipboardDatabase?
+    var historyURL: URL? { database?.fileURL }
     private let statisticsStore: ClipboardStatisticsStore?
     private let filterQueue = DispatchQueue(label: "com.huaibor.skypaste.search-filter", qos: .userInitiated)
     private let databaseWriteQueue = DispatchQueue(label: "com.huaibor.skypaste.database-write", qos: .utility)
@@ -51,6 +53,7 @@ final class ClipboardStore: ObservableObject {
         if let database {
             do {
                 try database.clearAllSnippets()
+                try database.trimToLimit(settings.historyLimit)
                 items = try database.loadVisibleItems(historyLimit: settings.historyLimit).map { item in
                     var item = item
                     item.isSnippet = false
@@ -69,17 +72,22 @@ final class ClipboardStore: ObservableObject {
             }
         }
 
-        filteredItemsByFilter = Self.makeFilteredItemsByFilter(items: items, query: "")
-        sourceAppOptionsByFilter = Self.makeSourceAppOptionsByFilter(itemsByFilter: filteredItemsByFilter)
-        filteredItems = filteredItemsByFilter[.all] ?? items
+        settings.$capturePaused.dropFirst().removeDuplicates()
+            .sink { [weak self] _ in
+                // Skip remote probes of the pasteboard left behind during a pause.
+                self?.lastDesktopPasteboardWrite = NSPasteboard.general.changeCount
+            }
+            .store(in: &cancellables)
 
         settings.$historyLimit
             .removeDuplicates()
+            .dropFirst()
             .sink { [weak self] newLimit in
                 self?.applyHistoryLimit(newLimit)
             }
             .store(in: &cancellables)
 
+        // The initial publication builds the filter buckets once.
         $items
             .sink { [weak self] items in
                 guard let self else { return }
@@ -132,9 +140,9 @@ final class ClipboardStore: ObservableObject {
 
         persist(item, recordStatistic: true)
 
-        items.removeAll { $0.fingerprint == memoryItem.fingerprint }
-        items.insert(memoryItem, at: 0)
-        enforceHistoryLimit()
+        var updated = items.filter { $0.fingerprint != memoryItem.fingerprint }
+        updated.insert(memoryItem, at: 0)
+        replaceItemsForImmediateDisplay(applyingHistoryLimit(to: updated))
 
         if item.source == .local {
             onLocalItemAdded?(item)
@@ -155,13 +163,10 @@ final class ClipboardStore: ObservableObject {
         persist(item, recordStatistic: true)
 
         let memoryItem = ClipboardImageOptimizer.memoryOptimizedItem(item)
-        items.removeAll { $0.fingerprint == memoryItem.fingerprint }
-
-        let insertionIndex = items.firstIndex { existing in
-            existing.createdAt < memoryItem.createdAt
-        } ?? items.endIndex
-        items.insert(memoryItem, at: insertionIndex)
-        enforceHistoryLimit()
+        var updated = items.filter { $0.fingerprint != memoryItem.fingerprint }
+        let insertionIndex = updated.firstIndex { $0.createdAt < memoryItem.createdAt } ?? updated.endIndex
+        updated.insert(memoryItem, at: insertionIndex)
+        replaceItemsForImmediateDisplay(applyingHistoryLimit(to: updated))
     }
 
     func addDesktopText(id: UUID, text: String, deviceName: String, platform: String?) {
@@ -212,6 +217,7 @@ final class ClipboardStore: ObservableObject {
     }
 
     func captureCurrentPasteboardIfNeeded(acceptsLocalContent: Bool = true, publishLocalCopy: Bool = true) {
+        guard !settings.capturePaused else { return }
         if lastDesktopPasteboardWrite == NSPasteboard.general.changeCount { return }
         switch ClipboardDecoder.decode(from: NSPasteboard.general) {
         case .none:
@@ -273,34 +279,55 @@ final class ClipboardStore: ObservableObject {
         replaceItemsForImmediateDisplay(applyingHistoryLimit(to: updatedItems))
     }
 
-    func deleteItem(_ itemID: ClipboardItem.ID) {
-        if let database {
-            do {
-                try database.deleteItem(id: itemID)
-            } catch {
-                print("[ClipboardStore] Failed to delete item: \(error)")
-                return
-            }
-        }
+    @Published private(set) var undoCount = 0
+    private var deletedItems: [ClipboardItem] = []
+    private var undoTask: Task<Void, Never>?
+    private var undoDeadline = ContinuousClock().now
 
-        replaceItemsForImmediateDisplay(items.filter { $0.id != itemID })
+    func deleteItem(_ itemID: ClipboardItem.ID) {
+        deleteItems([itemID])
     }
 
     func deleteItems(_ itemIDs: Set<ClipboardItem.ID>) {
-        guard !itemIDs.isEmpty else { return }
-
-        let remainingItems = items.filter { !itemIDs.contains($0.id) }
-        replaceItemsForImmediateDisplay(remainingItems)
-
-        guard let fileURL = database?.fileURL else { return }
-        let idsToDelete = Array(itemIDs)
-        databaseWriteQueue.async {
-            do {
-                try ClipboardDatabase.deleteItems(ids: idsToDelete, in: fileURL)
-            } catch {
-                print("[ClipboardStore] Failed to delete selected items: \(error)")
-            }
+        let removed = items.filter { itemIDs.contains($0.id) }
+        guard !removed.isEmpty else { return }
+        do { try database?.deleteWithUndo(itemIDs) }
+        catch {
+            startupNotice = L10n.tr("history.delete_failed")
+            return
         }
+        if let first = items.first, itemIDs.contains(first.id) {
+            lastDesktopPasteboardWrite = NSPasteboard.general.changeCount
+        }
+        undoTask?.cancel()
+        deletedItems = removed
+        undoCount = removed.count
+        undoDeadline = ContinuousClock().now.advanced(by: .seconds(5))
+        undoTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            guard !Task.isCancelled, let self else { return }
+            self.database?.discardDeleted()
+            self.deletedItems = []
+            self.undoCount = 0
+        }
+        replaceItemsForImmediateDisplay(items.filter { !itemIDs.contains($0.id) })
+    }
+
+    func undoDelete() {
+        guard undoCount > 0, ContinuousClock().now < undoDeadline else { return }
+        do { try database?.restoreDeleted(limit: settings.historyLimit) }
+        catch {
+            startupNotice = L10n.tr("history.restore_failed")
+            return
+        }
+        undoTask?.cancel()
+        let ids = Set(items.map(\.id))
+        let keys = Set(items.map(\.fingerprint))
+        let restored = deletedItems.filter { !ids.contains($0.id) && !keys.contains($0.fingerprint) }
+        deletedItems = []
+        undoCount = 0
+        let merged = (items + restored).sorted { $0.createdAt > $1.createdAt }
+        replaceItemsForImmediateDisplay(applyingHistoryLimit(to: merged))
     }
 
     func setFavorite(_ isFavorite: Bool, for itemIDs: Set<ClipboardItem.ID>) {
@@ -567,6 +594,7 @@ final class ClipboardStore: ObservableObject {
             filteredItemsByFilter = Self.makeFilteredItemsByFilter(items: items, query: "")
             sourceAppOptionsByFilter = Self.makeSourceAppOptionsByFilter(itemsByFilter: filteredItemsByFilter)
             filteredItems = filteredItemsByFilter[.all] ?? items
+            presentationRevision &+= 1
             return
         }
 
@@ -580,6 +608,7 @@ final class ClipboardStore: ObservableObject {
                 self.filteredItemsByFilter = result
                 self.sourceAppOptionsByFilter = sourceAppOptions
                 self.filteredItems = result[.all] ?? []
+                self.presentationRevision &+= 1
             }
         }
 
@@ -602,15 +631,14 @@ final class ClipboardStore: ObservableObject {
             if ClipboardFilter.text.matches(item) {
                 result[.text, default: []].append(item)
             }
-            if ClipboardFilter.image.matches(item) {
+            let kinds = item.fileSystemKinds
+            if item.isImage || zip(item.fileURLs ?? [], kinds).contains(where: {
+                $0.1 == .file && ClipboardItem.isImageFileURL($0.0)
+            }) {
                 result[.image, default: []].append(item)
             }
-            if ClipboardFilter.file.matches(item) {
-                result[.file, default: []].append(item)
-            }
-            if ClipboardFilter.folder.matches(item) {
-                result[.folder, default: []].append(item)
-            }
+            if kinds.contains(.file) { result[.file, default: []].append(item) }
+            if kinds.contains(.folder) { result[.folder, default: []].append(item) }
             if ClipboardFilter.code.matches(item) {
                 result[.code, default: []].append(item)
             }
@@ -631,10 +659,9 @@ final class ClipboardStore: ObservableObject {
         for filter in ClipboardFilter.allCases {
             var seen = Set<String>()
             let options = (itemsByFilter[filter] ?? [])
-                .filter { $0.source != .desktopDevice }
-                .compactMap(\.sourceApp)
-                .compactMap { app -> ClipboardSourceAppOption? in
-                    guard seen.insert(app.bundleID).inserted else { return nil }
+                .compactMap { item -> ClipboardSourceAppOption? in
+                    guard item.source != .desktopDevice, let app = item.sourceApp,
+                          seen.insert(app.bundleID).inserted else { return nil }
                     return ClipboardSourceAppOption(bundleID: app.bundleID, name: app.name)
                 }
                 .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

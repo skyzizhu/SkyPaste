@@ -149,6 +149,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Grid x:Name="PanelHeader" Margin="16,14,16,0">
@@ -193,7 +194,7 @@
         </Border>
 
         <!-- Search field -->
-        <Border x:Name="SearchBar" Grid.Row="0" Margin="16,14,128,0" CornerRadius="10"
+        <Border x:Name="SearchBar" Grid.Row="0" Margin="16,14,166,0" CornerRadius="10"
                 Background="{DynamicResource SearchField.Background}"
                 BorderThickness="1"
                 Padding="12,0,6,0" Height="40" MouseLeftButtonDown="OnSearchSurfaceClick">
@@ -212,6 +213,7 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="&#xE71E;" FontSize="15" FontFamily="{DynamicResource GlyphFont}"
                            Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
@@ -226,6 +228,9 @@
                 <Button x:Name="SearchClear" Grid.Column="2" Style="{DynamicResource IconIconButton}"
                         Click="OnSearchClearClick" Visibility="Collapsed">
                     <TextBlock Text="&#xE711;" FontSize="11" FontFamily="{DynamicResource GlyphFont}" Foreground="{DynamicResource Text.Secondary}" />
+                </Button>
+                <Button x:Name="SearchFilters" Grid.Column="3" Style="{DynamicResource IconIconButton}" Click="OnSearchFilters">
+                    <TextBlock Text="&#xE71C;" FontSize="14" FontFamily="{DynamicResource GlyphFont}" />
                 </Button>
             </Grid>
         </Border>
@@ -294,8 +299,20 @@
             </ScrollViewer>
         </Grid>
 
+        <Border x:Name="HistoryStatus" Grid.Row="5" HorizontalAlignment="Center"
+                VerticalAlignment="Center" Visibility="Collapsed" Margin="12,7,12,0" CornerRadius="16"
+                Background="{DynamicResource SectionCard.Background}" BorderBrush="{DynamicResource Card.Border}"
+                BorderThickness="1" Padding="12,4,5,4">
+            <DockPanel>
+                <Button x:Name="HistoryAction" DockPanel.Dock="Right" Click="OnHistoryAction" Style="{DynamicResource PrimaryButton}"
+                        MinHeight="26" Padding="12,3" />
+                <TextBlock x:Name="HistoryMessage" VerticalAlignment="Center" FontSize="12" Margin="0,0,10,0"
+                           TextWrapping="Wrap" Foreground="{DynamicResource Text.Primary}" />
+            </DockPanel>
+        </Border>
+
         <!-- Footer -->
-        <Grid Grid.Row="5" Margin="16,10,16,12">
+        <Grid Grid.Row="6" Margin="16,10,16,12">
             <TextBlock x:Name="HeaderHint" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource Text.Secondary}" />
             <WrapPanel x:Name="FooterNormal" HorizontalAlignment="Right" />
@@ -312,7 +329,7 @@
             </Grid>
             <WrapPanel x:Name="FooterBatch" Visibility="Collapsed" />
         </Grid>
-        <ContentControl x:Name="OverlayHost" Grid.RowSpan="6" Panel.ZIndex="10" Visibility="Collapsed"
+        <ContentControl x:Name="OverlayHost" Grid.RowSpan="7" Panel.ZIndex="10" Visibility="Collapsed"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
 </UserControl>

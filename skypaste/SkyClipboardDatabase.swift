@@ -284,6 +284,51 @@ final class ClipboardDatabase {
         }
     }
 
+    // Keep original blobs off the Swift heap. The temporary table belongs to this
+    // connection only, and the deletion is committed before showing Undo.
+    func deleteWithUndo(_ ids: Set<UUID>) throws {
+        try execute("BEGIN IMMEDIATE;")
+        do {
+            try execute("DROP TABLE IF EXISTS temp.deleted_batch;")
+            try execute("CREATE TEMP TABLE deleted_batch AS SELECT * FROM clipboard_items WHERE 0;")
+            var statement: OpaquePointer?
+            let sql = "INSERT INTO deleted_batch SELECT * FROM clipboard_items WHERE id = ?;"
+            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+                throw ClipboardDatabaseError.prepareFailed(String(cString: sqlite3_errmsg(db)))
+            }
+            defer { sqlite3_finalize(statement) }
+            for id in ids {
+                sqlite3_reset(statement)
+                bindText(id.uuidString, statement: statement, index: 1)
+                guard sqlite3_step(statement) == SQLITE_DONE else {
+                    throw ClipboardDatabaseError.stepFailed(String(cString: sqlite3_errmsg(db)))
+                }
+            }
+            try execute("DELETE FROM clipboard_items WHERE id IN (SELECT id FROM deleted_batch);")
+            try execute("COMMIT;")
+        } catch {
+            try? execute("ROLLBACK;")
+            throw error
+        }
+    }
+
+    func restoreDeleted(limit: Int) throws {
+        try execute("BEGIN IMMEDIATE;")
+        do {
+            try execute("INSERT OR IGNORE INTO clipboard_items SELECT * FROM deleted_batch;")
+            try trim(maxItems: limit)
+            try execute("DROP TABLE temp.deleted_batch;")
+            try execute("COMMIT;")
+        } catch {
+            try? execute("ROLLBACK;")
+            throw error
+        }
+    }
+
+    func discardDeleted() {
+        try? execute("DROP TABLE IF EXISTS temp.deleted_batch;")
+    }
+
     func deleteItem(id: UUID) throws {
         var statement: OpaquePointer?
         let sql = "DELETE FROM clipboard_items WHERE id = ?;"

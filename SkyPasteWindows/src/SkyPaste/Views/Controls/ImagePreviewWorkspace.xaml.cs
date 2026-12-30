@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using System.Windows.Ink;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -12,11 +11,6 @@ using SkyPaste.Services;
 
 namespace SkyPaste.Views.Controls;
 
-/// <summary>
-/// Image preview (mac SkyImagePreviewView): 0.4-5x zoom &amp; pan, double-click
-/// toggles 3x, pen annotation with 5 colors / 2-12 width / undo / clear, and
-/// PNG export that re-renders the strokes at original resolution.
-/// </summary>
 public partial class ImagePreviewWorkspace : UserControl
 {
     private readonly App _app;
@@ -24,10 +18,12 @@ public partial class ImagePreviewWorkspace : UserControl
     private readonly ClipboardItem _favoriteTarget;
     private BitmapSource? _source;
     private bool _annotating;
-    private bool _replaying;
-    private bool _saved;
-    private readonly Stack<Stroke[]> _undo = new();
-    private readonly Stack<Stroke[]> _redo = new();
+    private AnnotationScene? _scene;
+    private ImageTool _tool;
+    private readonly List<Point> _points = new();
+    private readonly List<ImageEdit> _history = new();
+    private int _cursor;
+    private ImageEdit? _savedEdit;
     private double _fitScale = 1.0;
     private double _zoom = 1.0;
     private AnnotationColor _color = AnnotationColor.Red;
@@ -61,21 +57,11 @@ public partial class ImagePreviewWorkspace : UserControl
             choice.IsChecked = Equals(choice.Tag, _color.ToString());
             choice.Checked += OnPickColor;
         }
-        AnnotationCanvas.DefaultDrawingAttributes.IgnorePressure = true;
-        AnnotationCanvas.Strokes.StrokesChanged += (_, change) =>
+        foreach (var choice in Tools.Children.OfType<RadioButton>())
         {
-            _annotatedPng = null;
-            _saved = false;
-            if (!_replaying)
-            {
-                _redo.Clear();
-                if (change.Added.Count > 0) _undo.Push(change.Added.ToArray());
-                else _undo.Clear();
-            }
-            UndoButton.IsEnabled = _undo.Count > 0;
-            RedoButton.IsEnabled = _redo.Count > 0;
-            ClearButton.IsEnabled = HasAnnotations;
-        };
+            choice.IsChecked = Equals(choice.Tag, _tool.ToString());
+            choice.Checked += OnSelectTool;
+        }
         LoadImage(bitmap ?? ClipboardWriter.DecodeBitmap(_item.Content.ImageData ?? Array.Empty<byte>()));
         ApplyLocalization();
         Loaded += (_, _) =>
@@ -113,8 +99,10 @@ public partial class ImagePreviewWorkspace : UserControl
         UndoButton.ToolTip = "Ctrl+Z";
         RedoButton.ToolTip = "Ctrl+Y";
         ClearLabel.Text = L10n.T("preview.annotation_clear");
-        AnnotationHintLabel.Text = L10n.T("preview.annotation_hint");
-        PenWidthLabel.Text = L10n.T("preview.annotation_width");
+        foreach (var choice in Tools.Children.OfType<RadioButton>())
+            SetControlLabel(choice, ToolKey(Enum.Parse<ImageTool>((string)choice.Tag)));
+        SetControlLabel(StampText, "preview.mark_text_hint");
+        UpdateTool();
         PreviewText.Text = L10n.T("preview.unavailable");
         SetControlLabel(ZoomOutButton, "preview.zoom_out");
         SetControlLabel(ZoomResetButton, "preview.zoom_reset");
@@ -143,11 +131,8 @@ public partial class ImagePreviewWorkspace : UserControl
             return;
         }
         _source = bitmap;
-        PreviewImage.Source = _source;
-        // InkCanvas uses source pixels as its coordinates. The preview and ink
-        // scale together, so strokes do not move when the viewport changes.
-        AnnotationHost.Width = bitmap.PixelWidth;
-        AnnotationHost.Height = bitmap.PixelHeight;
+        _scene = new AnnotationScene(bitmap);
+        RefreshScene();
         FitImageToViewport();
     }
 
@@ -155,19 +140,18 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private void FitImageToViewport()
     {
-        if (_source is null || PreviewScroll.ViewportWidth <= 0 || PreviewScroll.ViewportHeight <= 0)
+        if (_scene is null || PreviewScroll.ViewportWidth <= 0 || PreviewScroll.ViewportHeight <= 0)
         {
             return;
         }
-        _fitScale = Math.Min(1, Math.Min(PreviewScroll.ViewportWidth / _source.PixelWidth,
-            PreviewScroll.ViewportHeight / _source.PixelHeight));
+        _fitScale = Math.Min(1, Math.Min(PreviewScroll.ViewportWidth / _scene.Bounds.Width,
+            PreviewScroll.ViewportHeight / _scene.Bounds.Height));
         UpdateImageScale();
     }
 
     private void UpdateImageScale()
     {
         ImageScale.ScaleX = ImageScale.ScaleY = _fitScale * _zoom;
-        UpdatePen();
     }
 
     private void ApplyZoom(double newZoom, Point? anchor = null)
@@ -240,7 +224,7 @@ public partial class ImagePreviewWorkspace : UserControl
                     return;
                 }
                 EndPointerGesture();
-                var dragItem = _favoriteTarget.IsFileCollection && AnnotationCanvas.Strokes.Count == 0
+                var dragItem = _favoriteTarget.IsFileCollection && !HasAnnotations
                     ? _favoriteTarget : ImageForExport();
                 var missing = dragItem is null ? null : DragOutService.MissingFiles(dragItem).FirstOrDefault();
                 if (dragItem is null || missing != null || DragOutService.BuildDataObject(dragItem) is not { } data)
@@ -250,7 +234,7 @@ public partial class ImagePreviewWorkspace : UserControl
                         : L10n.T("preview.unavailable_message"));
                     return;
                 }
-                DragPreviewService.AttachPreview(dragItem, data);
+                using var dragPreview = DragPreviewService.AttachPreview(dragItem, data, PreviewImage);
                 DragOutService.StartDrag(PreviewImage, data);
                 return;
             }
@@ -303,13 +287,116 @@ public partial class ImagePreviewWorkspace : UserControl
 
     // ---- annotation ---------------------------------------------------------------------
 
-    private void UpdatePen()
+    private static string ToolKey(ImageTool tool) => $"preview.mark_{tool.ToString().ToLowerInvariant()}";
+
+    private void OnSelectTool(object sender, RoutedEventArgs e)
     {
-        var width = Math.Clamp(_penWidth / (_fitScale * _zoom), DrawingAttributes.MinWidth, DrawingAttributes.MaxWidth);
-        var pen = AnnotationCanvas.DefaultDrawingAttributes;
-        pen.Color = StrokeColor(_color);
-        pen.Width = width;
-        pen.Height = width;
+        CancelGesture();
+        _tool = Enum.Parse<ImageTool>((string)((RadioButton)sender).Tag);
+        UpdateTool();
+        if (_tool == ImageTool.Text)
+        {
+            StampText.Focus();
+            StampText.SelectAll();
+        }
+    }
+
+    private void UpdateTool()
+    {
+        bool filter = _tool is ImageTool.Mosaic or ImageTool.Blur;
+        ToolName.Text = L10n.T(ToolKey(_tool));
+        StampText.Visibility = _tool == ImageTool.Text ? Visibility.Visible : Visibility.Collapsed;
+        ColorHost.Visibility = filter || _tool == ImageTool.Crop ? Visibility.Collapsed : Visibility.Visible;
+        PenWidthLabel.Text = L10n.T(filter ? "preview.mark_strength" :
+            _tool == ImageTool.Text ? "preview.mark_size" : "preview.annotation_width");
+        PenWidthSlider.Visibility = PenWidthLabel.Visibility = WidthValue.Visibility =
+            _tool == ImageTool.Crop ? Visibility.Collapsed : Visibility.Visible;
+        WidthValue.Text = (_penWidth * (_tool == ImageTool.Text ? 6 : 1)).ToString("0", L10n.Culture);
+        UpdateDragHint();
+    }
+
+    private Point Position(MouseEventArgs e)
+    {
+        var p = e.GetPosition(AnnotationCanvas);
+        var bounds = _scene!.Bounds;
+        return new Point(Math.Clamp(p.X, 0, bounds.Width), Math.Clamp(p.Y, 0, bounds.Height));
+    }
+
+    private double Scale => _fitScale * _zoom;
+    private ImageEdit NewEdit(Point[] points) =>
+        new(_tool, points, StrokeColor(_color), _penWidth / Scale, StampText.Text.Trim());
+
+    private void OnDrawStart(object sender, MouseButtonEventArgs e)
+    {
+        if (!_annotating || _scene is null) return;
+        e.Handled = true;
+        if (_tool == ImageTool.Text)
+        {
+            var edit = NewEdit([Position(e)]);
+            if (!edit.IsValid) StampText.Focus();
+            else
+            {
+                AnnotationCanvas.Focus();
+                Commit(edit);
+            }
+            DraftImage.Source = null;
+            return;
+        }
+        AnnotationCanvas.Focus();
+        if (!AnnotationCanvas.CaptureMouse()) return;
+        _points.Clear();
+        _points.Add(Position(e));
+    }
+
+    private void Extend(Point point)
+    {
+        if (_tool is ImageTool.Rectangle or ImageTool.Ellipse && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            var origin = _points[0];
+            var delta = point - origin;
+            var side = Math.Min(Math.Abs(delta.X), Math.Abs(delta.Y));
+            point = new Point(origin.X + Math.CopySign(side, delta.X), origin.Y + Math.CopySign(side, delta.Y));
+        }
+        if (_points[^1] == point) return;
+        if (_points.Count == 1 || _tool == ImageTool.Pen) _points.Add(point);
+        else _points[1] = point;
+    }
+
+    private void OnDrawMove(object sender, MouseEventArgs e)
+    {
+        if (!_annotating || _scene is null) return;
+        if (_tool == ImageTool.Text)
+        {
+            DraftImage.Source = new DrawingImage(NewEdit([Position(e)]).Preview(_scene.Bounds, Scale));
+            return;
+        }
+        if (_points.Count == 0) return;
+        Extend(Position(e));
+        DraftImage.Source = new DrawingImage(NewEdit(_points.ToArray()).Preview(_scene.Bounds, Scale));
+    }
+
+    private void OnDrawEnd(object sender, MouseButtonEventArgs e)
+    {
+        if (_points.Count == 0) return;
+        Extend(Position(e));
+        var edit = NewEdit(_points.ToArray());
+        CancelGesture();
+        if (edit.IsValid) Commit(edit);
+        e.Handled = true;
+    }
+
+    private void OnDrawLeave(object sender, MouseEventArgs e)
+    {
+        if (_points.Count == 0) DraftImage.Source = null;
+    }
+
+    private void OnDrawCaptureLost(object sender, MouseEventArgs e) => CancelGesture();
+
+    private void CancelGesture()
+    {
+        _points.Clear();
+        DraftImage.Source = null;
+        if (AnnotationCanvas.IsMouseCaptured) AnnotationCanvas.ReleaseMouseCapture();
     }
 
     private void OnToggleAnnotate(object sender, RoutedEventArgs e)
@@ -322,7 +409,7 @@ public partial class ImagePreviewWorkspace : UserControl
         _dragStart = null;
         _panPoint = null;
         AnnotationCanvas.IsHitTestVisible = _annotating;
-        AnnotationCanvas.EditingMode = _annotating ? InkCanvasEditingMode.Ink : InkCanvasEditingMode.None;
+        CancelGesture();
         AnnotationToolbar.Visibility = _annotating ? Visibility.Visible : Visibility.Collapsed;
         AnnotateGlyph.Text = _annotating ? "\uE73E" : "\uE70F";
         AnnotateButtonLabel.Text = _annotating ? L10n.T("preview.annotation_done") : L10n.T("preview.annotate");
@@ -330,7 +417,14 @@ public partial class ImagePreviewWorkspace : UserControl
     }
 
     private void UpdateDragHint() => DragHint.Text = L10n.T(_annotating
-        ? "preview.annotation_drag_hint"
+        ? _tool switch
+        {
+            ImageTool.Rectangle or ImageTool.Ellipse => "preview.mark_square_hint",
+            ImageTool.Text => "preview.mark_text_hint",
+            ImageTool.Crop => "preview.mark_crop_hint",
+            ImageTool.Mosaic or ImageTool.Blur => "preview.mark_region_hint",
+            _ => "preview.annotation_drag_hint",
+        }
         : _zoom > 1.01 ? "preview.drag_zoomed_hint" : "preview.drag_hint");
 
     private void OnPickColor(object sender, RoutedEventArgs e)
@@ -338,48 +432,78 @@ public partial class ImagePreviewWorkspace : UserControl
         if (sender is RadioButton { Tag: string raw } && Enum.TryParse(raw, out AnnotationColor color))
         {
             _color = color;
-            UpdatePen();
         }
     }
 
     private void OnPenWidthChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         _penWidth = e.NewValue;
-        UpdatePen();
+        if (WidthValue != null) UpdateTool();
     }
 
-    private void OnUndoStroke(object sender, RoutedEventArgs e)
+    private ImageEdit? Current => _cursor == 0 ? null : _history[_cursor - 1];
+
+    private void RefreshScene()
     {
-        if (!_undo.TryPop(out var strokes)) return;
-        _redo.Push(strokes);
-        Replay(strokes);
+        if (_scene == null) return;
+        _annotatedPng = null;
+        PreviewImage.Source = _scene.Background;
+        MarksImage.Source = _scene.Overlay;
+        if (AnnotationHost.Width != _scene.Bounds.Width || AnnotationHost.Height != _scene.Bounds.Height)
+        {
+            AnnotationHost.Width = _scene.Bounds.Width;
+            AnnotationHost.Height = _scene.Bounds.Height;
+            ApplyZoom(1);
+            FitImageToViewport();
+        }
+        UndoButton.IsEnabled = _cursor > 0;
+        RedoButton.IsEnabled = _cursor < _history.Count;
+        ClearButton.IsEnabled = HasAnnotations;
     }
 
-    private void OnRedoStroke(object sender, RoutedEventArgs e)
+    private void Commit(ImageEdit edit)
     {
-        if (!_redo.TryPop(out var strokes)) return;
-        _undo.Push(strokes);
-        Replay(strokes);
+        if (_scene is null) return;
+        try { _scene.Apply(edit); }
+        catch (Exception) { ShowRenderError(); return; }
+        _history.RemoveRange(_cursor, _history.Count - _cursor);
+        _history.Add(edit);
+        _cursor++;
+        RefreshScene();
     }
 
-    private void Replay(Stroke[] strokes)
+    private void OnUndoStroke(object sender, RoutedEventArgs e) => MoveTo(_cursor - 1);
+    private void OnRedoStroke(object sender, RoutedEventArgs e) => MoveTo(_cursor + 1);
+
+    private void MoveTo(int cursor)
     {
-        _replaying = true;
+        if (_source is null || cursor < 0 || cursor > _history.Count) return;
+        CancelGesture();
+        var scene = new AnnotationScene(_source);
+        int start = cursor;
+        while (start > 0 && _history[start - 1].Tool != ImageTool.Clear) start--;
         try
         {
-            if (AnnotationCanvas.Strokes.Contains(strokes[0]))
-                AnnotationCanvas.Strokes.Remove(new StrokeCollection(strokes));
-            else
-                AnnotationCanvas.Strokes.Add(new StrokeCollection(strokes));
+            for (int i = start; i < cursor; i++) scene.Apply(_history[i]);
         }
-        finally { _replaying = false; }
+        catch (Exception) { ShowRenderError(); return; }
+        _scene = scene;
+        _cursor = cursor;
+        RefreshScene();
     }
 
     internal void AttachWindow(Window owner)
     {
         owner.PreviewKeyDown += (_, e) =>
         {
-            if (!IsVisible || Keyboard.Modifiers != ModifierKeys.Control) return;
+            if (!IsVisible) return;
+            if (e.Key == Key.Escape && _points.Count > 0)
+            {
+                CancelGesture();
+                e.Handled = true;
+                return;
+            }
+            if (Keyboard.Modifiers != ModifierKeys.Control || StampText.IsKeyboardFocusWithin) return;
             if (e.Key == Key.Z) OnUndoStroke(this, e);
             else if (e.Key == Key.Y) OnRedoStroke(this, e);
             else return;
@@ -387,35 +511,26 @@ public partial class ImagePreviewWorkspace : UserControl
         };
         owner.Closing += (_, e) =>
         {
-            if (!e.Cancel && HasAnnotations && !_saved)
+            if (!e.Cancel && HasAnnotations && !ReferenceEquals(Current, _savedEdit))
                 e.Cancel = MessageBox.Show(owner, L10n.T("preview.annotation_discard"), L10n.T("preview.annotate"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes;
         };
     }
 
-    internal void MarkSaved() => _saved = true;
-
-    private void ClearWithUndo()
-    {
-        if (!HasAnnotations) return;
-        _redo.Clear();
-        var strokes = AnnotationCanvas.Strokes.ToArray();
-        _undo.Push(strokes);
-        Replay(strokes);
-    }
+    internal void MarkSaved() => _savedEdit = Current;
 
     private void OnClearStrokes(object sender, RoutedEventArgs e)
     {
-        ClearWithUndo();
+        if (HasAnnotations) Commit(new ImageEdit(ImageTool.Clear, [], default, 0, ""));
     }
 
     // ---- actions ---------------------------------------------------------------------------
 
-    internal bool HasAnnotations => AnnotationCanvas.Strokes.Count != 0;
+    internal bool HasAnnotations => Current is { Tool: not ImageTool.Clear };
 
     internal ClipboardItem? ImageForExport()
     {
-        if (AnnotationCanvas.Strokes.Count == 0)
+        if (!HasAnnotations)
         {
             return _source is null ? null : _item;
         }
@@ -426,7 +541,9 @@ public partial class ImagePreviewWorkspace : UserControl
         }
         return new ClipboardItem(
             Guid.NewGuid(), DateTime.UtcNow,
-            ClipboardContent.FromImage(exportBytes, _item.Content.ImageName, exportBytes.LongLength, previewOnly: false),
+            ClipboardContent.FromImage(exportBytes, _favoriteTarget.IsFileCollection
+                ? _item.Content.ImageName + "-annotated.png"
+                : System.IO.Path.ChangeExtension(_item.Content.ImageName, ".png"), exportBytes.LongLength, previewOnly: false),
             Fingerprint.ForImage(exportBytes), ClipboardSource.Local, null);
     }
 
@@ -476,40 +593,14 @@ public partial class ImagePreviewWorkspace : UserControl
         FavoriteButton.Content = _app.Store.IsFavorite(_favoriteTarget) ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite");
     }
 
-    /// <summary>
-    /// Port of ImageAnnotationRenderer.pngData: re-render the original image plus
-    /// original-pixel strokes at full resolution.
-    /// </summary>
+    private static void ShowRenderError() =>
+        MessageBox.Show(L10n.T("preview.annotation_export_error_message"),
+            L10n.T("preview.annotation_export_error_title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+
     private byte[]? RenderAnnotatedPng()
     {
-        var strokes = AnnotationCanvas.Strokes;
-        if (strokes.Count == 0 || _source is null)
-        {
-            return _item.Content.ImageData;
-        }
-        if (_annotatedPng is not null)
-        {
-            return _annotatedPng;
-        }
-        try
-        {
-            var width = _source.PixelWidth;
-            var height = _source.PixelHeight;
-            var visual = new DrawingVisual();
-            using (var context = visual.RenderOpen())
-            {
-                context.DrawImage(_source, new Rect(0, 0, width, height));
-                strokes.Draw(context);
-            }
-            var renderer = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-            renderer.Render(visual);
-            return _annotatedPng = ClipboardDecoder.EncodePng(renderer);
-        }
-        catch (Exception)
-        {
-            MessageBox.Show(L10n.T("preview.annotation_export_error_message"),
-                L10n.T("preview.annotation_export_error_title"), MessageBoxButton.OK, MessageBoxImage.Warning);
-            return null;
-        }
+        if (_scene is null) return null;
+        try { return _annotatedPng ??= ClipboardDecoder.EncodePng(_scene.Render()); }
+        catch (Exception) { ShowRenderError(); return null; }
     }
 }

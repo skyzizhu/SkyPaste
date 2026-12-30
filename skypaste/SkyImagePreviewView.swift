@@ -2,22 +2,12 @@ import AppKit
 import SwiftUI
 
 struct ImagePreviewView: View {
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var store: ClipboardStore
     let item: ClipboardItem
     let onCopy: (ClipboardItem) -> Void
     let onOpen: (ClipboardItem) -> Void
     let onSaveAs: (ClipboardItem) -> Void
-    @State private var zoomScale: CGFloat = 1
-    @State private var zoomAnimationNonce = 0
-    @State private var isAnnotating = false
-    @State private var annotationColor: ImageAnnotationColor = .red
-    @State private var annotationStrokeWidth = 4.0
-    @State private var annotationStrokes: [ImageAnnotationStroke] = []
-    @State private var annotationExportFailed = false
-    @State private var annotatedPNG: Data?
-    @State private var annotationRenderTask: Task<Data?, Never>?
-    @State private var annotationExportID = UUID()
+    @StateObject private var editor = ImageAnnotationSession()
 
     private let image: NSImage?
     init(
@@ -82,178 +72,34 @@ struct ImagePreviewView: View {
 
             Divider()
 
-            if isAnnotating {
-                ImageAnnotationToolbarView(
-                    color: $annotationColor,
-                    strokeWidth: $annotationStrokeWidth,
-                    canUndo: !annotationStrokes.isEmpty,
-                    onUndo: {
-                        _ = annotationStrokes.popLast()
-                        prepareAnnotationExport()
-                    },
-                    onClear: {
-                        annotationStrokes.removeAll()
-                        prepareAnnotationExport()
-                    }
+            if let image {
+                ImagePreviewWorkspace(item: item, image: image, editor: editor)
+                    .background(LinearGradient(
+                        colors: [Color(nsColor: .windowBackgroundColor), Color.accentColor.opacity(0.06)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    ))
+            } else {
+                ContentUnavailableView(
+                    L10n.tr("preview.unavailable"), systemImage: "photo",
+                    description: Text(L10n.tr("preview.unavailable_message"))
                 )
-                Divider()
-            }
-
-            GeometryReader { proxy in
-                ZStack {
-                    if let image {
-                        let viewport = CGSize(width: max(proxy.size.width, 1), height: max(proxy.size.height, 1))
-                        MagnifiableImagePreviewRepresentable(
-                            image: image,
-                            annotationStrokes: annotationStrokes,
-                            isAnnotating: isAnnotating,
-                            annotationColor: annotationColor,
-                            annotationStrokeWidth: CGFloat(annotationStrokeWidth),
-                            onStrokeCompleted: addAnnotationStroke,
-                            onResolveDragItem: dragItem,
-                            zoomScale: $zoomScale,
-                            zoomAnimationNonce: zoomAnimationNonce,
-                            availableSize: viewport
-                        )
-                        .frame(width: viewport.width, height: viewport.height)
-                    } else {
-                        ContentUnavailableView(
-                            L10n.tr("preview.unavailable"),
-                            systemImage: "photo",
-                            description: Text(L10n.tr("preview.unavailable_message"))
-                        )
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    }
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .overlay(alignment: .bottom) {
-                    if image != nil {
-                        ImagePreviewCanvasControls(
-                            scale: zoomScale,
-                            isAnnotating: isAnnotating,
-                            isPreparingExport: !annotationStrokes.isEmpty && annotatedPNG == nil,
-                            setScale: { updateZoomScale($0, animated: true) },
-                            toggleAnnotation: { isAnnotating.toggle() }
-                        )
-                    }
-                }
-                .clipped()
-                .background(
-                    LinearGradient(
-                        colors: [
-                            Color(nsColor: .windowBackgroundColor),
-                            Color.accentColor.opacity(0.06)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .onDisappear { annotationRenderTask?.cancel() }
-        .alert(
-            L10n.tr("preview.annotation_export_error_title"),
-            isPresented: $annotationExportFailed
-        ) {
-            Button(L10n.tr("menu.ok"), role: .cancel) {}
-        } message: {
-            Text(L10n.tr("preview.annotation_export_error_message"))
-        }
-    }
-
-    private func addAnnotationStroke(_ stroke: ImageAnnotationStroke) {
-        annotationStrokes.append(stroke)
-        prepareAnnotationExport()
-    }
-
-    private func prepareAnnotationExport() {
-        annotationRenderTask?.cancel()
-        annotatedPNG = nil
-        annotationExportID = UUID()
-        guard !annotationStrokes.isEmpty, let sourceData = item.previewImageData else {
-            annotationRenderTask = nil
-            return
-        }
-        let strokes = annotationStrokes
-        let task = Task.detached(priority: .userInitiated) {
-            ImageAnnotationRenderer.pngData(for: sourceData, strokes: strokes)
-        }
-        annotationRenderTask = task
-        Task {
-            let data = await task.value
-            if annotationStrokes == strokes {
-                annotatedPNG = data
-            }
-        }
     }
 
     private func performImageAction(_ action: @escaping (ClipboardItem) -> Void) {
-        guard !annotationStrokes.isEmpty else {
-            action(currentItem)
-            return
-        }
-        let strokes = annotationStrokes
-        if let annotatedPNG {
-            action(actionItem(with: annotatedPNG))
-            return
-        }
-        guard let task = annotationRenderTask else {
-            annotationExportFailed = true
-            return
-        }
-        Task {
-            guard let data = await task.value else {
-                if annotationStrokes == strokes { annotationExportFailed = true }
-                return
-            }
-            guard annotationStrokes == strokes else { return }
-            annotatedPNG = data
-            action(actionItem(with: data))
-        }
+        editor.perform(currentItem, action)
     }
-
-    private func dragItem() -> ClipboardItem? {
-        guard !annotationStrokes.isEmpty else { return currentItem }
-        guard let annotatedPNG else { return nil }
-        return actionItem(with: annotatedPNG)
-    }
-
-    private func actionItem(with data: Data) -> ClipboardItem {
-        let originalName: String?
-        if case .image(_, let name, _, _) = currentItem.content {
-            originalName = name
-        } else {
-            originalName = nil
-        }
-        let baseName = originalName.map { ($0 as NSString).deletingPathExtension } ?? "SkyPaste Image"
-        return ClipboardItem(
-            id: annotationExportID,
-            createdAt: currentItem.createdAt,
-            content: .image(data: data, name: "\(baseName).png", originalByteCount: data.count, previewOnly: false),
-            fingerprint: annotationExportID.uuidString
-        )
-    }
-
-    private func clampedScale(_ value: CGFloat) -> CGFloat {
-        min(max(value, 0.4), 5)
-    }
-
-    private func updateZoomScale(_ value: CGFloat, animated: Bool) {
-        let clamped = clampedScale(value)
-        guard abs(zoomScale - clamped) > 0.001 else { return }
-        zoomScale = clamped
-        if animated {
-            zoomAnimationNonce += 1
-        }
-    }
-
 }
 
 struct MagnifiableImagePreviewRepresentable: NSViewRepresentable {
     let image: NSImage
     let annotationStrokes: [ImageAnnotationStroke]
     let isAnnotating: Bool
+    let tool: ImageAnnotationTool
+    let text: String
     let annotationColor: ImageAnnotationColor
     let annotationStrokeWidth: CGFloat
     let onStrokeCompleted: (ImageAnnotationStroke) -> Void
@@ -281,7 +127,7 @@ struct MagnifiableImagePreviewRepresentable: NSViewRepresentable {
         nsView.onResolveDragItem = onResolveDragItem
         nsView.updateAnnotations(
             strokes: annotationStrokes,
-            isEditing: isAnnotating,
+            isEditing: isAnnotating, tool: tool, text: text,
             color: annotationColor,
             strokeWidth: annotationStrokeWidth,
             onStrokeCompleted: onStrokeCompleted
@@ -373,7 +219,7 @@ final class MagnifiableImageScrollView: NSScrollView {
 
     func updateAnnotations(
         strokes: [ImageAnnotationStroke],
-        isEditing: Bool,
+        isEditing: Bool, tool: ImageAnnotationTool, text: String,
         color: ImageAnnotationColor,
         strokeWidth: CGFloat,
         onStrokeCompleted: @escaping (ImageAnnotationStroke) -> Void
@@ -384,6 +230,8 @@ final class MagnifiableImageScrollView: NSScrollView {
         if annotationView.isEditing != isEditing {
             annotationView.isEditing = isEditing
         }
+        annotationView.tool = tool
+        annotationView.text = text
         annotationView.color = color
         annotationView.strokeWidth = strokeWidth
         annotationView.onStrokeCompleted = onStrokeCompleted

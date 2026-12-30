@@ -63,8 +63,8 @@
   <data name="menu.clipboard" xml:space="preserve"><value>剪贴板</value></data>
   <data name="menu.clipboard_manager" xml:space="preserve"><value>剪贴板管理器</value></data>
   <data name="menu.double_click_to_copy" xml:space="preserve"><value>双击可复制</value></data>
-  <data name="menu.right_click_to_copy" xml:space="preserve"><value>剪贴板管理器</value></data>
-  <data name="menu.command_c_copy" xml:space="preserve"><value>ctrl+c 复制</value></data>
+  <data name="menu.right_click_to_copy" xml:space="preserve"><value>右键点击复制</value></data>
+  <data name="menu.command_c_copy" xml:space="preserve"><value>Ctrl+C 复制</value></data>
   <data name="menu.copy" xml:space="preserve"><value>复制</value></data>
   <data name="menu.open_item" xml:space="preserve"><value>打开</value></data>
   <data name="menu.open_file" xml:space="preserve"><value>打开文件</value></data>
@@ -137,14 +137,14 @@
   <data name="debug.name_prefix" xml:space="preserve"><value>名称：%@ • </value></data>
   <data name="debug.title" xml:space="preserve"><value>剪贴板调试</value></data>
   <data name="debug.refresh" xml:space="preserve"><value>刷新</value></data>
-  <data name="debug.change_count" xml:space="preserve"><value>changeCount：%d</value></data>
-  <data name="debug.decoded" xml:space="preserve"><value>decoded：%@</value></data>
-  <data name="debug.raw_types" xml:space="preserve"><value>原始类型</value></data>
+  <data name="debug.change_count" xml:space="preserve"><value>变更次数：%d</value></data>
+  <data name="debug.decoded" xml:space="preserve"><value>解码结果：%@</value></data>
+  <data name="debug.raw_types" xml:space="preserve"><value>原始格式</value></data>
   <data name="debug.preview" xml:space="preserve"><value>预览</value></data>
   <data name="debug.empty" xml:space="preserve"><value>(空)</value></data>
   <data name="hotkey.ctrl" xml:space="preserve"><value>Cmd</value></data>
   <data name="hotkey.shift" xml:space="preserve"><value>Shift</value></data>
-  <data name="hotkey.alt" xml:space="preserve"><value>Option</value></data>
+  <data name="hotkey.alt" xml:space="preserve"><value>Alt</value></data>
   <data name="hotkey.control" xml:space="preserve"><value>Control</value></data>
   <data name="hotkey.keycode" xml:space="preserve"><value>键码 %u</value></data>
   <data name="appearance.system" xml:space="preserve"><value>跟随系统</value></data>
@@ -368,4 +368,35 @@
   <data name="transfer.removeHint" xml:space="preserve"><value>仅移除传输记录，保留已保存的文件。</value></data>
   <data name="transfer.clear" xml:space="preserve"><value>清理已完成和已过期</value></data>
   <data name="transfer.clearPrompt" xml:space="preserve"><value>移除 %d 条传输记录？已另存到其他位置的文件会保留。</value></data>
+  <data name="preview.mark_pen" xml:space="preserve"><value>画笔</value></data>
+  <data name="preview.mark_rectangle" xml:space="preserve"><value>矩形</value></data>
+  <data name="preview.mark_ellipse" xml:space="preserve"><value>椭圆</value></data>
+  <data name="preview.mark_arrow" xml:space="preserve"><value>箭头</value></data>
+  <data name="preview.mark_text" xml:space="preserve"><value>文字</value></data>
+  <data name="preview.mark_mosaic" xml:space="preserve"><value>马赛克</value></data>
+  <data name="preview.mark_blur" xml:space="preserve"><value>模糊</value></data>
+  <data name="preview.mark_crop" xml:space="preserve"><value>裁剪</value></data>
+  <data name="preview.mark_strength" xml:space="preserve"><value>强度</value></data>
+  <data name="preview.mark_size" xml:space="preserve"><value>字号</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>输入文字后，点击图片放置</value></data>
+  <data name="preview.mark_crop_hint" xml:space="preserve"><value>拖选保留区域，撤销可恢复原图</value></data>
+  <data name="preview.mark_region_hint" xml:space="preserve"><value>拖选要处理的区域</value></data>
+  <data name="preview.mark_square_hint" xml:space="preserve"><value>按住 Shift 拖动可画正方形或正圆</value></data>
+  <data name="history.pause" xml:space="preserve"><value>暂停剪贴板监听</value></data>
+  <data name="history.paused" xml:space="preserve"><value>已暂停监听</value></data>
+  <data name="history.resume" xml:space="preserve"><value>恢复监听</value></data>
+  <data name="history.pause_hint" xml:space="preserve"><value>暂停期间不记录或发送系统剪贴板的新内容，仍可接收其他电脑同步的记录。</value></data>
+  <data name="history.undo" xml:space="preserve"><value>撤销</value></data>
+  <data name="history.deleted" xml:space="preserve"><value>已删除 %d 条 · 5 秒内可撤销</value></data>
+  <data name="history.restore_failed" xml:space="preserve"><value>无法恢复已删除的记录。</value></data>
+  <data name="history.filters" xml:space="preserve"><value>组合筛选</value></data>
+  <data name="history.local" xml:space="preserve"><value>本机</value></data>
+  <data name="history.week" xml:space="preserve"><value>近 7 天</value></data>
+  <data name="history.example" xml:space="preserve"><value>试试 today fav app:微信 exclude:草稿</value></data>
+  <data name="library.storage" xml:space="preserve"><value>存储空间</value></data>
+  <data name="library.clear" xml:space="preserve"><value>清理缓存</value></data>
+  <data name="library.summary" xml:space="preserve"><value>历史 %@  ·  统计 %@  ·  缓存 %@  ·  可清理 %@</value></data>
+  <data name="library.cache_hint" xml:space="preserve"><value>清理缩略图和一小时前导出的临时图片，保留历史记录和已接收文件。</value></data>
+  <data name="library.partial" xml:space="preserve"><value>部分缓存暂时无法访问，请稍后再试。</value></data>
+  <data name="library.cleared" xml:space="preserve"><value>缓存已清理，最近一小时的临时图片已保留。</value></data>
 </root>

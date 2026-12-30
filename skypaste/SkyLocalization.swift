@@ -110,7 +110,12 @@ enum L10n {
         let language = Locale.Language(identifier: identifier)
         guard let code = language.languageCode?.identifier else { return nil }
         if code == "zh" || code == "yue" {
-            return language.script?.identifier == "Hant" ? "zh-Hant" : "zh-Hans"
+            // Respect an explicit script before falling back to regional defaults.
+            let subtags = identifier.lowercased().split { $0 == "-" || $0 == "_" }
+            if subtags.contains("hans") { return "zh-Hans" }
+            if subtags.contains("hant") { return "zh-Hant" }
+            let traditional = code == "yue" || ["TW", "HK", "MO"].contains(language.region?.identifier ?? "")
+            return traditional || language.script?.identifier == "Hant" ? "zh-Hant" : "zh-Hans"
         }
         return LanguageCatalog.isSupported(code) ? code : nil
     }

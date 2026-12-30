@@ -784,7 +784,7 @@ struct ClipboardItem: Identifiable, Equatable {
         return url.hasDirectoryPath ? .folder : .file
     }
 
-    private static func isImageFileURL(_ url: URL) -> Bool {
+    static func isImageFileURL(_ url: URL) -> Bool {
         guard !url.pathExtension.isEmpty else { return false }
         if let type = UTType(filenameExtension: url.pathExtension) {
             return type.conforms(to: .image)

@@ -14,6 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\..\src\SkyPaste\Views\Styles\Theme.*.xaml" Link="Themes\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\SkyPaste.Core\SkyPaste.Core.csproj" />
   </ItemGroup>
 

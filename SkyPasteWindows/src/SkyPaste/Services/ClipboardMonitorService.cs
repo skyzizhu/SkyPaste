@@ -25,6 +25,7 @@ public sealed class ClipboardMonitorService : IDisposable
     private DispatcherTimer? _pollTimer;
     private uint _lastSequenceNumber;
     private int _writeDepth;
+    private int _captureGeneration;
     private bool _started;
     private int _decodeRetries;
     private DispatcherTimer? _decodeRetryTimer;
@@ -70,6 +71,7 @@ public sealed class ClipboardMonitorService : IDisposable
             return;
         }
         _started = true;
+        _settings.PropertyChanged += CaptureSettingChanged;
 
         var parameters = new HwndSourceParameters("SkyPasteClipboardMonitor")
         {
@@ -103,6 +105,8 @@ public sealed class ClipboardMonitorService : IDisposable
             return;
         }
         _started = false;
+        _captureGeneration++;
+        _settings.PropertyChanged -= CaptureSettingChanged;
         if (_hwndSource is not null)
         {
             NativeMethods.RemoveClipboardFormatListener(_hwndSource.Handle);
@@ -125,6 +129,16 @@ public sealed class ClipboardMonitorService : IDisposable
         return IntPtr.Zero;
     }
 
+    private void CaptureSettingChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(AppSettingsService.CapturePaused)) return;
+        _captureGeneration++;
+        _decodeRetryTimer?.Stop();
+        _decodeRetries = 0;
+        // Resume from the current sequence, without importing anything copied while paused.
+        _lastSequenceNumber = NativeMethods.GetClipboardSequenceNumber();
+    }
+
     private void CheckSequence()
     {
         var sequence = NativeMethods.GetClipboardSequenceNumber();
@@ -143,12 +157,13 @@ public sealed class ClipboardMonitorService : IDisposable
 
     private void CaptureClipboard(bool isStartupCapture = false)
     {
-        if (_writeDepth > 0)
+        if (_settings.CapturePaused || _writeDepth > 0)
         {
             return;
         }
 
         var sequence = NativeMethods.GetClipboardSequenceNumber();
+        var generation = _captureGeneration;
         var ownerWindow = NativeMethods.GetClipboardOwner();
         var owner = GetClipboardOwnerApp(ownerWindow);
         if (owner is not null && (IsIgnored(owner) || (!_settings.CapturePhoneClipboard && owner.IsPhoneClipboard)))
@@ -181,14 +196,13 @@ public sealed class ClipboardMonitorService : IDisposable
                 ClipboardSource.Local, owner, item.IsFavorite);
         }
 
-        if (_ui is not null)
+        void Publish()
         {
-            _ui.Post(_ => ClipboardCaptured?.Invoke(item, isStartupCapture), null);
+            if (generation == _captureGeneration && !_settings.CapturePaused)
+                ClipboardCaptured?.Invoke(item, isStartupCapture);
         }
-        else
-        {
-            ClipboardCaptured?.Invoke(item, isStartupCapture);
-        }
+        if (_ui is not null) _ui.Post(_ => Publish(), null);
+        else Publish();
     }
 
     private void ScheduleDecodeRetry(bool isStartupCapture)

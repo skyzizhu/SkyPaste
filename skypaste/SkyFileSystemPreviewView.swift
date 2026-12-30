@@ -395,12 +395,13 @@ struct FileSystemPreviewDirectoryEntry: Identifiable, Equatable {
 struct FileSystemPreviewView: View {
     @ObservedObject var store: ClipboardStore
     let item: ClipboardItem
-    let onCopy: () -> Void
+    let onCopy: (ClipboardItem) -> Void
     let onCopyPath: () -> Void
-    let onOpen: () -> Void
+    let onOpen: (ClipboardItem) -> Void
     let onRevealInFinder: (() -> Void)?
-    let onSaveAs: () -> Void
+    let onSaveAs: (ClipboardItem) -> Void
     @StateObject private var model: FileSystemPreviewModel
+    @StateObject private var editor = ImageAnnotationSession()
     @StateObject private var imagePreviewModel = ImageFilePreviewModel()
     @State private var showsImagePreview: Bool
 
@@ -413,12 +414,12 @@ struct FileSystemPreviewView: View {
             PreviewHeaderAction(
                 title: L10n.tr("menu.copy"),
                 systemImage: "doc.on.doc",
-                action: onCopy
+                action: { editor.perform(currentItem, onCopy) }
             ),
             PreviewHeaderAction(
                 title: L10n.tr("menu.save_as"),
                 systemImage: "square.and.arrow.down",
-                action: onSaveAs
+                action: { editor.perform(currentItem, onSaveAs) }
             ),
             PreviewHeaderAction(
                 title: L10n.tr("menu.copy_path"),
@@ -441,7 +442,7 @@ struct FileSystemPreviewView: View {
             PreviewHeaderAction(
                 title: item.openActionTitle,
                 systemImage: item.singleFileSystemItemKind == .folder ? "folder" : "arrow.up.right.square",
-                action: onOpen
+                action: { editor.perform(currentItem, onOpen) }
             )
         )
 
@@ -451,11 +452,11 @@ struct FileSystemPreviewView: View {
     init(
         store: ClipboardStore,
         item: ClipboardItem,
-        onCopy: @escaping () -> Void,
+        onCopy: @escaping (ClipboardItem) -> Void,
         onCopyPath: @escaping () -> Void,
-        onOpen: @escaping () -> Void,
+        onOpen: @escaping (ClipboardItem) -> Void,
         onRevealInFinder: (() -> Void)? = nil,
-        onSaveAs: @escaping () -> Void
+        onSaveAs: @escaping (ClipboardItem) -> Void
     ) {
         self.store = store
         self.item = item
@@ -489,7 +490,8 @@ struct FileSystemPreviewView: View {
 
                 switch imagePreviewModel.state {
                 case .loaded(let image):
-                    ImageFilePreviewWorkspace(item: item, image: image)
+                    ImagePreviewWorkspace(item: item, image: image, editor: editor)
+                        .disabled(!showsImagePreview)
                         .opacity(showsImagePreview ? 1 : 0)
                         .allowsHitTesting(showsImagePreview)
                         .accessibilityHidden(!showsImagePreview)
@@ -540,7 +542,11 @@ struct FileSystemPreviewView: View {
                 ForEach(headerActions) { PreviewHeaderActionButton(action: $0) }
 
                 if currentItem.supportsSharing {
-                    PreviewHeaderShareButton(item: currentItem)
+                    Button {
+                        editor.perform(currentItem) { ClipboardSharingService.presentPicker(for: $0) }
+                    } label: {
+                        PreviewActionLabel(L10n.tr("menu.share"), systemImage: "square.and.arrow.up")
+                    }
                 }
             }
         }

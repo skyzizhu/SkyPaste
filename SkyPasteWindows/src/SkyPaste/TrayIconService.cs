@@ -47,6 +47,12 @@ public sealed class TrayIconService : IDisposable
         RebuildMenu();
         L10n.LanguageChanged += RebuildMenu;
         _app.Theme.ThemeChanged += RebuildMenu;
+        _app.Settings.PropertyChanged += OnCaptureChanged;
+    }
+
+    private void OnCaptureChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(_app.Settings.CapturePaused)) RebuildMenu();
     }
 
     private void RebuildMenu()
@@ -70,6 +76,9 @@ public sealed class TrayIconService : IDisposable
         menu.Disposed += (_, _) => menuFont.Dispose();
         AddMenuItem(menu, "menu.open_panel", "\uE8A9", foreground, _app.Coordinator.ShowPanel);
         menu.Items.Add(new Forms.ToolStripSeparator());
+        var paused = _app.Settings.CapturePaused;
+        AddMenuItem(menu, paused ? "history.resume" : "history.pause", paused ? "\uE768" : "\uE769", foreground,
+            () => _app.Settings.CapturePaused = !_app.Settings.CapturePaused);
         AddMenuItem(menu, "transfer.title", "\uE896", foreground, () => _app.Coordinator.ShowTransfers());
         AddMenuItem(menu, "stats.title", "\uE9D2", foreground, _app.Coordinator.ShowStatistics);
         AddMenuItem(menu, "menu.preferences", "\uE713", foreground, _app.Coordinator.ShowSettings);
@@ -174,6 +183,7 @@ public sealed class TrayIconService : IDisposable
     {
         L10n.LanguageChanged -= RebuildMenu;
         _app.Theme.ThemeChanged -= RebuildMenu;
+        _app.Settings.PropertyChanged -= OnCaptureChanged;
         if (_notifyIcon is not null)
         {
             var menu = _notifyIcon.ContextMenuStrip;

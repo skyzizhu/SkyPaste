@@ -55,13 +55,25 @@ struct ClipboardSearchQuery {
         case local
         case phone
         case icloud
+        case desktop
     }
 
     enum DateScope: Hashable {
         case today
         case yesterday
+        case lastSevenDays
     }
 
+    static func tokens(_ raw: String) -> [String] {
+        var quoted = false
+        return raw.split { character in
+            if character == "\"" { quoted.toggle() }
+            return !quoted && character.isWhitespace
+        }.map(String.init)
+    }
+
+    private let apps: [String]
+    private let excluded: [String]
     let terms: [String]
     let types: Set<ItemType>
     let sources: Set<SourceScope>
@@ -69,16 +81,15 @@ struct ClipboardSearchQuery {
     let favoritesOnly: Bool
 
     init(rawValue: String) {
+        var parsedApps: [String] = []
+        var parsedExcluded: [String] = []
         var parsedTerms: [String] = []
         var parsedTypes = Set<ItemType>()
         var parsedSources = Set<SourceScope>()
         var parsedDates = Set<DateScope>()
         var parsedFavoritesOnly = false
 
-        for token in rawValue
-            .lowercased()
-            .split(whereSeparator: \.isWhitespace)
-            .map(String.init) {
+        for token in Self.tokens(rawValue.lowercased()) {
             let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
 
@@ -89,17 +100,27 @@ struct ClipboardSearchQuery {
                 parsedDates.insert(.today)
             case "yesterday", "昨天":
                 parsedDates.insert(.yesterday)
+            case "date:7d":
+                parsedDates.insert(.lastSevenDays)
             default:
-                if let type = Self.parseTypeToken(trimmed) {
+                let quotes = CharacterSet(charactersIn: "\"")
+                if trimmed.hasPrefix("app:"), trimmed.count > 4 {
+                    parsedApps.append(String(trimmed.dropFirst(4)).trimmingCharacters(in: quotes))
+                } else if trimmed.hasPrefix("exclude:"), trimmed.count > 8 {
+                    parsedExcluded.append(String(trimmed.dropFirst(8)).trimmingCharacters(in: quotes))
+                } else if let type = Self.parseTypeToken(trimmed) {
                     parsedTypes.insert(type)
                 } else if let source = Self.parseSourceToken(trimmed) {
                     parsedSources.insert(source)
                 } else {
-                    parsedTerms.append(trimmed)
+                    let term = trimmed.trimmingCharacters(in: quotes)
+                    if !term.isEmpty { parsedTerms.append(term) }
                 }
             }
         }
 
+        apps = parsedApps
+        excluded = parsedExcluded
         terms = parsedTerms
         types = parsedTypes
         sources = parsedSources
@@ -124,7 +145,14 @@ struct ClipboardSearchQuery {
             return false
         }
 
+        if !apps.isEmpty {
+            guard let source = item.sourceApp else { return false }
+            let name = source.name.lowercased(), id = source.bundleID.lowercased()
+            guard apps.contains(where: { name.contains($0) || id.contains($0) }) else { return false }
+        }
+        if terms.isEmpty && excluded.isEmpty { return true }
         let haystack = item.searchableText
+        if excluded.contains(where: { !$0.isEmpty && haystack.contains($0) }) { return false }
         return terms.allSatisfy { haystack.contains($0) }
     }
 
@@ -153,7 +181,9 @@ struct ClipboardSearchQuery {
         switch token {
         case "source:mac", "source:local":
             return .local
-        case "source:phone", "source:iphone", "source:universal":
+        case "source:desktop":
+            return .desktop
+        case "source:phone", "source:iphone", "source:universal", "source:device":
             return .phone
         case "source:icloud", "source:cloud":
             return .icloud
@@ -185,8 +215,10 @@ struct ClipboardSearchQuery {
         switch source {
         case .local:
             return item.source == .local
+        case .desktop:
+            return item.source == .desktopDevice
         case .phone:
-            return item.source == .universalClipboard
+            return item.source == .universalClipboard || item.source == .lanDevice
         case .icloud:
             return item.source == .cloudKit
         }
@@ -195,6 +227,10 @@ struct ClipboardSearchQuery {
     private func matches(_ date: DateScope, item: ClipboardItem) -> Bool {
         let calendar = Calendar.current
         switch date {
+        case .lastSevenDays:
+            let today = calendar.startOfDay(for: Date())
+            guard let first = calendar.date(byAdding: .day, value: -6, to: today) else { return false }
+            return item.createdAt >= first && calendar.startOfDay(for: item.createdAt) <= today
         case .today:
             return calendar.isDateInToday(item.createdAt)
         case .yesterday:

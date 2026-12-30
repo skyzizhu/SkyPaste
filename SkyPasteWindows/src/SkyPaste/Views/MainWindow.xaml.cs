@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         Height = 660;
         MinWidth = 660;
         MinHeight = 560;
+        WindowWorkArea.Track(this);
         WindowStartupLocation = WindowStartupLocation.Manual;
         Topmost = true;
         ShowInTaskbar = false;
@@ -83,16 +84,18 @@ public partial class MainWindow : Window
             ? dpi / 96.0 : 1.0;
         var width = (int)Math.Round(Width * scale);
         var height = (int)Math.Round(Height * scale);
-        var work = info.rcWork;
-        var followCursor = _app.Settings.PanelPosition == "cursor" && hasCursor;
-        var x = saved?.X ?? (followCursor ? cursor.X - width / 2 : work.Left + (work.Right - work.Left - width) / 2);
-        var y = saved?.Y ?? (followCursor ? cursor.Y - height / 2 : work.Top + (work.Bottom - work.Top - height) / 2);
+        var work = WindowWorkArea.WorkRect(info.rcWork);
+        System.Drawing.Point? origin = saved is not null ? new(saved.X, saved.Y)
+            : _app.Settings.PanelPosition == "cursor" && hasCursor
+                ? new(cursor.X - width / 2, cursor.Y - height / 2) : null;
         var hwnd = new WindowInteropHelper(this).EnsureHandle();
-        // Screen pixels keep the placement consistent across mixed-DPI monitors.
-        NativeMethods.SetWindowPos(hwnd, IntPtr.Zero,
-            Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - width)),
-            Math.Clamp(y, work.Top, Math.Max(work.Top, work.Bottom - height)),
-            0, 0, 0x0001 | 0x0004 | 0x0010); // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+        var target = WindowPlacement.Fit(work, new(width, height), origin);
+        if (WindowState == WindowState.Normal)
+        {
+            MinWidth = Math.Min(660, Math.Floor(work.Width / scale));
+            MinHeight = Math.Min(560, Math.Floor(work.Height / scale));
+            WindowWorkArea.Apply(hwnd, target);
+        }
     }
 
     public void OnStoreChanged() => _panel.OnStoreChanged();

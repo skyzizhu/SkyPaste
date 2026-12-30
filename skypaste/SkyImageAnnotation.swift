@@ -1,5 +1,7 @@
 import AppKit
 import ImageIO
+import CoreImage
+import CoreText
 
 enum ImageAnnotationColor: CaseIterable {
     case black
@@ -29,10 +31,111 @@ enum ImageAnnotationColor: CaseIterable {
     }
 }
 
+enum ImageAnnotationTool: String, CaseIterable {
+    case pen, rectangle, ellipse, arrow, text, mosaic, blur, crop
+
+    var titleKey: String { "preview.mark_\(rawValue)" }
+
+    var symbol: String {
+        switch self {
+        case .pen: "pencil"
+        case .rectangle: "rectangle"
+        case .ellipse: "oval"
+        case .arrow: "arrow.up.right"
+        case .text: "textformat"
+        case .mosaic: "square.grid.3x3.fill"
+        case .blur: "drop"
+        case .crop: "crop"
+        }
+    }
+
+    var isFilter: Bool { self == .mosaic || self == .blur }
+    var usesRegion: Bool { isFilter || self == .crop }
+}
+
 struct ImageAnnotationStroke: Equatable {
+    // Always normalized to the visible image at this step, with a top-left origin.
     let points: [CGPoint]
     let color: ImageAnnotationColor
     let widthFraction: CGFloat
+    var tool: ImageAnnotationTool = .pen
+    var text = ""
+
+    func region(in size: CGSize) -> CGRect {
+        guard let first = points.first, let last = points.last else { return .zero }
+        return CGRect(x: min(first.x, last.x) * size.width, y: min(first.y, last.y) * size.height,
+                      width: abs(first.x - last.x) * size.width, height: abs(first.y - last.y) * size.height)
+    }
+
+    // Both the flipped AppKit overlay and the PNG renderer call this with a bottom-left context.
+    func draw(in context: CGContext, size: CGSize) {
+        guard let first = points.first, let last = points.last else { return }
+        func convert(_ p: CGPoint) -> CGPoint {
+            CGPoint(x: p.x * size.width, y: (1 - p.y) * size.height)
+        }
+        let start = convert(first)
+        let end = convert(last)
+        let width = max(0.25, min(size.width, size.height) * widthFraction)
+        let rect = region(in: size)
+        let box = CGRect(x: rect.minX, y: size.height - rect.maxY, width: rect.width, height: rect.height)
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.setLineWidth(width)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.setStrokeColor(color.nsColor.cgColor)
+        context.setFillColor(color.nsColor.cgColor)
+        switch tool {
+        case .pen:
+            if points.count == 1 {
+                context.fillEllipse(in: CGRect(x: start.x - width / 2, y: start.y - width / 2, width: width, height: width))
+                return
+            }
+            context.beginPath()
+            context.move(to: start)
+            for point in points.dropFirst() { context.addLine(to: convert(point)) }
+            context.strokePath()
+        case .rectangle:
+            context.stroke(box)
+        case .ellipse:
+            context.strokeEllipse(in: box)
+        case .arrow:
+            let dx = end.x - start.x, dy = end.y - start.y
+            let length = hypot(dx, dy)
+            guard length > 0 else { return }
+            let factor = min(0.55, 4 * width / length)
+            let back = CGPoint(x: end.x - dx * factor, y: end.y - dy * factor)
+            context.beginPath()
+            context.move(to: start)
+            context.addLine(to: end)
+            context.addLine(to: CGPoint(x: back.x + dy * factor * 0.55, y: back.y - dx * factor * 0.55))
+            context.move(to: end)
+            context.addLine(to: CGPoint(x: back.x - dy * factor * 0.55, y: back.y + dx * factor * 0.55))
+            context.strokePath()
+        case .text:
+            let label = NSAttributedString(string: text, attributes: [
+                .font: NSFont.systemFont(ofSize: width * 6, weight: .semibold), .foregroundColor: color.nsColor
+            ])
+            let line = CTLineCreateWithAttributedString(label)
+            var ascent: CGFloat = 0, descent: CGFloat = 0
+            let length = CGFloat(CTLineGetTypographicBounds(line, &ascent, &descent, nil))
+            context.textMatrix = .identity
+            context.textPosition = CGPoint(x: max(0, min(size.width - length, start.x)),
+                                           y: max(descent, start.y - ascent))
+            CTLineDraw(line, context)
+        case .mosaic, .blur, .crop:
+            if tool == .crop {
+                context.addRect(CGRect(origin: .zero, size: size))
+                context.addRect(box)
+                context.setFillColor(CGColor(gray: 0, alpha: 0.45))
+                context.fillPath(using: .evenOdd)
+            }
+            context.setStrokeColor(CGColor(gray: 1, alpha: 1))
+            context.stroke(box, width: 3)
+            context.setStrokeColor(NSColor.systemBlue.cgColor)
+            context.stroke(box, width: 1.5)
+        }
+    }
 }
 
 enum ImageAnnotationRenderer {
@@ -82,47 +185,50 @@ enum ImageAnnotationRenderer {
         return pngData(for: image, strokes: strokes)
     }
 
-    private static func pngData(for source: CGImage, strokes: [ImageAnnotationStroke]) -> Data? {
-        guard !Task<Never, Never>.isCancelled else { return nil }
-        guard let context = CGContext(
-            data: nil,
-            width: source.width,
-            height: source.height,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
+    private static let filters = CIContext(options: [.cacheIntermediates: false])
 
-        let size = CGSize(width: source.width, height: source.height)
-        context.draw(source, in: CGRect(origin: .zero, size: size))
-        context.setLineCap(.round)
-        context.setLineJoin(.round)
+    private static func canvas(for image: CGImage) -> CGContext? {
+        guard let context = CGContext(data: nil, width: image.width, height: image.height,
+                                      bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return context
+    }
+
+    private static func pngData(for source: CGImage, strokes: [ImageAnnotationStroke]) -> Data? {
+        guard !Task<Never, Never>.isCancelled, var context = canvas(for: source) else { return nil }
         for stroke in strokes {
             guard !Task<Never, Never>.isCancelled else { return nil }
-            guard let first = stroke.points.first else { continue }
-            let lineWidth = max(1, min(size.width, size.height) * stroke.widthFraction)
-            context.setLineWidth(lineWidth)
-            context.setStrokeColor(stroke.color.nsColor.cgColor)
-            context.setFillColor(stroke.color.nsColor.cgColor)
-            let firstPoint = CGPoint(x: first.x * size.width, y: (1 - first.y) * size.height)
-            if stroke.points.count == 1 {
-                let radius = lineWidth / 2
-                context.fillEllipse(in: CGRect(
-                    x: firstPoint.x - radius,
-                    y: firstPoint.y - radius,
-                    width: radius * 2,
-                    height: radius * 2
-                ))
+            let size = CGSize(width: context.width, height: context.height)
+            guard stroke.tool.usesRegion else {
+                stroke.draw(in: context, size: size)
+                continue
+            }
+            let rect = stroke.region(in: size).integral.intersection(CGRect(origin: .zero, size: size))
+            guard !rect.isEmpty, let patch = context.makeImage()?.cropping(to: rect) else { return nil }
+            if stroke.tool == .crop {
+                guard let cropped = canvas(for: patch) else { return nil }
+                context = cropped
                 continue
             }
 
-            context.beginPath()
-            context.move(to: firstPoint)
-            for point in stroke.points.dropFirst() {
-                context.addLine(to: CGPoint(x: point.x * size.width, y: (1 - point.y) * size.height))
+            let input = CIImage(cgImage: patch)
+            let strength = min(512, max(2, min(size.width, size.height) * stroke.widthFraction * 3))
+            let filtered: CIImage
+            if stroke.tool == .blur {
+                filtered = input.clampedToExtent().applyingFilter("CIGaussianBlur", parameters: [
+                    kCIInputRadiusKey: strength / 2
+                ])
+            } else {
+                filtered = input.clampedToExtent().applyingFilter("CIPixellate", parameters: [
+                    kCIInputScaleKey: strength, kCIInputCenterKey: CIVector(x: rect.width / 2, y: rect.height / 2)
+                ])
             }
-            context.strokePath()
+            guard let result = filters.createCGImage(filtered, from: input.extent) else { return nil }
+            context.saveGState()
+            context.setBlendMode(.copy)
+            context.draw(result, in: CGRect(x: rect.minX, y: size.height - rect.maxY, width: rect.width, height: rect.height))
+            context.restoreGState()
         }
 
         guard let rendered = context.makeImage() else { return nil }
@@ -142,59 +248,96 @@ final class ImageAnnotationCanvasView: NSView {
     }
     var color: ImageAnnotationColor = .red
     var strokeWidth: CGFloat = 4
+    var tool: ImageAnnotationTool = .pen {
+        didSet { if oldValue != tool { resetGesture() } }
+    }
+    var text = ""
     var isEditing = false {
         didSet {
             window?.invalidateCursorRects(for: self)
-            needsDisplay = true
+            resetGesture()
         }
     }
     var onStrokeCompleted: ((ImageAnnotationStroke) -> Void)?
-
     private var activePoints: [CGPoint] = []
 
     override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { isEditing }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         isEditing ? super.hitTest(point) : nil
     }
 
     override func resetCursorRects() {
-        if isEditing {
-            addCursorRect(bounds, cursor: .crosshair)
-        }
+        if isEditing { addCursorRect(bounds, cursor: .crosshair) }
+    }
+
+    private var draft: ImageAnnotationStroke {
+        let zoom = enclosingScrollView?.magnification ?? 1
+        return ImageAnnotationStroke(points: activePoints, color: color,
+                                     widthFraction: strokeWidth / max(min(bounds.width, bounds.height) * zoom, 1),
+                                     tool: tool, text: text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        for stroke in strokes {
-            draw(stroke.points, color: stroke.color, lineWidth: stroke.widthFraction * min(bounds.width, bounds.height))
-        }
-        draw(activePoints, color: color, lineWidth: strokeWidth)
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.clip(to: bounds)
+        context.translateBy(x: 0, y: bounds.height)
+        context.scaleBy(x: 1, y: -1)
+        for stroke in strokes { stroke.draw(in: context, size: bounds.size) }
+        if !activePoints.isEmpty { draft.draw(in: context, size: bounds.size) }
+    }
+
+    private func resetGesture() {
+        activePoints.removeAll()
+        needsDisplay = true
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        if activePoints.isEmpty { super.cancelOperation(sender) }
+        else { resetGesture() }
     }
 
     override func mouseDown(with event: NSEvent) {
+        guard isEditing else { return }
+        window?.makeFirstResponder(self)
         activePoints = [normalizedPoint(for: event)]
         needsDisplay = true
     }
 
     override func mouseDragged(with event: NSEvent) {
-        let point = normalizedPoint(for: event)
-        if let last = activePoints.last, hypot(point.x - last.x, point.y - last.y) < 0.001 {
-            return
+        guard let last = activePoints.last else { return }
+        var point = normalizedPoint(for: event)
+        if (tool == .rectangle || tool == .ellipse), event.modifierFlags.contains(.shift),
+           let origin = activePoints.first, bounds.width > 0, bounds.height > 0 {
+            let dx = (point.x - origin.x) * bounds.width
+            let dy = (point.y - origin.y) * bounds.height
+            let side = min(abs(dx), abs(dy))
+            point.x = origin.x + (dx < 0 ? -side : side) / bounds.width
+            point.y = origin.y + (dy < 0 ? -side : side) / bounds.height
         }
-        activePoints.append(point)
+        guard point != last else { return }
+        if tool == .text { activePoints = [point] }
+        else if tool == .pen || activePoints.count == 1 { activePoints.append(point) }
+        else { activePoints[1] = point }
         needsDisplay = true
     }
 
     override func mouseUp(with event: NSEvent) {
         guard !activePoints.isEmpty else { return }
-        let completed = ImageAnnotationStroke(
-            points: activePoints,
-            color: color,
-            widthFraction: strokeWidth / max(min(bounds.width, bounds.height), 1)
-        )
-        activePoints = []
-        needsDisplay = true
+        mouseDragged(with: event)
+        let completed = draft
+        resetGesture()
+        let rect = completed.region(in: bounds.size)
+        switch tool {
+        case .pen: break
+        case .text: guard !completed.text.isEmpty else { return }
+        case .arrow: guard hypot(rect.width, rect.height) > 0 else { return }
+        default: guard rect.width > 0, rect.height > 0 else { return }
+        }
         onStrokeCompleted?(completed)
     }
 
@@ -204,33 +347,5 @@ final class ImageAnnotationCanvasView: NSView {
             x: min(max(point.x / max(bounds.width, 1), 0), 1),
             y: min(max(point.y / max(bounds.height, 1), 0), 1)
         )
-    }
-
-    private func draw(_ points: [CGPoint], color: ImageAnnotationColor, lineWidth: CGFloat) {
-        guard let first = points.first else { return }
-        let lineWidth = max(1, lineWidth)
-        color.nsColor.setStroke()
-        color.nsColor.setFill()
-        let firstPoint = CGPoint(x: first.x * bounds.width, y: first.y * bounds.height)
-
-        if points.count == 1 {
-            NSBezierPath(ovalIn: CGRect(
-                x: firstPoint.x - lineWidth / 2,
-                y: firstPoint.y - lineWidth / 2,
-                width: lineWidth,
-                height: lineWidth
-            )).fill()
-            return
-        }
-
-        let path = NSBezierPath()
-        path.lineWidth = lineWidth
-        path.lineCapStyle = .round
-        path.lineJoinStyle = .round
-        path.move(to: firstPoint)
-        for point in points.dropFirst() {
-            path.line(to: CGPoint(x: point.x * bounds.width, y: point.y * bounds.height))
-        }
-        path.stroke()
     }
 }

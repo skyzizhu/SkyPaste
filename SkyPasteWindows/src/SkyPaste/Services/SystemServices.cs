@@ -55,28 +55,9 @@ public static class DragOutService
     public static DragDropEffects StartDrag(DependencyObject dragSource, DataObject data) =>
         System.Windows.DragDrop.DoDragDrop(dragSource, data, DragDropEffects.Copy);
 
-    public static void CleanupTempDirectory()
-    {
-        try
-        {
-            var dir = TempDirectory;
-            if (!Directory.Exists(dir))
-            {
-                return;
-            }
-            var cutoff = DateTime.Now.AddHours(-48);
-            foreach (var file in Directory.GetFiles(dir))
-            {
-                if (File.GetLastWriteTime(file) < cutoff)
-                {
-                    File.Delete(file);
-                }
-            }
-        }
-        catch (Exception)
-        {
-        }
-    }
+    public static void CleanupTempDirectory() =>
+        Core.Services.LibraryStorage.Inspect(Core.Data.ClipboardDatabase.DefaultPath,
+            Core.Data.StatisticsDatabase.DefaultPath, TempDirectory, clear: true, ageHours: 48);
 
     internal static string TempDirectory =>
         Path.Combine(Path.GetTempPath(), "SkyPasteDragItems");

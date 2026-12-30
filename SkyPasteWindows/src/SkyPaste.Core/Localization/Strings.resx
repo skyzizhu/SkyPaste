@@ -64,8 +64,8 @@
   <data name="menu.clipboard" xml:space="preserve"><value>Clipboard</value></data>
   <data name="menu.clipboard_manager" xml:space="preserve"><value>Clipboard Manager</value></data>
   <data name="menu.double_click_to_copy" xml:space="preserve"><value>Double-click to copy</value></data>
-  <data name="menu.right_click_to_copy" xml:space="preserve"><value>Clipboard Manager</value></data>
-  <data name="menu.command_c_copy" xml:space="preserve"><value>ctrl+c copy</value></data>
+  <data name="menu.right_click_to_copy" xml:space="preserve"><value>Right-click to copy</value></data>
+  <data name="menu.command_c_copy" xml:space="preserve"><value>Ctrl+C Copy</value></data>
   <data name="menu.copy" xml:space="preserve"><value>Copy</value></data>
   <data name="menu.open_item" xml:space="preserve"><value>Open</value></data>
   <data name="menu.open_file" xml:space="preserve"><value>Open File</value></data>
@@ -138,14 +138,14 @@
   <data name="debug.name_prefix" xml:space="preserve"><value>name: %@ • </value></data>
   <data name="debug.title" xml:space="preserve"><value>Pasteboard Debug</value></data>
   <data name="debug.refresh" xml:space="preserve"><value>Refresh</value></data>
-  <data name="debug.change_count" xml:space="preserve"><value>changeCount: %d</value></data>
-  <data name="debug.decoded" xml:space="preserve"><value>decoded: %@</value></data>
-  <data name="debug.raw_types" xml:space="preserve"><value>raw types</value></data>
-  <data name="debug.preview" xml:space="preserve"><value>preview</value></data>
+  <data name="debug.change_count" xml:space="preserve"><value>Changes: %d</value></data>
+  <data name="debug.decoded" xml:space="preserve"><value>Decoded: %@</value></data>
+  <data name="debug.raw_types" xml:space="preserve"><value>Raw formats</value></data>
+  <data name="debug.preview" xml:space="preserve"><value>Preview</value></data>
   <data name="debug.empty" xml:space="preserve"><value>(empty)</value></data>
   <data name="hotkey.ctrl" xml:space="preserve"><value>Cmd</value></data>
   <data name="hotkey.shift" xml:space="preserve"><value>Shift</value></data>
-  <data name="hotkey.alt" xml:space="preserve"><value>Option</value></data>
+  <data name="hotkey.alt" xml:space="preserve"><value>Alt</value></data>
   <data name="hotkey.control" xml:space="preserve"><value>Control</value></data>
   <data name="hotkey.keycode" xml:space="preserve"><value>KeyCode %u</value></data>
   <data name="appearance.system" xml:space="preserve"><value>Follow System</value></data>
@@ -368,4 +368,35 @@
   <data name="transfer.removeHint" xml:space="preserve"><value>Remove this record. Saved files are kept.</value></data>
   <data name="transfer.clear" xml:space="preserve"><value>Clear completed and expired</value></data>
   <data name="transfer.clearPrompt" xml:space="preserve"><value>Remove %d records? Files saved outside SkyPaste will be kept.</value></data>
+  <data name="preview.mark_pen" xml:space="preserve"><value>Pen</value></data>
+  <data name="preview.mark_rectangle" xml:space="preserve"><value>Rectangle</value></data>
+  <data name="preview.mark_ellipse" xml:space="preserve"><value>Ellipse</value></data>
+  <data name="preview.mark_arrow" xml:space="preserve"><value>Arrow</value></data>
+  <data name="preview.mark_text" xml:space="preserve"><value>Text</value></data>
+  <data name="preview.mark_mosaic" xml:space="preserve"><value>Mosaic</value></data>
+  <data name="preview.mark_blur" xml:space="preserve"><value>Blur</value></data>
+  <data name="preview.mark_crop" xml:space="preserve"><value>Crop</value></data>
+  <data name="preview.mark_strength" xml:space="preserve"><value>Strength</value></data>
+  <data name="preview.mark_size" xml:space="preserve"><value>Font size</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>Type text, then click the image to place it</value></data>
+  <data name="preview.mark_crop_hint" xml:space="preserve"><value>Drag to keep an area. Undo to restore.</value></data>
+  <data name="preview.mark_region_hint" xml:space="preserve"><value>Drag across the area to edit</value></data>
+  <data name="preview.mark_square_hint" xml:space="preserve"><value>Hold Shift while dragging for a square or circle</value></data>
+  <data name="history.pause" xml:space="preserve"><value>Pause clipboard monitoring</value></data>
+  <data name="history.paused" xml:space="preserve"><value>Monitoring paused</value></data>
+  <data name="history.resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="history.pause_hint" xml:space="preserve"><value>New clipboard content will not be recorded or sent. Incoming computer sync stays active.</value></data>
+  <data name="history.undo" xml:space="preserve"><value>Undo</value></data>
+  <data name="history.deleted" xml:space="preserve"><value>Deleted %d · Undo within 5s</value></data>
+  <data name="history.restore_failed" xml:space="preserve"><value>Could not restore the deleted items.</value></data>
+  <data name="history.filters" xml:space="preserve"><value>Combine filters</value></data>
+  <data name="history.local" xml:space="preserve"><value>This computer</value></data>
+  <data name="history.week" xml:space="preserve"><value>Last 7 days</value></data>
+  <data name="history.example" xml:space="preserve"><value>Try today fav app:Chrome exclude:draft</value></data>
+  <data name="library.storage" xml:space="preserve"><value>Storage</value></data>
+  <data name="library.clear" xml:space="preserve"><value>Clear cache</value></data>
+  <data name="library.summary" xml:space="preserve"><value>History %@  ·  Statistics %@  ·  Cache %@  ·  Removable %@</value></data>
+  <data name="library.cache_hint" xml:space="preserve"><value>Clears thumbnails and temporary image exports older than an hour. Keeps history and received files.</value></data>
+  <data name="library.partial" xml:space="preserve"><value>Some cache files were unavailable. Try again later.</value></data>
+  <data name="library.cleared" xml:space="preserve"><value>Cache cleared. Recent temporary images are kept for one hour.</value></data>
 </root>

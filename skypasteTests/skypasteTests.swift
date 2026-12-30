@@ -292,6 +292,72 @@ struct SkyPasteCoreModelTests {
         #expect(wideEdge.redComponent > wideEdge.greenComponent + 0.2)
     }
 
+    @Test @MainActor func cropThenAnnotateUsesCroppedCoordinates() throws {
+        let image = NSImage(size: NSSize(width: 80, height: 64), flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            return true
+        }
+        let crop = ImageAnnotationStroke(
+            points: [CGPoint(x: 0.75, y: 0.75), CGPoint(x: 0.25, y: 0.25)],
+            color: .red, widthFraction: 0.1, tool: .crop
+        )
+        let mark = ImageAnnotationStroke(
+            points: [CGPoint(x: 0.25, y: 0.5), CGPoint(x: 0.75, y: 0.5)],
+            color: .red, widthFraction: 0.1, tool: .arrow
+        )
+        let data = try #require(ImageAnnotationRenderer.pngData(for: image, strokes: [crop, mark]))
+        let result = try #require(NSBitmapImageRep(data: data))
+        let original = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(result.pixelsWide * 2 == original.width)
+        #expect(result.pixelsHigh * 2 == original.height)
+        let pixel = try #require(result.colorAt(x: result.pixelsWide / 2, y: result.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+        #expect(pixel.redComponent > pixel.greenComponent + 0.2)
+    }
+
+    @Test @MainActor func imageFiltersStayWithinSelection() throws {
+        let image = NSImage(size: NSSize(width: 64, height: 64), flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            NSColor.black.setFill()
+            NSRect(x: 31, y: 0, width: 2, height: 64).fill()
+            return true
+        }
+        for tool in [ImageAnnotationTool.blur, .mosaic] {
+            let filter = ImageAnnotationStroke(points: [CGPoint(x: 0.25, y: 0.25), CGPoint(x: 0.75, y: 0.75)],
+                                               color: .red, widthFraction: 0.08, tool: tool)
+            let data = try #require(ImageAnnotationRenderer.pngData(for: image, strokes: [filter]))
+            let result = try #require(NSBitmapImageRep(data: data))
+            let x = result.pixelsWide / 2
+            let y = result.pixelsHigh / 2
+            let outside = try #require(result.colorAt(x: x, y: 1)?.usingColorSpace(.deviceRGB))
+            let inside = try #require(result.colorAt(x: x + result.pixelsWide / 32, y: y)?.usingColorSpace(.deviceRGB))
+            #expect(outside.redComponent < 0.1)
+            #expect(inside.redComponent < 0.99)
+        }
+    }
+
+    @Test @MainActor func editHistoryNeverExportsAnOriginalWhileRendering() {
+        let item = ClipboardItem(content: .image(data: Data(), name: "test.png", originalByteCount: 0,
+                                                  previewOnly: false), fingerprint: "image")
+        let session = ImageAnnotationSession()
+        let mark = ImageAnnotationStroke(points: [.zero, CGPoint(x: 1, y: 1)], color: .red,
+                                         widthFraction: 0.1, tool: .mosaic)
+        session.add(mark, to: item)
+        #expect(session.dragItem(item) == nil)
+        session.clear(item)
+        #expect(session.dragItem(item)?.id == item.id)
+        session.undo(item)
+        #expect(session.strokes == [mark])
+        #expect(session.dragItem(item) == nil)
+        session.redo(item)
+        #expect(session.strokes.isEmpty)
+        session.undo(item)
+        session.add(mark, to: item)
+        #expect(!session.canRedo)
+        session.cancel()
+    }
+
     @Test @MainActor func nativeImageZoomKeepsClickedPointInPlace() {
         let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 200, height: 100))
         scrollView.allowsMagnification = true
@@ -719,6 +785,15 @@ struct SkyPasteCoreModelTests {
         #expect(ImageFilePreviewDecoder.decode(at: url) == nil)
     }
 
+    @Test func chineseLanguageSelectionRespectsScriptAndRegion() {
+        for id in ["zh-TW", "zh_HK", "zh-MO", "yue", "zh-Hant-CN"] {
+            #expect(L10n.normalizedSupportedLanguage(from: id) == "zh-Hant")
+        }
+        for id in ["zh-CN", "zh-SG", "zh-Hans-HK", "yue-Hans"] {
+            #expect(L10n.normalizedSupportedLanguage(from: id) == "zh-Hans")
+        }
+    }
+
     @Test func supportedLanguagesAreRecognized() {
         #expect(LanguageCatalog.isSupported("en"))
         #expect(LanguageCatalog.isSupported("zh-Hans"))
@@ -943,6 +1018,61 @@ struct SkyPasteCoreModelTests {
 
         #expect(ClipboardSearchQuery(rawValue: "finder").matches(item))
         #expect(ClipboardSearchQuery(rawValue: "com.apple.finder").matches(item))
+    }
+
+    @Test func historyQueryCombinesSourceApplicationDateAndPhrases() {
+        let item = ClipboardItem(id: UUID(), createdAt: Date(), content: .text("annual work plan"),
+                                 fingerprint: "plan", sourceApp: ClipboardSourceApp(bundleID: "app.editor", name: "Studio Editor"),
+                                 isFavorite: true)
+        #expect(ClipboardSearchQuery(rawValue: "date:7d fav app:\"studio editor\" \"work plan\" exclude:draft").matches(item))
+        #expect(!ClipboardSearchQuery(rawValue: "app:browser").matches(item))
+        #expect(!ClipboardSearchQuery(rawValue: "\"annual plan\"").matches(item))
+        #expect(!ClipboardSearchQuery(rawValue: "exclude:\"work plan\"").matches(item))
+        #expect(!ClipboardSearchQuery(rawValue: "source:desktop").matches(item))
+        #expect(ClipboardSearchQuery(rawValue: "source:desktop").matches(item.withSource(.desktopDevice)))
+    }
+
+    @Test func historyUndoPreservesOriginalsAndSkipsNewCopies() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let database = try ClipboardDatabase(fileURL: url)
+        let first = ClipboardItem(content: .text("repeat"), fingerprint: "repeat")
+        let next = ClipboardItem(content: .text("repeat"), fingerprint: "repeat")
+        let image = ClipboardItem(id: UUID(), createdAt: Date(), content: .image(data: Data([1, 2, 3]), name: "test",
+                                    originalByteCount: 3, previewOnly: false), fingerprint: "original", isFavorite: true)
+        try database.save(first, maxItems: 10)
+        try database.save(image, maxItems: 10)
+        try database.deleteWithUndo([first.id, image.id])
+        let empty = try database.loadRecent(limit: 10)
+        #expect(empty.isEmpty)
+        try database.save(next, maxItems: 10)
+        try database.restoreDeleted(limit: 10)
+        let rows = try database.loadRecent(limit: 10)
+        #expect(Set(rows.map(\.id)) == Set([image.id, next.id]))
+        let restored = try #require(rows.first(where: { $0.id == image.id }))
+        #expect(restored.isFavorite)
+        #expect(restored.previewImageData == Data([1, 2, 3]))
+    }
+
+    @Test func libraryCleanupOnlyRemovesOldGeneratedFiles() throws {
+        let manager = FileManager.default
+        let folder = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: folder) }
+        let old = folder.appendingPathComponent("old-\(UUID().uuidString).png")
+        let recent = folder.appendingPathComponent("new-\(UUID().uuidString).jpg")
+        let other = folder.appendingPathComponent("original.png")
+        for file in [old, recent, other] {
+            try Data([1, 2, 3]).write(to: file)
+            if file != recent {
+                try manager.setAttributes([.modificationDate: Date().addingTimeInterval(-7200)], ofItemAtPath: file.path)
+            }
+        }
+        let usage = LibraryStorage.inspect(history: nil, cache: folder, clear: true)
+        #expect(usage.cache == 3)
+        #expect(!manager.fileExists(atPath: old.path))
+        #expect(manager.fileExists(atPath: recent.path))
+        #expect(manager.fileExists(atPath: other.path))
     }
 
     @Test func clipboardDatabasePersistsLocalSourceAppMetadata() throws {

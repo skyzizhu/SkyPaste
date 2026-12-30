@@ -1,5 +1,31 @@
 import SwiftUI
 
+struct HistoryStatusView: View {
+    @ObservedObject var store: ClipboardStore
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        if store.undoCount > 0 || settings.capturePaused {
+            HStack(spacing: 12) {
+                if store.undoCount > 0 {
+                    Text(L10n.format("history.deleted", store.undoCount))
+                    Button(L10n.tr("history.undo")) { store.undoDelete() }
+                } else {
+                    Text(L10n.tr("history.paused"))
+                    Button(L10n.tr("history.resume")) { settings.capturePaused = false }
+                }
+            }
+            .font(.system(size: 12, weight: .medium))
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            .padding(.vertical, 5)
+            .background(.regularMaterial, in: Capsule())
+        }
+    }
+}
+
 struct DeferredSearchField: View {
     let placeholder: String
     let query: String
@@ -41,6 +67,19 @@ struct DeferredSearchField: View {
         _draft = State(initialValue: query)
     }
 
+    private func option(_ token: String, _ key: String) -> some View {
+        let tokens = ClipboardSearchQuery.tokens(draft)
+        let index = tokens.firstIndex { $0.lowercased() == token }
+        return Button {
+            var updated = tokens
+            if let index { updated.remove(at: index) } else { updated.append(token) }
+            draft = updated.joined(separator: " ")
+            isFocused = true
+        } label: {
+            Label(L10n.tr(key), systemImage: index == nil ? "plus" : "checkmark")
+        }
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
@@ -51,6 +90,29 @@ struct DeferredSearchField: View {
                 .textFieldStyle(.plain)
                 .font(font)
                 .focused($isFocused)
+                .help(L10n.tr("history.example"))
+
+            Menu {
+                option("fav", "filter.favorites")
+                option("today", "section.today")
+                option("yesterday", "section.yesterday")
+                option("date:7d", "history.week")
+                Divider()
+                option("source:local", "history.local")
+                option("source:phone", "filter.source_phone")
+                option("source:desktop", "clipboard.source.desktop")
+                Divider()
+                ForEach(["text", "image", "file", "folder", "code", "url", "email"], id: \.self) { type in
+                    option("type:" + type, "filter." + type)
+                }
+            } label: {
+                Image(systemName: "line.3.horizontal.decrease.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(L10n.tr("history.filters"))
+            .accessibilityLabel(L10n.tr("history.filters"))
 
             Button {
                 pendingUpdate?.cancel()

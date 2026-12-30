@@ -41,7 +41,7 @@
 
     <SolidColorBrush x:Key="Button.Secondary.Background" Color="#2C333E" />
     <SolidColorBrush x:Key="Button.Secondary.Border" Color="#465063" />
-    <SolidColorBrush x:Key="Danger" Color="#FF5F55" />
+    <SolidColorBrush x:Key="Danger" Color="#FF958D" />
     <SolidColorBrush x:Key="Favorite" Color="#FFCB61" />
     <SolidColorBrush x:Key="Overlay.Scrim" Color="#4D000000" />
     <SolidColorBrush x:Key="Dialog.Background" Color="#2A2B31" />

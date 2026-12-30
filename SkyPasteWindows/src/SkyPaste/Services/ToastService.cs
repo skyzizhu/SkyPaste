@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using SkyPaste.Interop;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -10,7 +11,7 @@ namespace SkyPaste.Services;
 
 /// <summary>
 /// Port of the macOS copy-success toast: a click-through, topmost, borderless
-/// pill centered on the primary screen that fades in and auto-dismisses.
+/// pill centered on the active screen that fades in and auto-dismisses.
 /// </summary>
 public sealed class ToastService
 {
@@ -84,13 +85,13 @@ public sealed class ToastService
             SetWindowLong(hwnd, GWL_EXSTYLE, exStyle | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
         };
 
+        NativeMethods.GetCursorPos(out var cursor);
+        var monitor = NativeMethods.MonitorFromPoint(cursor, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        window.DpiChanged += (_, _) => window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,
+            () => WindowWorkArea.CenterToast(window, monitor));
         window.Loaded += (_, _) =>
         {
-            // Center on the primary work area (mac centers the toast on screen).
-            var workArea = SystemParameters.WorkArea;
-            window.Left = workArea.Left + (workArea.Width - window.ActualWidth) / 2;
-            window.Top = workArea.Top + (workArea.Height - window.ActualHeight) / 2;
-
+            WindowWorkArea.CenterToast(window, monitor);
             var fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140));
             window.BeginAnimation(Window.OpacityProperty, fadeIn);
         };
