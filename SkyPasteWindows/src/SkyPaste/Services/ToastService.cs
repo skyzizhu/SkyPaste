@@ -72,6 +72,8 @@ public sealed class ToastService
                 Foreground = (Brush)app.Resources["Toast.Foreground"],
             },
         };
+        UiTypography.Apply(window);
+        TextOptions.SetTextRenderingMode(window, TextRenderingMode.Grayscale);
         window.Content = pill;
 
         window.SourceInitialized += (_, _) =>

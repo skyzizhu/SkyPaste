@@ -76,6 +76,8 @@ public static class SearchIndexBuilder
             parts.Add(platform);
         }
 
+        if (item.Note.Length > 0) parts.Add(item.Note);
+
         // Pinyin-initial line so queries like "jietu" or "jt" can hit 截图 content.
         var initials = PinyinInitials.ToInitials(string.Join("\n", parts));
         if (initials.Length > 0)

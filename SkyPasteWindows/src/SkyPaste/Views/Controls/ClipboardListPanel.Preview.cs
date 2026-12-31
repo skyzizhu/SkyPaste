@@ -88,6 +88,7 @@ public partial class ClipboardListPanel
             : item.TextValue is not null ? "preview.text_title" : "preview.file_system_title");
         PreviewMeta.Text = $"{row.Subtitle}  ·  {item.CreatedAt.ToLocalTime().ToString("g", L10n.Culture)}";
         PreviewOrigin.Content = SourceIcon.CreatePreviewLabel(item);
+        QuickNote.Content = NoteButton.Create(_app, item);
         QuickOpen.Visibility = item.Content.FileOffer is null ? Visibility.Visible : Visibility.Collapsed;
         QuickOpen.Content = L10n.T("preview.file_system_section_info");
         QuickAction.Visibility = item.IsUrl || item.IsEmail || item.IsCode || item.SupportsSaveAs ? Visibility.Visible : Visibility.Collapsed;
@@ -97,7 +98,7 @@ public partial class ClipboardListPanel
         SetIconLabel(QuickFavorite, item.IsFavorite ? "menu.unfavorite" : "menu.favorite");
         FavoriteGlyph.Text = item.IsFavorite ? "\uE735" : "\uE734";
         FavoriteGlyph.Foreground = (Brush)FindResource(item.IsFavorite ? "Favorite" : "Text.Secondary");
-        QuickText.FontFamily = item.IsCode ? new FontFamily("Cascadia Mono, Consolas") : ClipboardContentFont;
+        UiTypography.ApplyContent(QuickText, item.IsCode);
         if (item.Content.FileOffer is { } offer)
         {
             PreviewHeading.Text = row.Title;

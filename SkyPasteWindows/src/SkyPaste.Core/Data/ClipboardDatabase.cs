@@ -65,7 +65,8 @@ public sealed class ClipboardDatabase
                 source_kind INTEGER NOT NULL DEFAULT 0,
                 source_app_bundle_id TEXT,
                 source_app_name TEXT,
-                source_app_executable_path TEXT
+                source_app_executable_path TEXT,
+                note TEXT NOT NULL DEFAULT ''
             );
             CREATE INDEX IF NOT EXISTS idx_clipboard_created_at ON clipboard_items(created_at DESC);
             """;
@@ -77,6 +78,12 @@ public sealed class ClipboardDatabase
         if ((long)command.ExecuteScalar()! == 0)
         {
             command.CommandText = "ALTER TABLE clipboard_items ADD COLUMN source_app_executable_path TEXT";
+            command.ExecuteNonQuery();
+        }
+        command.CommandText = "SELECT count(*) FROM pragma_table_info('clipboard_items') WHERE name = 'note'";
+        if ((long)command.ExecuteScalar()! == 0)
+        {
+            command.CommandText = "ALTER TABLE clipboard_items ADD COLUMN note TEXT NOT NULL DEFAULT ''";
             command.ExecuteNonQuery();
         }
         command.CommandText = """
@@ -243,7 +250,7 @@ public sealed class ClipboardDatabase
         }
 
         return new ClipboardItem(guid, createdAt, content, fingerprint, sourceKind, sourceApp, favorite,
-            sourceKind == ClipboardSource.DesktopDevice ? bundleId : null);
+            sourceKind == ClipboardSource.DesktopDevice ? bundleId : null, reader.GetString(reader.GetOrdinal("note")));
     }
 
     // ---- write ------------------------------------------------------------
@@ -252,13 +259,16 @@ public sealed class ClipboardDatabase
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
-        var favorite = item.IsFavorite || ReadFavoriteState(connection, item.Fingerprint, transaction) == true;
+        var previous = ReadMetadata(connection, item.Fingerprint, transaction);
+        var favorite = item.IsFavorite || previous?.Favorite == true;
+        var note = previous?.Note ?? item.Note;
         RemoveByFingerprint(connection, transaction, item.Fingerprint);
-        Insert(connection, transaction, item, favorite);
+        Insert(connection, transaction, item, favorite, note);
         Trim(connection, transaction, maxItems);
-        var retained = favorite || ReadFavoriteState(connection, item.Fingerprint, transaction).HasValue;
+        var retained = favorite || ReadMetadata(connection, item.Fingerprint, transaction).HasValue;
         transaction.Commit();
         item.IsFavorite = favorite;
+        item.Note = note;
         return retained;
     }
 
@@ -271,7 +281,7 @@ public sealed class ClipboardDatabase
         command.ExecuteNonQuery();
     }
 
-    private static void Insert(SqliteConnection connection, SqliteTransaction transaction, ClipboardItem item, bool favorite)
+    private static void Insert(SqliteConnection connection, SqliteTransaction transaction, ClipboardItem item, bool favorite, string note)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
@@ -279,11 +289,11 @@ public sealed class ClipboardDatabase
             INSERT INTO clipboard_items
                 (id, created_at, kind, text_value, blob_value, image_name, file_urls_json,
                  pasteboard_payload, fingerprint, is_favorite, is_snippet, source_kind,
-                 source_app_bundle_id, source_app_name, source_app_executable_path)
+                 source_app_bundle_id, source_app_name, source_app_executable_path, note)
             VALUES
                 ($id, $created_at, $kind, $text_value, $blob_value, $image_name, $file_urls_json,
                  $pasteboard_payload, $fingerprint, $is_favorite, $is_snippet, $source_kind,
-                 $source_app_bundle_id, $source_app_name, $source_app_executable_path)
+                 $source_app_bundle_id, $source_app_name, $source_app_executable_path, $note)
             """;
         command.Parameters.AddWithValue("$id", item.Id.ToString());
         command.Parameters.AddWithValue(
@@ -293,6 +303,7 @@ public sealed class ClipboardDatabase
         command.Parameters.AddWithValue("$fingerprint", item.Fingerprint);
         command.Parameters.AddWithValue("$is_favorite", favorite ? 1L : 0L);
         command.Parameters.AddWithValue("$is_snippet", 0L);
+        command.Parameters.AddWithValue("$note", note);
         command.Parameters.AddWithValue("$source_kind", (long)item.Source);
         command.Parameters.AddWithValue("$source_app_executable_path", (object?)item.SourceApp?.ExecutablePath ?? DBNull.Value);
         command.Parameters.AddWithValue("$pasteboard_payload", item.Content.FileOffer is { } offer
@@ -466,16 +477,28 @@ public sealed class ClipboardDatabase
     public bool? FavoriteStateForFingerprint(string fingerprint)
     {
         using var connection = Open();
-        return ReadFavoriteState(connection, fingerprint);
+        return ReadMetadata(connection, fingerprint)?.Favorite;
     }
 
-    private static bool? ReadFavoriteState(SqliteConnection connection, string fingerprint, SqliteTransaction? transaction = null)
+    private static (bool Favorite, string Note)? ReadMetadata(SqliteConnection connection, string fingerprint, SqliteTransaction? transaction = null)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT is_favorite FROM clipboard_items WHERE fingerprint = $fp LIMIT 1";
+        command.CommandText = "SELECT is_favorite, note FROM clipboard_items WHERE fingerprint = $fp LIMIT 1";
         command.Parameters.AddWithValue("$fp", fingerprint);
-        return command.ExecuteScalar() is long favorite ? favorite != 0 : null;
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? (reader.GetInt64(0) != 0, reader.GetString(1)) : null;
+    }
+
+    internal bool SetNote(Guid id, string original, string note)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE clipboard_items SET note = $note WHERE id = $id AND note = $original";
+        command.Parameters.AddWithValue("$note", note);
+        command.Parameters.AddWithValue("$original", original);
+        command.Parameters.AddWithValue("$id", id.ToString());
+        return command.ExecuteNonQuery() == 1;
     }
 
     public bool SetFavorite(Guid id, bool favorite)

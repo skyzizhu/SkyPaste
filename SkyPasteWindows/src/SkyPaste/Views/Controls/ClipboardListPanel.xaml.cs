@@ -46,7 +46,6 @@ public partial class ClipboardListPanel : UserControl
 
     private static System.Windows.Media.FontFamily GlyphFont =>
         (System.Windows.Media.FontFamily)System.Windows.Application.Current.TryFindResource("GlyphFont");
-    private static readonly FontFamily ClipboardContentFont = new("Microsoft YaHei, Segoe UI, Global User Interface");
 
     private List<RowModel> _flatRows = new();
     private readonly Dictionary<Guid, Border> _rowBorders = new();
@@ -470,7 +469,7 @@ public partial class ClipboardListPanel : UserControl
 
         foreach (var item in items)
         {
-            var host = new Decorator { MinHeight = _popoverMode ? 58 : 62 };
+            var host = new Decorator { MinHeight = (_popoverMode ? 58 : 62) + (item.Note.Length > 0 ? 20 : 0) };
             _flatRows.Add(new RowModel { Item = item, Host = host });
             stack.Children.Add(host);
         }
@@ -582,22 +581,24 @@ public partial class ClipboardListPanel : UserControl
         var titleBlock = new TextBlock
         {
             Text = row.Title,
-            FontFamily = ClipboardContentFont,
             FontSize = 14,
             FontWeight = FontWeights.Normal,
             Foreground = (Brush)FindResource("Text.Primary"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxHeight = 32,
         };
-        if (item.IsCode)
-        {
-            titleBlock.FontFamily = new FontFamily("Cascadia Mono, Consolas");
-            titleBlock.TextTrimming = TextTrimming.CharacterEllipsis;
-        }
+        UiTypography.ApplyContent(titleBlock, item.IsCode);
         if (row.Title.Length > 24)
             titleBlock.ToolTip = new TextBlock { MaxWidth = 460, TextWrapping = TextWrapping.Wrap,
                 Text = row.Title.Length > 500 ? row.Title[..500] + "…" : row.Title };
         textStack.Children.Add(titleBlock);
+        Button? note = null;
+        if (item.Note.Length > 0)
+        {
+            note = NoteButton.Create(_app, item, row: true);
+            note.IsHitTestVisible = note.Focusable = !_batchMode;
+            textStack.Children.Add(note);
+        }
 
         var metaStack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
         var metadata = new TextBlock
@@ -682,7 +683,7 @@ public partial class ClipboardListPanel : UserControl
             row.CopyHint = new TextBlock
             {
                 Text = L10n.T("menu.command_c_copy"),
-                FontSize = 10,
+                FontSize = 12,
                 Foreground = (Brush)FindResource("Text.Secondary"),
                 VerticalAlignment = VerticalAlignment.Bottom,
                 Margin = _popoverMode ? new Thickness(8, 0, 0, 0) : new Thickness(0, 0, 6, 0),
@@ -765,6 +766,17 @@ public partial class ClipboardListPanel : UserControl
         border.LostMouseCapture += (_, _) => dragOrigin = null;
         var suppressRelease = false;
         var rowMenu = border.ContextMenu;
+        void PrepareRowMenu()
+        {
+            CancelPendingPrimaryAction();
+            _pressedRow = null;
+            EndDragGesture();
+            if (!_batchMode && _selectedItemId != item.Id)
+            {
+                SelectRow(item.Id);
+            }
+        }
+        border.PreviewMouseRightButtonDown += (_, _) => PrepareRowMenu();
         border.ContextMenuOpening += (_, _) =>
         {
             if (rowMenu.Items.Count == 0) PopulateRowMenu(rowMenu, item);
@@ -772,9 +784,9 @@ public partial class ClipboardListPanel : UserControl
         rowMenu.Opened += (_, _) =>
         {
             _rowMenu = rowMenu;
-            _pressedRow = null;
-            EndDragGesture();
-            CancelPendingPrimaryAction();
+            // The previous popup can consume the right-button press that dismisses it.
+            // Always align selection with the menu that actually opened.
+            PrepareRowMenu();
         };
         rowMenu.Closed += (_, _) =>
         {
@@ -792,7 +804,7 @@ public partial class ClipboardListPanel : UserControl
                 e.Handled = true;
                 return;
             }
-            if (quickCopy?.IsMouseOver == true)
+            if (quickCopy?.IsMouseOver == true || note?.IsMouseOver == true)
             {
                 _pressedRow = null;
                 return;
@@ -814,17 +826,6 @@ public partial class ClipboardListPanel : UserControl
             if (!_batchMode && DragOutService.CanDrag(item) && Mouse.Capture(border, CaptureMode.SubTree))
             {
                 dragOrigin = e.GetPosition(border);
-            }
-        };
-        border.PreviewMouseRightButtonDown += (_, _) =>
-        {
-            CancelPendingPrimaryAction();
-            _pressedRow = null;
-            EndDragGesture();
-            if (_rowMenu is not null) return;
-            if (!_batchMode)
-            {
-                SelectRow(item.Id);
             }
         };
         border.PreviewMouseLeftButtonUp += (_, e) =>
@@ -1237,7 +1238,7 @@ public partial class ClipboardListPanel : UserControl
 
     private void OnChipsScrolled(object sender, ScrollChangedEventArgs e)
     {
-        if (e.ViewportWidthChange == 0 && e.ExtentWidthChange == 0) return;
+        if (_popoverMode || (e.ViewportWidthChange == 0 && e.ExtentWidthChange == 0)) return;
         var available = FilterScroll.ViewportWidth + (FilterOverflow.IsVisible ? FilterOverflow.ActualWidth : 0);
         FilterOverflow.Visibility = FilterScroll.ExtentWidth > available + 1 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -1274,7 +1275,7 @@ public partial class ClipboardListPanel : UserControl
         }
         FilterChips.Children.Clear();
         var order = ClipboardFilterExtensions.FullDisplayOrder(_app.Settings.FilterOrder
-            .Select(s => Enum.TryParse<ClipboardFilter>(s, out var f) ? f : ClipboardFilter.Text));
+            .Select(s => Enum.TryParse<ClipboardFilter>(s, out var f) ? f : ClipboardFilter.All));
         foreach (var filter in order)
         {
             FilterChips.Children.Add(BuildChip(filter));
@@ -1357,7 +1358,24 @@ public partial class ClipboardListPanel : UserControl
             if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance
                 && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
             chip.ReleaseMouseCapture();
-            DragDrop.DoDragDrop(chip, new DataObject(typeof(ClipboardFilter), filter), DragDropEffects.Move);
+            // Keep off-screen categories reachable while dragging along the strip.
+            var scrollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+            scrollTimer.Tick += (_, _) =>
+            {
+                var point = Mouse.GetPosition(FilterScroll);
+                if (!new Rect(FilterScroll.RenderSize).Contains(point)) return;
+                if (point.X < 24) FilterScroll.LineLeft();
+                else if (point.X > FilterScroll.ActualWidth - 24) FilterScroll.LineRight();
+            };
+            scrollTimer.Start();
+            try
+            {
+                DragDrop.DoDragDrop(chip, new DataObject(typeof(ClipboardFilter), filter), DragDropEffects.Move);
+            }
+            finally
+            {
+                scrollTimer.Stop();
+            }
         };
         chip.DragOver += (_, e) =>
         {
@@ -1378,11 +1396,10 @@ public partial class ClipboardListPanel : UserControl
                 && ClipboardFilterExtensions.ReorderableCases.Contains(dragged))
             {
                 var targetList = CurrentFilterOrder();
-                targetList.Remove(dragged);
-                var insertIndex = filter == ClipboardFilter.All ? 0
-                    : filter == ClipboardFilter.Favorites ? targetList.Count : targetList.IndexOf(filter);
-                targetList.Insert(Math.Max(0, insertIndex), dragged);
-                _app.Settings.FilterOrder = targetList.Select(f => f.ToString()).ToList();
+                // Use the target's original slot so adjacent chips can swap in either direction.
+                var insertIndex = filter == ClipboardFilter.All ? 0 : targetList.IndexOf(filter);
+                MoveChipToIndex(targetList, dragged, insertIndex);
+                e.Effects = DragDropEffects.Move;
                 e.Handled = true;
             }
         };
@@ -1416,16 +1433,15 @@ public partial class ClipboardListPanel : UserControl
     private void MoveChip(ClipboardFilter filter, bool toFront)
     {
         var current = CurrentFilterOrder();
-        current.Remove(filter);
-        if (toFront)
-        {
-            current.Insert(0, filter);
-        }
-        else
-        {
-            current.Add(filter);
-        }
+        MoveChipToIndex(current, filter, toFront ? 0 : current.Count - 1);
+    }
+
+    private void MoveChipToIndex(List<ClipboardFilter> current, ClipboardFilter filter, int index)
+    {
+        if (index < 0 || index >= current.Count || !current.Remove(filter)) return;
+        current.Insert(index, filter);
         _app.Settings.FilterOrder = current.Select(f => f.ToString()).ToList();
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => CenterFilter(filter));
     }
 
     private void SelectFilter(ClipboardFilter filter)
@@ -1433,11 +1449,11 @@ public partial class ClipboardListPanel : UserControl
         _selectedFilter = filter;
         ValidateSourceSelection();
         RebuildChips();
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, CenterSelectedFilter);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => CenterFilter(_selectedFilter));
         ResetResults();
     }
 
-    private void CenterSelectedFilter()
+    private void CenterFilter(ClipboardFilter filter)
     {
         if (FilterScroll.ScrollableWidth <= 0)
         {
@@ -1445,7 +1461,7 @@ public partial class ClipboardListPanel : UserControl
         }
 
         var chip = FilterChips.Children.OfType<Border>()
-            .FirstOrDefault(child => Equals(child.Tag, _selectedFilter));
+            .FirstOrDefault(child => Equals(child.Tag, filter));
         if (chip is not null)
         {
             var center = chip.TranslatePoint(new Point(chip.ActualWidth / 2, 0), FilterChips).X;
@@ -1820,9 +1836,6 @@ public partial class ClipboardListPanel : UserControl
                 if (SelectedRow is { } row) RunPrimaryAction(row.Item);
             });
             _primaryButton = primaryButton;
-            primaryButton.SetResourceReference(BackgroundProperty, "AccentBrush");
-            primaryButton.SetResourceReference(ForegroundProperty, "Text.OnAccent");
-            primaryButton.SetResourceReference(BorderBrushProperty, "AccentBrush");
             if (_popoverMode)
             {
                 TrayFooter.Children.Add(primaryButton);
@@ -1864,6 +1877,9 @@ public partial class ClipboardListPanel : UserControl
                 });
                 _copyButton = copyButton;
                 FooterNormal.Children.Add(copyButton);
+                primaryButton.SetResourceReference(BackgroundProperty, "AccentBrush");
+                primaryButton.SetResourceReference(ForegroundProperty, "Text.OnAccent");
+                primaryButton.SetResourceReference(BorderBrushProperty, "AccentBrush");
                 primaryButton.Margin = new Thickness(0, 0, 0, 4);
                 FooterNormal.Children.Add(primaryButton);
             }
@@ -1913,9 +1929,15 @@ public partial class ClipboardListPanel : UserControl
 
     private void PopulateRowMenu(ContextMenu menu, ClipboardItem item)
     {
+        void AddNoteAction() => AddMenuItem(menu, "\uE70B",
+            L10n.T(item.Note.Length == 0 ? "note.add" : "note.edit"),
+            () => Dispatcher.BeginInvoke(DispatcherPriority.Background,
+                () => NoteEditorWindow.Edit(_app, this, item.Fingerprint)));
+
         if (item.Content.FileOffer is not null)
         {
             AddMenuItem(menu, "\uE896", L10n.T("transfer.title"), () => ShowDetails(item));
+            AddNoteAction();
             AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () => { if (!_app.Store.DeleteItem(item)) _app.Toast.Show(L10n.T("menu.delete_failed")); });
             return;
         }
@@ -1983,6 +2005,7 @@ public partial class ClipboardListPanel : UserControl
             item.IsFavorite ? "\uE718" : "\uE735",
             item.IsFavorite ? L10n.T("menu.unfavorite") : L10n.T("menu.favorite"),
             () => _app.Store.SetFavorite(item, !item.IsFavorite));
+        AddNoteAction();
 
         menu.Items.Add(new Separator { Style = (Style)FindResource("ListMenuSeparator") });
         AddMenuItem(menu, "\uE74D", L10n.T("menu.delete"), () =>

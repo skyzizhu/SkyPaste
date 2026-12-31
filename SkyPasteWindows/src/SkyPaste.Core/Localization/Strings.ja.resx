@@ -378,7 +378,7 @@
   <data name="preview.mark_crop" xml:space="preserve"><value>切り抜き</value></data>
   <data name="preview.mark_strength" xml:space="preserve"><value>強さ</value></data>
   <data name="preview.mark_size" xml:space="preserve"><value>文字サイズ</value></data>
-  <data name="preview.mark_text_hint" xml:space="preserve"><value>文字を入力し、画像をクリックして配置</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>入力後、画像をクリックして配置。文字をドラッグして移動、右下の丸でサイズ変更。</value></data>
   <data name="preview.mark_crop_hint" xml:space="preserve"><value>残す範囲をドラッグで選択。取り消しで復元できます</value></data>
   <data name="preview.mark_region_hint" xml:space="preserve"><value>処理する範囲をドラッグで選択</value></data>
   <data name="preview.mark_square_hint" xml:space="preserve"><value>Shift を押しながらドラッグすると正方形または正円に</value></data>
@@ -399,4 +399,12 @@
   <data name="library.cache_hint" xml:space="preserve"><value>サムネイルと1時間以上前の一時画像を消去します。履歴と受信ファイルは残ります。</value></data>
   <data name="library.partial" xml:space="preserve"><value>一部のファイルにアクセスできませんでした。</value></data>
   <data name="library.cleared" xml:space="preserve"><value>消去しました。直近1時間の一時画像は残ります。</value></data>
+  <data name="note.add" xml:space="preserve"><value>メモを追加</value></data>
+  <data name="note.edit" xml:space="preserve"><value>メモを編集</value></data>
+  <data name="note.delete" xml:space="preserve"><value>メモを削除</value></data>
+  <data name="note.save" xml:space="preserve"><value>保存</value></data>
+  <data name="note.confirm_delete" xml:space="preserve"><value>このメモを削除しますか？</value></data>
+  <data name="note.missing" xml:space="preserve"><value>この項目は履歴にありません。</value></data>
+  <data name="note.changed" xml:space="preserve"><value>別のウインドウでメモが変更されました。開き直してから編集してください。</value></data>
+  <data name="note.failed" xml:space="preserve"><value>メモを保存できませんでした。もう一度お試しください。</value></data>
 </root>

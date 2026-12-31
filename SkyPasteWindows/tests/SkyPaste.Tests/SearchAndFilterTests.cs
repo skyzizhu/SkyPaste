@@ -167,8 +167,23 @@ public class ClipboardFilterTests
     {
         var raw = new[] { ClipboardFilter.Url, ClipboardFilter.All, ClipboardFilter.Url, ClipboardFilter.Text };
         var normalized = ClipboardFilterExtensions.NormalizeReorderableOrder(raw);
-        Assert.Equal(new[] { ClipboardFilter.Url, ClipboardFilter.Text, ClipboardFilter.Image, ClipboardFilter.File, ClipboardFilter.Folder, ClipboardFilter.Code, ClipboardFilter.Email },
+        Assert.Equal(new[] { ClipboardFilter.Url, ClipboardFilter.Text, ClipboardFilter.Image, ClipboardFilter.File, ClipboardFilter.Folder, ClipboardFilter.Code, ClipboardFilter.Email, ClipboardFilter.Favorites },
             normalized);
+    }
+
+    [Fact]
+    public void LegacyOrderKeepsExistingPositionsUntilFavoritesMoves()
+    {
+        var legacy = new[] { ClipboardFilter.Email, ClipboardFilter.Image, ClipboardFilter.Text,
+            ClipboardFilter.Code, ClipboardFilter.Url, ClipboardFilter.File, ClipboardFilter.Folder };
+        var order = ClipboardFilterExtensions.FullDisplayOrder(legacy);
+        Assert.Equal(ClipboardFilter.All, order[0]);
+        Assert.Equal(legacy, order.Skip(1).Take(legacy.Length));
+        Assert.Equal(ClipboardFilter.Favorites, order[^1]);
+        var moved = ClipboardFilterExtensions.FullDisplayOrder([ClipboardFilter.Favorites, ..order]);
+        Assert.Equal(ClipboardFilter.All, moved[0]);
+        Assert.Equal(ClipboardFilter.Favorites, moved[1]);
+        Assert.Equal(legacy, moved.Skip(2));
     }
 
     [Fact]

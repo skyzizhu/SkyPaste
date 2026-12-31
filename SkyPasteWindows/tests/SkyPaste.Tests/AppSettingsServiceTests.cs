@@ -147,9 +147,22 @@ public class AppSettingsServiceTests : IDisposable
     {
         var settings = MakeSettings();
         settings.FilterOrder = new List<string> { "Url", "Url", "All", "Favorites", "Text" };
-        // Fixed chips (All/Favorites) and duplicates are dropped; missing appended.
-        Assert.Equal(new[] { "Url", "Text", "Image", "File", "Folder", "Code", "Email" },
+        // Only All is fixed. Keep Favorites in the user's chosen position.
+        Assert.Equal(new[] { "Url", "Favorites", "Text", "Image", "File", "Folder", "Code", "Email" },
             settings.FilterOrder);
+        Assert.Equal(settings.FilterOrder, new AppSettingsService(_directory).FilterOrder);
+    }
+
+    [Fact]
+    public void FavoritesCanMoveToFrontAndResetToLast()
+    {
+        var settings = MakeSettings();
+        settings.FilterOrder = ["Favorites", "Text", "Favorites"];
+        var reopened = new AppSettingsService(_directory);
+        Assert.Equal("Favorites", reopened.FilterOrder[0]);
+        Assert.Single(reopened.FilterOrder, name => name == "Favorites");
+        reopened.FilterOrder = [];
+        Assert.Equal("Favorites", new AppSettingsService(_directory).FilterOrder[^1]);
     }
 
     [Fact]

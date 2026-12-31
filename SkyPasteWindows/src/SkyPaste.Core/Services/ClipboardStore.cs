@@ -114,9 +114,10 @@ public sealed class ClipboardStore
 
         var shouldPublish = publishLocalCopy && rawItem.Source == ClipboardSource.Local && !rawItem.IsDeviceContent;
 
-        // Inherit favorite state from an existing item with the same fingerprint.
-        var existingFavorite = Items.FirstOrDefault(i => i.Fingerprint == rawItem.Fingerprint)?.IsFavorite
-                               ?? ReadStoredFavorite(rawItem.Fingerprint);
+        // A recopy can change the id, but local metadata belongs to the content.
+        var existing = Items.FirstOrDefault(i => i.Fingerprint == rawItem.Fingerprint);
+        if (existing != null) rawItem.Note = existing.Note;
+        var existingFavorite = existing?.IsFavorite ?? ReadStoredFavorite(rawItem.Fingerprint);
         if (existingFavorite is not null)
         {
             rawItem.IsFavorite = existingFavorite.Value;
@@ -200,7 +201,7 @@ public sealed class ClipboardStore
         var pending = Items[index];
         var completed = new ClipboardItem(id, pending.CreatedAt, ClipboardContent.FromFileRefs(paths),
             pending.Fingerprint, pending.Source, new ClipboardSourceApp("desktop", pending.DeviceName ?? ""),
-            pending.IsFavorite, pending.DesktopPlatform);
+            pending.IsFavorite, pending.DesktopPlatform, pending.Note);
         if (PersistWithoutStatistic(completed) != HistoryWriteResult.Stored) return null;
         Items[index] = completed;
         UpdateFilteredItemsSync();
@@ -232,7 +233,7 @@ public sealed class ClipboardStore
         var replacement = new ClipboardItem(
             id, utcNow, item.Content, item.Fingerprint, item.Source,
             item.SourceApp ?? (item.DeviceName is null ? null : new ClipboardSourceApp("device", item.DeviceName)),
-            item.IsFavorite, item.DesktopPlatform);
+            item.IsFavorite, item.DesktopPlatform, item.Note);
         return replacement;
     }
 
@@ -447,6 +448,32 @@ public sealed class ClipboardStore
             }
         }
         return item;
+    }
+
+    public enum NoteResult { Saved, Missing, Changed, Failed }
+
+    public ClipboardItem? FindByContent(string fingerprint) =>
+        Items.FirstOrDefault(i => i.Fingerprint == fingerprint);
+
+    public NoteResult UpdateNote(string fingerprint, string original, string draft)
+    {
+        var item = FindByContent(fingerprint);
+        if (item is null) return NoteResult.Missing;
+        var note = draft.Replace("\0", "").Trim();
+        if (item.Note == note) return NoteResult.Saved;
+        if (item.Note != original) return NoteResult.Changed;
+        try
+        {
+            if (!_database.SetNote(item.Id, original, note)) return NoteResult.Failed;
+        }
+        catch (SqliteException error)
+        {
+            Debug.WriteLine($"Clipboard note update failed: {error.SqliteErrorCode}");
+            return NoteResult.Failed;
+        }
+        item.Note = note;
+        UpdateFilteredItemsSync();
+        return NoteResult.Saved;
     }
 
     // ---- favorites -----------------------------------------------------------

@@ -378,7 +378,7 @@
   <data name="preview.mark_crop" xml:space="preserve"><value>裁切</value></data>
   <data name="preview.mark_strength" xml:space="preserve"><value>強度</value></data>
   <data name="preview.mark_size" xml:space="preserve"><value>字級</value></data>
-  <data name="preview.mark_text_hint" xml:space="preserve"><value>輸入文字後，點一下圖片放置</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>輸入後點一下圖片放置。拖移文字可移動，拖移右下角圓點可調整大小。</value></data>
   <data name="preview.mark_crop_hint" xml:space="preserve"><value>拖曳選取保留區域，可還原裁切</value></data>
   <data name="preview.mark_region_hint" xml:space="preserve"><value>拖曳選取要處理的區域</value></data>
   <data name="preview.mark_square_hint" xml:space="preserve"><value>按住 Shift 拖曳可畫正方形或正圓</value></data>
@@ -399,4 +399,12 @@
   <data name="library.cache_hint" xml:space="preserve"><value>清除縮圖及一小時前匯出的暫存圖片，保留歷史記錄與已接收檔案。</value></data>
   <data name="library.partial" xml:space="preserve"><value>部分快取暫時無法存取，請稍後再試。</value></data>
   <data name="library.cleared" xml:space="preserve"><value>快取已清除，已保留最近一小時的暫存圖片。</value></data>
+  <data name="note.add" xml:space="preserve"><value>加入備註</value></data>
+  <data name="note.edit" xml:space="preserve"><value>編輯備註</value></data>
+  <data name="note.delete" xml:space="preserve"><value>刪除備註</value></data>
+  <data name="note.save" xml:space="preserve"><value>儲存</value></data>
+  <data name="note.confirm_delete" xml:space="preserve"><value>確定要刪除這則備註嗎？</value></data>
+  <data name="note.missing" xml:space="preserve"><value>這筆記錄已不在歷史記錄中。</value></data>
+  <data name="note.changed" xml:space="preserve"><value>備註已在其他視窗修改，請重新開啟後再編輯。</value></data>
+  <data name="note.failed" xml:space="preserve"><value>無法儲存備註，請再試一次。</value></data>
 </root>

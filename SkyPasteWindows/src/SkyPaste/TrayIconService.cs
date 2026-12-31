@@ -64,7 +64,7 @@ public sealed class TrayIconService : IDisposable
         var dark = _app.Theme.IsDarkMode;
         var foreground = dark ? Color.FromArgb(242, 242, 244) : Color.FromArgb(20, 20, 20);
         var danger = dark ? Color.FromArgb(255, 125, 115) : Color.FromArgb(176, 34, 32);
-        var menuFont = new Font("Segoe UI", 10);
+        var menuFont = new Font(UiTypography.TrayMenuFont, 10);
         var menu = new Forms.ContextMenuStrip
         {
             Font = menuFont,

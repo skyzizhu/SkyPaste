@@ -9,7 +9,7 @@ namespace SkyPaste.Views.Controls;
 internal enum ImageTool { Pen, Rectangle, Ellipse, Arrow, Text, Mosaic, Blur, Crop, Clear }
 
 /// <summary>Coordinates are pixels of the image after all preceding edits, including crops.</summary>
-internal sealed record ImageEdit(ImageTool Tool, Point[] Points, Color Color, double Width, string Text)
+internal sealed record ImageEdit(ImageTool Tool, Point[] Points, Color Color, double Width, string Text, int? Replaces = null)
 {
     private Rect Selection => new(Points[0], Points[^1]);
 
@@ -80,13 +80,22 @@ internal sealed record ImageEdit(ImageTool Tool, Point[] Points, Color Color, do
                 dc.DrawLine(pen, head + side, end);
                 break;
             case ImageTool.Text:
-                var label = new FormattedText(Text, L10n.Culture, FlowDirection.LeftToRight,
-                    new Typeface(new FontFamily("Segoe UI, Microsoft YaHei UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
-                    Math.Min(Width * 6, 3500), brush, 1);
-                dc.DrawText(label, new Point(Math.Max(0, Math.Min(start.X, bounds.Width - label.Width)),
-                    Math.Max(0, Math.Min(start.Y, bounds.Height - label.Height))));
+                var (label, frame) = TextLayout(bounds);
+                dc.DrawText(label, frame.TopLeft);
                 break;
         }
+    }
+
+    // Drawing, hit testing and export share the same clamped origin and font metrics.
+    public (FormattedText Label, Rect Frame) TextLayout(Rect bounds)
+    {
+        var label = new FormattedText(Text, L10n.Culture, FlowDirection.LeftToRight,
+            new Typeface(new FontFamily("Segoe UI, Microsoft YaHei UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+            Math.Min(Width * 6, 3500), new SolidColorBrush(Color), 1);
+        var origin = Points[0];
+        var frame = new Rect(Math.Clamp(origin.X, 0, Math.Max(0, bounds.Width - label.Width)),
+            Math.Clamp(origin.Y, 0, Math.Max(0, bounds.Height - label.Height)), label.Width, label.Height);
+        return (label, frame);
     }
 
     public Int32Rect PixelRegion()
@@ -94,6 +103,57 @@ internal sealed record ImageEdit(ImageTool Tool, Point[] Points, Color Color, do
         var r = Selection;
         int x = (int)Math.Floor(r.Left), y = (int)Math.Floor(r.Top);
         return new Int32Rect(x, y, (int)Math.Ceiling(r.Right) - x, (int)Math.Ceiling(r.Bottom) - y);
+    }
+}
+
+internal sealed record TextMark(int Index, ImageEdit Edit, Rect Frame)
+{
+    public Point Handle(Rect bounds, double scale)
+    {
+        var inset = Math.Min(6 / scale, Math.Min(bounds.Width, bounds.Height) / 2);
+        return new Point(Math.Clamp(Frame.Right + 3 / scale, inset, bounds.Width - inset),
+            Math.Clamp(Frame.Bottom + 3 / scale, inset, bounds.Height - inset));
+    }
+
+    public bool OnHandle(Point point, Rect bounds, double scale) =>
+        (Handle(bounds, scale) - point).Length * scale <= 10;
+
+    public DrawingImage Outline(Rect bounds, double scale)
+    {
+        var layer = new DrawingGroup { ClipGeometry = new RectangleGeometry(bounds) };
+        using var dc = layer.Open();
+        dc.DrawRectangle(Brushes.Transparent, null, bounds);
+        var frame = Rect.Inflate(Frame, 3 / scale, 3 / scale);
+        var blue = Brushes.DodgerBlue;
+        dc.DrawRectangle(null, new Pen(Brushes.White, 3 / scale), frame);
+        dc.DrawRectangle(null, new Pen(blue, 1.5 / scale), frame);
+        dc.DrawEllipse(blue, new Pen(Brushes.White, 2 / scale), Handle(bounds, scale), 5 / scale, 5 / scale);
+        return new DrawingImage(layer);
+    }
+}
+
+internal sealed record TextDrag(TextMark Mark, Point Start, bool Resize)
+{
+    public ImageEdit? Change(Point point, Rect bounds, double scale)
+    {
+        var delta = point - Start;
+        if (delta.Length * scale < 2) return null;
+        var frame = Mark.Frame;
+        var origin = frame.TopLeft;
+        var width = Mark.Edit.Width;
+        if (Resize)
+        {
+            // Project the pointer onto the diagonal so the font scales uniformly.
+            var diagonal = frame.BottomRight - origin;
+            if (diagonal.LengthSquared < 0.01) return null;
+            var ratio = 1 + Vector.Multiply(delta, diagonal) / diagonal.LengthSquared;
+            var maxRatio = Math.Min((bounds.Width - origin.X) / Math.Max(1, frame.Width),
+                (bounds.Height - origin.Y) / Math.Max(1, frame.Height));
+            var maxWidth = Math.Min(3500.0 / 6, width * maxRatio);
+            width = Math.Clamp(width * ratio, Math.Min(maxWidth, 8 / (6 * scale)), maxWidth);
+        }
+        else origin += delta;
+        return Mark.Edit with { Points = [origin], Width = width, Replaces = Mark.Index };
     }
 }
 
@@ -106,6 +166,22 @@ internal sealed class AnnotationScene
     public AnnotationScene(BitmapSource source) => _base = _source = source;
 
     private DrawingGroup _marks = new();
+    private readonly Dictionary<int, TextMark> _labels = new();
+    public TextMark? LabelAt(int index) => _labels.GetValueOrDefault(index);
+
+    public TextMark? HitText(Point point, double scale)
+    {
+        TextMark? hit = null;
+        foreach (var label in _labels.Values)
+        {
+            if ((hit == null || label.Index > hit.Index) && Rect.Inflate(label.Frame, 3 / scale, 3 / scale).Contains(point))
+                hit = label;
+        }
+        return hit;
+    }
+
+    public int MarkCount => _marks.Children.Count;
+
     public Rect Bounds => new(0, 0, _base.PixelWidth, _base.PixelHeight);
     public BitmapSource Background => _base;
     public DrawingImage Overlay => new(new DrawingGroup
@@ -120,6 +196,7 @@ internal sealed class AnnotationScene
         {
             _base = _source;
             _marks = new();
+            _labels.Clear();
         }
         else if (edit.Tool is ImageTool.Mosaic or ImageTool.Blur or ImageTool.Crop)
         {
@@ -140,12 +217,34 @@ internal sealed class AnnotationScene
                 _base = bitmap;
             }
             _marks = new();
+            _labels.Clear();
         }
         else
         {
-            using var dc = _marks.Append();
-            edit.Draw(dc, Bounds);
+            var layer = new DrawingGroup();
+            using (var dc = layer.Open()) edit.Draw(dc, Bounds);
+            int index = edit.Replaces ?? MarkCount;
+            if (edit.Replaces.HasValue) _marks.Children[index] = layer;
+            else _marks.Children.Add(layer);
+            if (edit.Tool == ImageTool.Text)
+                _labels[index] = new TextMark(index, edit, edit.TextLayout(Bounds).Frame);
         }
+    }
+
+    // Preview a replacement in its original z-order, without touching history or the export bitmap.
+    public DrawingImage PreviewTextChange(ImageEdit change)
+    {
+        var layers = new DrawingGroup { ClipGeometry = new RectangleGeometry(Bounds) };
+        using (var dc = layers.Open())
+        {
+            dc.DrawRectangle(Brushes.Transparent, null, Bounds);
+            for (int index = 0; index < MarkCount; index++)
+            {
+                if (index == change.Replaces) change.Draw(dc, Bounds);
+                else dc.DrawDrawing(_marks.Children[index]);
+            }
+        }
+        return new DrawingImage(layers);
     }
 
     public BitmapSource Render(Int32Rect? selection = null)

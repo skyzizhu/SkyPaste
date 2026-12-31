@@ -204,6 +204,9 @@ internal sealed class TransferWindow : Window
         header.Children.Add(Label(device));
         head.Children.Add(header);
         body.Children.Add(head);
+        var note = NoteButton.Create(_app, record.AsItem());
+        note.Margin = new Thickness(0, 8, 0, 0);
+        body.Children.Add(note);
         if (entries.Length > 1)
         {
             var expander = new Expander { Header = L10n.T("transfer.contents") + "  " + entries.Length.ToString("N0", L10n.Culture),

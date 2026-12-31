@@ -25,7 +25,7 @@ public partial class ImagePreviewWindow : Window
 
         SourceInitialized += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
         WindowWorkArea.Track(this);
-        WindowCloseShortcut.Enable(this);
+        WindowCloseShortcut.Enable(this, workspace.CancelAnnotationGesture);
     }
 
     private void ApplyLocalization() => Title = L10n.T("preview.title");

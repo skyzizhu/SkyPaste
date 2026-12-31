@@ -70,6 +70,8 @@
                            Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
                 <TextBlock x:Name="PreviewSubtitle" DockPanel.Dock="Left" Margin="10,2,6,0" FontSize="11"
                            Foreground="{DynamicResource Text.Secondary}" VerticalAlignment="Center" />
+                <ContentControl x:Name="NoteHost" DockPanel.Dock="Right" Margin="10,0,0,0"
+                                VerticalAlignment="Center" MaxWidth="190" />
                 <ContentControl x:Name="PreviewSource" Margin="0,2,0,0" HorizontalContentAlignment="Stretch" />
             </DockPanel>
             <WrapPanel x:Name="ImageActions" Margin="0,9,0,0">

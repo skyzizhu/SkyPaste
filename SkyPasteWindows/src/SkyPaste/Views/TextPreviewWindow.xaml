@@ -13,6 +13,8 @@
             <DockPanel>
                 <TextBlock x:Name="PreviewTitle" Text="Text Preview" FontSize="20" FontWeight="SemiBold"
                            Foreground="{DynamicResource Text.Primary}" VerticalAlignment="Center" />
+                <ContentControl x:Name="NoteHost" DockPanel.Dock="Right" Margin="10,0,0,0"
+                                VerticalAlignment="Center" MaxWidth="190" />
                 <ContentControl x:Name="PreviewSource" Margin="14,0,0,0" VerticalAlignment="Center" HorizontalContentAlignment="Stretch" />
             </DockPanel>
             <WrapPanel Margin="0,9,0,0">

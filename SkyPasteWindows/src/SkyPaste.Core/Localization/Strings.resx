@@ -378,7 +378,7 @@
   <data name="preview.mark_crop" xml:space="preserve"><value>Crop</value></data>
   <data name="preview.mark_strength" xml:space="preserve"><value>Strength</value></data>
   <data name="preview.mark_size" xml:space="preserve"><value>Font size</value></data>
-  <data name="preview.mark_text_hint" xml:space="preserve"><value>Type text, then click the image to place it</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>Type and click to place. Drag text to move it or the corner dot to resize.</value></data>
   <data name="preview.mark_crop_hint" xml:space="preserve"><value>Drag to keep an area. Undo to restore.</value></data>
   <data name="preview.mark_region_hint" xml:space="preserve"><value>Drag across the area to edit</value></data>
   <data name="preview.mark_square_hint" xml:space="preserve"><value>Hold Shift while dragging for a square or circle</value></data>
@@ -399,4 +399,12 @@
   <data name="library.cache_hint" xml:space="preserve"><value>Clears thumbnails and temporary image exports older than an hour. Keeps history and received files.</value></data>
   <data name="library.partial" xml:space="preserve"><value>Some cache files were unavailable. Try again later.</value></data>
   <data name="library.cleared" xml:space="preserve"><value>Cache cleared. Recent temporary images are kept for one hour.</value></data>
+  <data name="note.add" xml:space="preserve"><value>Add Note</value></data>
+  <data name="note.edit" xml:space="preserve"><value>Edit Note</value></data>
+  <data name="note.delete" xml:space="preserve"><value>Delete Note</value></data>
+  <data name="note.save" xml:space="preserve"><value>Save</value></data>
+  <data name="note.confirm_delete" xml:space="preserve"><value>Delete this note?</value></data>
+  <data name="note.missing" xml:space="preserve"><value>This item is no longer in your history.</value></data>
+  <data name="note.changed" xml:space="preserve"><value>The note changed in another window. Reopen it to see the latest version.</value></data>
+  <data name="note.failed" xml:space="preserve"><value>Couldn’t save the note. Please try again.</value></data>
 </root>

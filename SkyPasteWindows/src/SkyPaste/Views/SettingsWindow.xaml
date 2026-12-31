@@ -5,6 +5,18 @@
         Icon="{StaticResource SkyPasteIcon}"
         Title="Preferences" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
     <Window.Resources>
+        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Style.Triggers>
+                <MultiTrigger>
+                    <MultiTrigger.Conditions>
+                        <Condition Property="FontSize" Value="14" />
+                        <Condition Property="FontWeight" Value="Normal" />
+                    </MultiTrigger.Conditions>
+                    <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
+                    <Setter Property="TextOptions.TextHintingMode" Value="Animated" />
+                </MultiTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="SettingsNavigation" TargetType="RadioButton">
             <Setter Property="GroupName" Value="PreferencesSections" />
             <Setter Property="Margin" Value="0,0,0,4" />

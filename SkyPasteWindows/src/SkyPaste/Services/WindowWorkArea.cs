@@ -14,7 +14,7 @@ internal static class WindowWorkArea
     {
         var minWidth = window.MinWidth;
         var minHeight = window.MinHeight;
-        window.UseLayoutRounding = true;
+        UiTypography.Apply(window);
         window.Loaded += (_, _) => Fit();
         // WPF applies the suggested DPI rectangle after DpiChanged returns.
         window.DpiChanged += (_, _) => window.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Fit);

@@ -29,6 +29,7 @@ public partial class FilePreviewWindow : Window
         InitializeComponent();
         _app = app;
         _item = item;
+        NoteHost.Content = NoteButton.Create(app, item);
         Width = 880;
         Height = 660;
         MinWidth = 700;
@@ -43,7 +44,8 @@ public partial class FilePreviewWindow : Window
 
         Loaded += (_, _) => WindowEffectsService.EnableRoundedCorners(this);
         WindowWorkArea.Track(this);
-        WindowCloseShortcut.Enable(this);
+        WindowCloseShortcut.Enable(this, () => ImageModeHost.Content is ImagePreviewWorkspace workspace
+            && workspace.CancelAnnotationGesture());
 
         Loaded += async (_, _) => await LoadPreviewModeAsync();
         Activated += (_, _) => UpdateFavoriteLabel();
@@ -201,7 +203,7 @@ public partial class FilePreviewWindow : Window
             };
             if (label == L10n.T("preview.file_system_label_path"))
             {
-                valueText.FontFamily = new FontFamily("Cascadia Mono, Consolas");
+                valueText.SetResourceReference(Control.FontFamilyProperty, "CodeFont");
             }
             Grid.SetColumn(valueText, 1);
             row.Children.Add(valueText);

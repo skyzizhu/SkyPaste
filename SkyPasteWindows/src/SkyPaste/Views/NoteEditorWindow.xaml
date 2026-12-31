@@ -1,0 +1,48 @@
+<Window x:Class="SkyPaste.NoteEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="{StaticResource SkyPasteIcon}" Width="448" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="{DynamicResource Dialog.Background}" Foreground="{DynamicResource Text.Primary}"
+        TextOptions.TextFormattingMode="Display" PreviewKeyDown="OnEditorKeyDown">
+    <StackPanel Margin="20,16,20,18">
+        <DockPanel Margin="0,0,0,14">
+            <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
+                <TextBlock Text="&#xE70B;" FontFamily="{DynamicResource GlyphFont}" FontSize="18"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}" />
+            </Border>
+            <StackPanel>
+                <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+                <TextBlock x:Name="ItemTitle" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                           Foreground="{DynamicResource Text.Secondary}" />
+            </StackPanel>
+        </DockPanel>
+        <Border Background="{DynamicResource SearchField.Background}" CornerRadius="8" BorderThickness="1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource SearchField.Border}" />
+                    <Style.Triggers>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentTextBrush}" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <TextBox x:Name="Draft" Height="136" Style="{x:Null}" Foreground="{DynamicResource Text.Primary}"
+                     Background="Transparent" BorderThickness="0" CaretBrush="{DynamicResource Text.Primary}"
+                     TextOptions.TextFormattingMode="Ideal" TextOptions.TextHintingMode="Animated"
+                     Padding="10" AcceptsReturn="True" TextWrapping="Wrap" FontSize="14"
+                     VerticalScrollBarVisibility="Auto" TextChanged="OnDraftChanged" />
+        </Border>
+        <TextBlock x:Name="ErrorLabel" TextWrapping="Wrap" Foreground="{DynamicResource Danger}"
+                   Margin="0,10,0,0" Visibility="Collapsed" />
+        <DockPanel Margin="0,16,0,0">
+            <Button x:Name="DeleteButton" Style="{DynamicResource CapsuleButton}" Foreground="{DynamicResource Danger}"
+                    Background="Transparent" BorderThickness="0" Click="OnDelete" />
+            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                <Button x:Name="CancelButton" Style="{DynamicResource CapsuleButton}" Click="OnCancel" MinWidth="76" />
+                <Button x:Name="SaveButton" Style="{DynamicResource PrimaryButton}" Click="OnSave" MinWidth="76" Margin="8,0,0,0" />
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+</Window>

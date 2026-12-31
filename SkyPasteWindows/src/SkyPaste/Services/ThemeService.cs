@@ -1,6 +1,7 @@
 using Microsoft.Win32;
 using Wpf.Ui.Appearance;
 using SkyPaste.Core.Services;
+using SkyPaste.Core.Localization;
 
 namespace SkyPaste.Services;
 
@@ -20,6 +21,8 @@ public sealed class ThemeService : IDisposable
     public ThemeService(AppSettingsService settings)
     {
         _settings = settings;
+        UiTypography.Refresh();
+        L10n.LanguageChanged += UiTypography.Refresh;
         _settings.AppearanceSettingsChanged += ApplyCurrentSetting;
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
     }
@@ -122,6 +125,7 @@ public sealed class ThemeService : IDisposable
 
     public void Dispose()
     {
+        L10n.LanguageChanged -= UiTypography.Refresh;
         _settings.AppearanceSettingsChanged -= ApplyCurrentSetting;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
     }

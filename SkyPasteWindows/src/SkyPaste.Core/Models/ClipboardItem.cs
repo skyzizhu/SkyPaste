@@ -18,7 +18,8 @@ public sealed class ClipboardItem
         ClipboardSource source,
         ClipboardSourceApp? sourceApp,
         bool isFavorite = false,
-        string? desktopPlatform = null)
+        string? desktopPlatform = null,
+        string note = "")
     {
         Id = id;
         CreatedAt = createdAtUtc;
@@ -33,6 +34,7 @@ public sealed class ClipboardItem
         IsFavorite = isFavorite;
         IsSnippet = false;
         Classification = MakeClassification(content);
+        _note = note;
         SearchIndex = SearchIndexBuilder.Build(this);
     }
 
@@ -55,7 +57,28 @@ public sealed class ClipboardItem
     public bool IsFavorite { get; set; }
     public bool IsSnippet { get; set; }
     public ClipboardClassification Classification { get; }
-    public string SearchIndex { get; }
+    public string SearchIndex { get; private set; }
+    private string _note;
+    public string Note
+    {
+        get => _note;
+        internal set
+        {
+            if (value == _note) return;
+            _note = value;
+            SearchIndex = SearchIndexBuilder.Build(this);
+        }
+    }
+
+    public string NoteSummary
+    {
+        get
+        {
+            var length = Math.Min(160, Note.Length);
+            if (length > 0 && char.IsHighSurrogate(Note[length - 1])) length--;
+            return Note[..length].ReplaceLineEndings(" ") + (length < Note.Length ? "…" : "");
+        }
+    }
 
     // ---- classification conveniences ------------------------------------
 

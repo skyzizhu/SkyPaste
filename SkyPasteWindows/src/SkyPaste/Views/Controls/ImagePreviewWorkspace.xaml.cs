@@ -20,6 +20,9 @@ public partial class ImagePreviewWorkspace : UserControl
     private bool _annotating;
     private AnnotationScene? _scene;
     private ImageTool _tool;
+    private int? _selectedText;
+    private TextDrag? _textDrag;
+    private (TextMark? Mark, double Scale, DrawingImage? Image) _selectionOutline;
     private readonly List<Point> _points = new();
     private readonly List<ImageEdit> _history = new();
     private int _cursor;
@@ -49,6 +52,7 @@ public partial class ImagePreviewWorkspace : UserControl
         InitializeComponent();
         _app = app;
         _item = item;
+        if (fileItem is null) NoteHost.Content = NoteButton.Create(app, item);
         _favoriteTarget = fileItem ?? item;
         WorkspaceHeader.Visibility = fileItem is null ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetLabeledBy(PenWidthSlider, PenWidthLabel);
@@ -152,6 +156,7 @@ public partial class ImagePreviewWorkspace : UserControl
     private void UpdateImageScale()
     {
         ImageScale.ScaleX = ImageScale.ScaleY = _fitScale * _zoom;
+        if (_selectedText != null) ShowTextSelection();
     }
 
     private void ApplyZoom(double newZoom, Point? anchor = null)
@@ -291,7 +296,9 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private void OnSelectTool(object sender, RoutedEventArgs e)
     {
+        _selectedText = null;
         CancelGesture();
+        AnnotationCanvas.Cursor = Cursors.Cross;
         _tool = Enum.Parse<ImageTool>((string)((RadioButton)sender).Tag);
         UpdateTool();
         if (_tool == ImageTool.Text)
@@ -324,7 +331,7 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private double Scale => _fitScale * _zoom;
     private ImageEdit NewEdit(Point[] points) =>
-        new(_tool, points, StrokeColor(_color), _penWidth / Scale, StampText.Text.Trim());
+        new(_tool, points, StrokeColor(_color), _penWidth / Scale, _tool == ImageTool.Text ? StampText.Text.Trim() : "");
 
     private void OnDrawStart(object sender, MouseButtonEventArgs e)
     {
@@ -332,20 +339,90 @@ public partial class ImagePreviewWorkspace : UserControl
         e.Handled = true;
         if (_tool == ImageTool.Text)
         {
-            var edit = NewEdit([Position(e)]);
-            if (!edit.IsValid) StampText.Focus();
-            else
-            {
-                AnnotationCanvas.Focus();
-                Commit(edit);
-            }
-            DraftImage.Source = null;
+            StartTextGesture(Position(e));
             return;
         }
         AnnotationCanvas.Focus();
         if (!AnnotationCanvas.CaptureMouse()) return;
         _points.Clear();
         _points.Add(Position(e));
+    }
+
+    private TextMark? SelectedLabel => _selectedText is int index ? _scene?.LabelAt(index) : null;
+
+    private void ShowTextSelection()
+    {
+        if (_scene is null || SelectedLabel is not { } label)
+        {
+            _selectionOutline = default;
+            DraftImage.Source = null;
+            return;
+        }
+        if (_selectionOutline.Mark != label || _selectionOutline.Scale != Scale)
+            _selectionOutline = (label, Scale, label.Outline(_scene.Bounds, Scale));
+        DraftImage.Source = _selectionOutline.Image;
+    }
+
+    private void StartTextGesture(Point point)
+    {
+        if (_scene is null) return;
+        var resize = SelectedLabel?.OnHandle(point, _scene.Bounds, Scale) == true;
+        var hit = resize ? SelectedLabel : _scene.HitText(point, Scale);
+        _selectedText = hit?.Index;
+        ShowTextSelection();
+        if (hit != null)
+        {
+            AnnotationCanvas.Focus();
+            if (AnnotationCanvas.CaptureMouse())
+                _textDrag = new TextDrag(hit, point, resize);
+            return;
+        }
+        var edit = NewEdit([point]);
+        if (!edit.IsValid)
+        {
+            StampText.Focus();
+            return;
+        }
+        AnnotationCanvas.Focus();
+        if (Commit(edit))
+        {
+            // One draft places exactly one label. Another click only selects or deselects.
+            StampText.Clear();
+            _selectedText = _scene.MarkCount - 1;
+            ShowTextSelection();
+        }
+    }
+
+    private void PreviewTextGesture(Point point)
+    {
+        if (_scene is null) return;
+        var bounds = _scene.Bounds;
+        if (_textDrag is { } drag)
+        {
+            var change = drag.Change(point, bounds, Scale);
+            MarksImage.Source = change == null ? _scene.Overlay : _scene.PreviewTextChange(change);
+            var preview = change == null ? drag.Mark : new TextMark(drag.Mark.Index, change, change.TextLayout(bounds).Frame);
+            DraftImage.Source = preview.Outline(bounds, Scale);
+            return;
+        }
+        var resize = SelectedLabel?.OnHandle(point, bounds, Scale) == true;
+        var overText = resize || _scene.HitText(point, Scale) != null;
+        AnnotationCanvas.Cursor = resize ? Cursors.SizeNWSE : overText ? Cursors.SizeAll : Cursors.Cross;
+        if (!overText && !string.IsNullOrWhiteSpace(StampText.Text))
+            DraftImage.Source = new DrawingImage(NewEdit([point]).Preview(bounds, Scale));
+        else ShowTextSelection();
+    }
+
+    private void EndTextGesture(Point point)
+    {
+        if (_scene is null || _textDrag is not { } drag) return;
+        var change = drag.Change(point, _scene.Bounds, Scale);
+        CancelGesture();
+        if (change == null) return;
+        var frame = change.TextLayout(_scene.Bounds).Frame;
+        if ((frame.BottomRight - drag.Mark.Frame.BottomRight).Length * Scale > 0.5)
+            Commit(change);
+        ShowTextSelection();
     }
 
     private void Extend(Point point)
@@ -367,7 +444,7 @@ public partial class ImagePreviewWorkspace : UserControl
         if (!_annotating || _scene is null) return;
         if (_tool == ImageTool.Text)
         {
-            DraftImage.Source = new DrawingImage(NewEdit([Position(e)]).Preview(_scene.Bounds, Scale));
+            PreviewTextGesture(Position(e));
             return;
         }
         if (_points.Count == 0) return;
@@ -377,6 +454,12 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private void OnDrawEnd(object sender, MouseButtonEventArgs e)
     {
+        if (_textDrag != null)
+        {
+            EndTextGesture(Position(e));
+            e.Handled = true;
+            return;
+        }
         if (_points.Count == 0) return;
         Extend(Position(e));
         var edit = NewEdit(_points.ToArray());
@@ -387,7 +470,7 @@ public partial class ImagePreviewWorkspace : UserControl
 
     private void OnDrawLeave(object sender, MouseEventArgs e)
     {
-        if (_points.Count == 0) DraftImage.Source = null;
+        if (_points.Count == 0 && _textDrag == null) ShowTextSelection();
     }
 
     private void OnDrawCaptureLost(object sender, MouseEventArgs e) => CancelGesture();
@@ -395,7 +478,12 @@ public partial class ImagePreviewWorkspace : UserControl
     private void CancelGesture()
     {
         _points.Clear();
-        DraftImage.Source = null;
+        if (_textDrag != null)
+        {
+            _textDrag = null;
+            MarksImage.Source = _scene?.Overlay;
+        }
+        ShowTextSelection();
         if (AnnotationCanvas.IsMouseCaptured) AnnotationCanvas.ReleaseMouseCapture();
     }
 
@@ -408,6 +496,7 @@ public partial class ImagePreviewWorkspace : UserControl
         _annotating = !_annotating;
         _dragStart = null;
         _panPoint = null;
+        _selectedText = null;
         AnnotationCanvas.IsHitTestVisible = _annotating;
         CancelGesture();
         AnnotationToolbar.Visibility = _annotating ? Visibility.Visible : Visibility.Collapsed;
@@ -461,15 +550,21 @@ public partial class ImagePreviewWorkspace : UserControl
         ClearButton.IsEnabled = HasAnnotations;
     }
 
-    private void Commit(ImageEdit edit)
+    private bool Commit(ImageEdit edit)
     {
-        if (_scene is null) return;
+        if (_scene is null) return false;
         try { _scene.Apply(edit); }
-        catch (Exception) { ShowRenderError(); return; }
+        catch (Exception) { ShowRenderError(); return false; }
+        if (edit.Tool != ImageTool.Text)
+        {
+            _selectedText = null;
+            DraftImage.Source = null;
+        }
         _history.RemoveRange(_cursor, _history.Count - _cursor);
         _history.Add(edit);
         _cursor++;
         RefreshScene();
+        return true;
     }
 
     private void OnUndoStroke(object sender, RoutedEventArgs e) => MoveTo(_cursor - 1);
@@ -478,6 +573,7 @@ public partial class ImagePreviewWorkspace : UserControl
     private void MoveTo(int cursor)
     {
         if (_source is null || cursor < 0 || cursor > _history.Count) return;
+        _selectedText = null;
         CancelGesture();
         var scene = new AnnotationScene(_source);
         int start = cursor;
@@ -490,6 +586,19 @@ public partial class ImagePreviewWorkspace : UserControl
         _scene = scene;
         _cursor = cursor;
         RefreshScene();
+        if (_annotating && _tool == ImageTool.Text && Current is { Tool: ImageTool.Text } text)
+        {
+            _selectedText = text.Replaces ?? scene.MarkCount - 1;
+            ShowTextSelection();
+        }
+    }
+
+    internal bool CancelAnnotationGesture()
+    {
+        if (!IsVisible || (_points.Count == 0 && _selectedText == null)) return false;
+        if (_textDrag == null) _selectedText = null;
+        CancelGesture();
+        return true;
     }
 
     internal void AttachWindow(Window owner)
@@ -497,12 +606,6 @@ public partial class ImagePreviewWorkspace : UserControl
         owner.PreviewKeyDown += (_, e) =>
         {
             if (!IsVisible) return;
-            if (e.Key == Key.Escape && _points.Count > 0)
-            {
-                CancelGesture();
-                e.Handled = true;
-                return;
-            }
             if (Keyboard.Modifiers != ModifierKeys.Control || StampText.IsKeyboardFocusWithin) return;
             if (e.Key == Key.Z) OnUndoStroke(this, e);
             else if (e.Key == Key.Y) OnRedoStroke(this, e);

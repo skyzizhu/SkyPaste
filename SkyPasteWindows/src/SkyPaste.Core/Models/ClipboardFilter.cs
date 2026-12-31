@@ -1,8 +1,7 @@
 namespace SkyPaste.Core.Models;
 
 /// <summary>
-/// Port of macOS ClipboardFilter: fixed leading "all", fixed trailing "favorites",
-/// 7 reorderable middle chips whose order is user-persisted.
+/// Only "All" is fixed on Windows. Favorites defaults to last for existing profiles.
 /// </summary>
 public enum ClipboardFilter
 {
@@ -22,17 +21,17 @@ public static class ClipboardFilterExtensions
     public const string FilterOrderDefaultsKey = "settings.filterOrder";
 
     public static readonly ClipboardFilter FixedLeading = ClipboardFilter.All;
-    public static readonly ClipboardFilter FixedTrailing = ClipboardFilter.Favorites;
 
     public static readonly IReadOnlyList<ClipboardFilter> ReorderableCases =
     [
         ClipboardFilter.Text, ClipboardFilter.Image, ClipboardFilter.File,
         ClipboardFilter.Folder, ClipboardFilter.Code, ClipboardFilter.Url, ClipboardFilter.Email,
+        ClipboardFilter.Favorites,
     ];
 
     public static readonly IReadOnlyList<ClipboardFilter> DefaultDisplayOrder =
     [
-        ClipboardFilter.All, ..ReorderableCases, ClipboardFilter.Favorites,
+        FixedLeading, ..ReorderableCases,
     ];
 
     public static bool Matches(this ClipboardFilter filter, ClipboardItem item) =>
@@ -107,7 +106,7 @@ public static class ClipboardFilterExtensions
     public static IReadOnlyList<ClipboardFilter> FullDisplayOrder(IEnumerable<ClipboardFilter> reorderable)
     =>
     [
-        FixedLeading, ..NormalizeReorderableOrder(reorderable), FixedTrailing,
+        FixedLeading, ..NormalizeReorderableOrder(reorderable),
     ];
 
     public static bool TryParse(string raw, out ClipboardFilter filter) =>

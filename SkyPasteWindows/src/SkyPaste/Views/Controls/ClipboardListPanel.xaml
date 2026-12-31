@@ -2,7 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-             Focusable="True" FontFamily="Segoe UI, Global User Interface"
+             Focusable="True" FontFamily="{DynamicResource UiFont}"
              UseLayoutRounding="True" SnapsToDevicePixels="True"
              TextOptions.TextFormattingMode="Display">
     <UserControl.Resources>
@@ -71,7 +71,7 @@
         </Style>
         <Style x:Key="ListMenu" TargetType="ContextMenu">
             <Setter Property="MinWidth" Value="178" />
-            <Setter Property="FontFamily" Value="{DynamicResource {x:Static SystemFonts.MessageFontFamilyKey}}" />
+            <Setter Property="FontFamily" Value="{DynamicResource UiFont}" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="Background" Value="{DynamicResource SectionCard.Background}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Card.Border}" />
@@ -287,6 +287,7 @@
                         <StackPanel>
                             <TextBlock x:Name="PreviewMeta" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text.Secondary}" />
                             <ContentControl x:Name="PreviewOrigin" HorizontalContentAlignment="Stretch" Margin="0,5,0,0" />
+                            <ContentControl x:Name="QuickNote" Margin="0,8,0,0" />
                             <Button x:Name="QuickAction" Style="{DynamicResource CapsuleButton}" Margin="0,12,0,0"
                                     Visibility="Collapsed" Click="OnQuickAction" />
                             <Button x:Name="QuickOpen" Style="{DynamicResource CapsuleButton}" Margin="0,8,0,0" Click="OnQuickOpen" />

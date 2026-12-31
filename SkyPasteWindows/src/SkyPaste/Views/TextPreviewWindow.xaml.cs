@@ -20,6 +20,7 @@ public partial class TextPreviewWindow : Window
         InitializeComponent();
         _app = app;
         _item = item;
+        NoteHost.Content = NoteButton.Create(app, item);
         Width = 960;
         Height = 680;
         MinWidth = 700;
@@ -35,11 +36,8 @@ public partial class TextPreviewWindow : Window
 
         var text = item.TextValue ?? string.Empty;
         PreviewText.Text = text;
-        if (item.IsCode)
-        {
-            PreviewText.FontFamily = new FontFamily("Cascadia Mono, Consolas");
-            PreviewText.FontSize = 13;
-        }
+        UiTypography.ApplyContent(PreviewText, item.IsCode);
+        if (item.IsCode) PreviewText.FontSize = 13;
 
         EditorButton.Visibility = item.IsCode ? Visibility.Visible : Visibility.Collapsed;
         BrowserButton.Visibility = item.BrowserUrl is not null ? Visibility.Visible : Visibility.Collapsed;

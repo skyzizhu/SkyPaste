@@ -77,7 +77,7 @@ internal static class ClipboardItemExtensions
         return new ClipboardItem(
             source.Id, source.CreatedAt, content, source.Fingerprint, source.Source,
             source.SourceApp ?? (source.DeviceName is null ? null : new ClipboardSourceApp("device", source.DeviceName)),
-            source.IsFavorite);
+            source.IsFavorite, source.DesktopPlatform, source.Note);
     }
 }
 

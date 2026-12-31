@@ -378,7 +378,7 @@
   <data name="preview.mark_crop" xml:space="preserve"><value>Recadrer</value></data>
   <data name="preview.mark_strength" xml:space="preserve"><value>Intensité</value></data>
   <data name="preview.mark_size" xml:space="preserve"><value>Taille du texte</value></data>
-  <data name="preview.mark_text_hint" xml:space="preserve"><value>Saisissez le texte puis cliquez pour le placer</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>Cliquez pour placer le texte. Faites glisser le texte pour le déplacer ou le point pour le redimensionner.</value></data>
   <data name="preview.mark_crop_hint" xml:space="preserve"><value>Faites glisser pour choisir la zone à conserver</value></data>
   <data name="preview.mark_region_hint" xml:space="preserve"><value>Faites glisser pour sélectionner la zone à modifier</value></data>
   <data name="preview.mark_square_hint" xml:space="preserve"><value>Maintenez Maj en faisant glisser pour tracer un carré ou un cercle</value></data>
@@ -399,4 +399,12 @@
   <data name="library.cache_hint" xml:space="preserve"><value>Efface les miniatures et les images temporaires de plus d’une heure. Conserve l’historique et les fichiers reçus.</value></data>
   <data name="library.partial" xml:space="preserve"><value>Certains fichiers sont inaccessibles. Réessayez plus tard.</value></data>
   <data name="library.cleared" xml:space="preserve"><value>Cache vidé. Les images temporaires de moins d’une heure sont conservées.</value></data>
+  <data name="note.add" xml:space="preserve"><value>Ajouter une note</value></data>
+  <data name="note.edit" xml:space="preserve"><value>Modifier la note</value></data>
+  <data name="note.delete" xml:space="preserve"><value>Supprimer la note</value></data>
+  <data name="note.save" xml:space="preserve"><value>Enregistrer</value></data>
+  <data name="note.confirm_delete" xml:space="preserve"><value>Supprimer cette note ?</value></data>
+  <data name="note.missing" xml:space="preserve"><value>Cet élément ne figure plus dans l’historique.</value></data>
+  <data name="note.changed" xml:space="preserve"><value>La note a été modifiée dans une autre fenêtre. Rouvrez-la avant de la modifier.</value></data>
+  <data name="note.failed" xml:space="preserve"><value>Impossible d’enregistrer la note. Veuillez réessayer.</value></data>
 </root>

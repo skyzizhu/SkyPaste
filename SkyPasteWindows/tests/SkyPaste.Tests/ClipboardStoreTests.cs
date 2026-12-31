@@ -25,6 +25,93 @@ public class ClipboardStoreTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     [Fact]
+    public void NoteFollowsRecopiesAndIsSearchableWithoutChangingClipboardContent()
+    {
+        var (store, _) = MakeStore();
+        var item = TestItems.Text("the original");
+        store.Add(item);
+        int published = 0, statistics = 0;
+        store.LocalTextCopied += _ => published++;
+        store.StatisticsChanged += () => statistics++;
+        const string saved = "project Atlas\n第二行";
+        var fp = item.Fingerprint;
+        Assert.Equal(ClipboardStore.NoteResult.Saved, store.UpdateNote(fp, "", "  project At\0las\n第二行  "));
+        Assert.Equal("the original", item.TextValue);
+        Assert.Equal(0, published);
+        Assert.Equal(0, statistics);
+        Assert.Equal("project Atlas 第二行", item.NoteSummary);
+        Assert.True(new SearchQuery("atlas").Matches(item));
+        store.Add(TestItems.Text("another"));
+        store.Add(TestItems.Text("the original"));
+        Assert.NotEqual(item.Id, store.Items[0].Id);
+        Assert.Equal(saved, store.Items[0].Note);
+        var (reopened, _) = MakeStore();
+        Assert.Equal(saved, reopened.Items[0].Note);
+        Assert.Equal(ClipboardStore.NoteResult.Changed, reopened.UpdateNote(fp, "", "stale"));
+        Assert.Equal(ClipboardStore.NoteResult.Saved, reopened.UpdateNote(fp, saved, "new note"));
+        Assert.False(new SearchQuery("atlas").Matches(reopened.Items[0]));
+        Assert.Equal(ClipboardStore.NoteResult.Saved, reopened.UpdateNote(fp, "new note", ""));
+        Assert.Empty(MakeStore().Store.Items[0].Note);
+    }
+
+    [Fact]
+    public void NoteSurvivesImageUndoAndFileReceipt()
+    {
+        var (store, _) = MakeStore();
+        var image = TestItems.Image([4, 5, 6]);
+        store.Add(image);
+        Assert.Equal(ClipboardStore.NoteResult.Saved, store.UpdateNote(image.Fingerprint, "", "sketch"));
+        Assert.True(store.DeleteItem(image));
+        Assert.Equal(ClipboardStore.NoteResult.Missing, store.UpdateNote(image.Fingerprint, "sketch", "gone"));
+        Assert.True(store.UndoDelete());
+        var id = Guid.NewGuid();
+        store.AddDesktopFileOffer(id, new("key", [new("memo.txt", false, 3)]), "Studio", "mac");
+        Assert.Equal(ClipboardStore.NoteResult.Saved, store.UpdateNote(store.Items[0].Fingerprint, "", "review"));
+        Assert.Equal("review", store.CompleteDesktopFileOffer(id, [@"C:\memo.txt"])!.Note);
+        var (reopened, _) = MakeStore();
+        Assert.Equal("review", reopened.Items.Single(i => i.Id == id).Note);
+        Assert.Equal("sketch", reopened.Items.Single(i => i.IsImage).Note);
+    }
+
+    [Fact]
+    public void NotesAreLocalForFilesAndFoldersAndDoNotChangeTheTransferPaths()
+    {
+        var (store, _) = MakeStore();
+        string[] paths = [Path.Combine(_fixture.Directory, "picture.png"), _fixture.Directory];
+        var item = new ClipboardItem(Guid.NewGuid(), DateTime.UtcNow, ClipboardContent.FromFileRefs(paths),
+            Fingerprint.ForFiles(paths), ClipboardSource.Local, null);
+        store.Add(item);
+        var published = 0;
+        store.LocalFilesCopied += _ => published++;
+        Assert.Equal(ClipboardStore.NoteResult.Saved, store.UpdateNote(item.Fingerprint, "", "整理资料"));
+        store.RecordHistoryCopy(item);
+        Assert.Equal(0, published);
+        var reopened = MakeStore().Store.Items.Single();
+        Assert.Equal(paths, reopened.FilePaths);
+        Assert.Equal("整理资料", reopened.Note);
+        Assert.True(new SearchQuery("资料").Matches(reopened));
+    }
+
+    [Fact]
+    public void OldHistoryGetsAnEmptyNoteWithoutLosingRows()
+    {
+        var db = new ClipboardDatabase(_fixture.HistoryPath);
+        var item = TestItems.Text("legacy");
+        db.Save(item, 5);
+        using (var conn = new SqliteConnection($"Data Source={_fixture.HistoryPath};Pooling=false"))
+        {
+            conn.Open();
+            using var command = conn.CreateCommand();
+            command.CommandText = "ALTER TABLE clipboard_items DROP COLUMN note";
+            command.ExecuteNonQuery();
+        }
+        var (store, _) = MakeStore();
+        Assert.Empty(Assert.Single(store.Items).Note);
+        Assert.Equal(ClipboardStore.NoteResult.Saved, store.UpdateNote(item.Fingerprint, "", "migrated"));
+        Assert.Equal("migrated", MakeStore().Store.Items.Single().Note);
+    }
+
+    [Fact]
     public void UndoBatchRestoresOriginalBytesAndDoesNotOverwriteANewerCopy()
     {
         var (store, _) = MakeStore();

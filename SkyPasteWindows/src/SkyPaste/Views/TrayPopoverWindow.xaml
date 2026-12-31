@@ -74,7 +74,7 @@
                 </Button>
             </UniformGrid>
         </Grid>
-        <Border Grid.Row="1" Background="{DynamicResource Window.Background}">
+        <Border Grid.Row="1" Background="{DynamicResource Window.Background}" RenderOptions.ClearTypeHint="Enabled">
             <ContentControl x:Name="PanelHost" />
         </Border>
     </Grid>

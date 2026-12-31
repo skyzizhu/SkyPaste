@@ -378,7 +378,7 @@
   <data name="preview.mark_crop" xml:space="preserve"><value>裁剪</value></data>
   <data name="preview.mark_strength" xml:space="preserve"><value>强度</value></data>
   <data name="preview.mark_size" xml:space="preserve"><value>字号</value></data>
-  <data name="preview.mark_text_hint" xml:space="preserve"><value>输入文字后，点击图片放置</value></data>
+  <data name="preview.mark_text_hint" xml:space="preserve"><value>输入后点击图片放置。拖动文字移动，拖动右下角圆点调整大小。</value></data>
   <data name="preview.mark_crop_hint" xml:space="preserve"><value>拖选保留区域，撤销可恢复原图</value></data>
   <data name="preview.mark_region_hint" xml:space="preserve"><value>拖选要处理的区域</value></data>
   <data name="preview.mark_square_hint" xml:space="preserve"><value>按住 Shift 拖动可画正方形或正圆</value></data>
@@ -399,4 +399,12 @@
   <data name="library.cache_hint" xml:space="preserve"><value>清理缩略图和一小时前导出的临时图片，保留历史记录和已接收文件。</value></data>
   <data name="library.partial" xml:space="preserve"><value>部分缓存暂时无法访问，请稍后再试。</value></data>
   <data name="library.cleared" xml:space="preserve"><value>缓存已清理，最近一小时的临时图片已保留。</value></data>
+  <data name="note.add" xml:space="preserve"><value>添加备注</value></data>
+  <data name="note.edit" xml:space="preserve"><value>编辑备注</value></data>
+  <data name="note.delete" xml:space="preserve"><value>删除备注</value></data>
+  <data name="note.save" xml:space="preserve"><value>保存</value></data>
+  <data name="note.confirm_delete" xml:space="preserve"><value>确定删除这条备注吗？</value></data>
+  <data name="note.missing" xml:space="preserve"><value>这条记录已不在历史中。</value></data>
+  <data name="note.changed" xml:space="preserve"><value>备注已在其他窗口修改，请重新打开后再编辑。</value></data>
+  <data name="note.failed" xml:space="preserve"><value>无法保存备注，请重试。</value></data>
 </root>

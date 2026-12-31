@@ -20,8 +20,8 @@ namespace SkyPaste;
 /// </summary>
 public partial class TrayPopoverWindow : Window
 {
-    private const double DefaultWidth = 450;
-    private const double DefaultHeight = 630;
+    private const double DefaultWidth = 470;
+    private const double DefaultHeight = 624;
     private const double MinimumWidth = 360;
     private const double MinimumHeight = 460;
     private readonly App _app;
@@ -40,6 +40,7 @@ public partial class TrayPopoverWindow : Window
     public TrayPopoverWindow(App app, IntPtr trayMonitor = default)
     {
         InitializeComponent();
+        UiTypography.Apply(this);
         _app = app;
         app.Transfers.Changed += RefreshBadge;
         Closed += (_, _) => app.Transfers.Changed -= RefreshBadge;
@@ -151,7 +152,9 @@ public partial class TrayPopoverWindow : Window
     private static void SetCaptionLabel(Button button, string key)
     {
         var label = L10n.T(key);
-        button.ToolTip = new ToolTip { Content = label, FontFamily = SystemFonts.MessageFontFamily };
+        var tip = new ToolTip { Content = label };
+        UiTypography.Apply(tip);
+        button.ToolTip = tip;
         AutomationProperties.SetName(button, label);
     }
 
